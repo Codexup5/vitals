@@ -140,7 +140,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: none
   - Check: `cargo test -p xtask`
   - Commit: `feat(xtask): build duration, shadow and translucent colour tokens`
-- [ ] **3 Windows 11 neutral tokens, dark and light** (D1, D2)
+- [x] **3 Windows 11 neutral tokens, dark and light** (D1, D2)
   - Files: `crates/vitals-ui/tokens/` — base.tokens.json rewritten as the dark theme, light.tokens.json created as
     the light layer on :root[data-theme='light'], latte.tokens.json deleted, config.json naming the layers dark
     and light, coarse.tokens.json unchanged (44 px). Starting values (Windows 11 Fluent), adjusted only where
