@@ -288,7 +288,7 @@ flyout, deleting the now unused Unbounded font files.
   - Risk: critical — the permissions of the window (Tauri ACL)
   - Check: `cargo test -p vitals --test capabilities`
   - Commit: `test(capabilities): pin the window permissions of the title bar`
-- [ ] **13 Frameless window with its permissions** (D5)
+- [x] **13 Frameless window with its permissions** (D5)
   - Files: `src-tauri/capabilities/default.json` — the four core:window:allow-* permissions of step 12 beside
     core:default, the description naming the title bar; `src-tauri/tauri.conf.json` — "decorations": false on
     the main window (resizable, min size and the rest unchanged; no debugging port); `docs/deviations.md` — row: own
