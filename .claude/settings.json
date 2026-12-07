@@ -34,17 +34,17 @@
       "Bash(gh pr create *)",
       "Bash(gh issue view *)",
       "Bash(gh issue create *)",
-      "Bash(kit-check-step *)",
+      "Bash(kit-verify --step *)",
       "Bash(kit-plan-steps *)",
       "Bash(kit-commit *)",
-      "Bash(kit-gate-stats)",
-      "Bash(kit-gate-stats *)",
-      "Bash(kit-audit-harness)",
+      "Bash(kit-doctor gates)",
+      "Bash(kit-doctor gates *)",
+      "Bash(kit-doctor harness)",
       "Bash(kit-board *)",
       "Bash(kit-config *)",
       "Bash(kit-lanes *)",
-      "Bash(kit-lesson *)",
-      "Bash(kit-check-branch *)",
+      "Bash(kit-commit lesson *)",
+      "Bash(kit-verify --branch *)",
       "Workflow(kit:ship)",
       "Bash(git fetch origin)",
       "Bash(gh api repos/{owner}/{repo}/issues/*)",
@@ -95,7 +95,7 @@
       "Bash(git commit * -n*)",
       "Bash(git commit*--amend*)",
       "Bash(git reset --hard*)",
-      "Bash(kit-mode *)",
+      "Bash(kit-config mode *)",
       "Edit(./.claude/kit-mode.local)",
       "Read(./.env)",
       "Read(./.env.local)",
@@ -113,7 +113,5 @@
       "Bash(kit-lanes start*)"
     ]
   },
-  "enabledMcpjsonServers": [
-    "playwright"
-  ]
+  "enabledMcpjsonServers": ["playwright"]
 }

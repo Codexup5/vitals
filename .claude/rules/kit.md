@@ -64,7 +64,7 @@ not a kit mode.
 
 The kit runs these checks itself: do not run them again by hand or in an agent, fix what they report.
 
-- Stop (end of every answer): none
-- Step (every /kit:ship step): none
+- Stop (end of every answer): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo xtask check`
+- Step (every /kit:ship step): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings`, `cargo xtask check`, `cargo test --workspace --locked`
 - Verify (kit-verify): none
 - Forbidden in added lines: skip, only, eslint-disable, ts-ignore, ts-expect-error, ts-nocheck
