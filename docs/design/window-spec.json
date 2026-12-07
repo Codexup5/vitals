@@ -1,0 +1,54 @@
+{
+  "source": "https://claude.ai/artifact/XNeu6V3nrvxeFsMKD9GKxH",
+  "picked": "2026-12-07",
+  "issue": 33,
+  "note": "The owner's picks for the window, made from scratch on the UI-0 canvas; every earlier window pick is void. UI-1 (#34) builds the window from this file.",
+  "groups": {
+    "base": {
+      "nav": { "pick": "side", "label": "Sidebar", "meaning": "Icons and labels on the left, 232 px" },
+      "first": { "pick": "overview", "label": "Overview", "meaning": "The window opens on the summary of the whole PC" },
+      "style": { "pick": "soft", "label": "Soft tiles", "meaning": "Radius 20, shadows, no borders" },
+      "density": { "pick": "compact", "label": "Compact", "meaning": "Rows 36 px, readings 24 px" },
+      "chrome": { "pick": "own", "label": "Own title bar", "meaning": "Title bar in the window color, status next to the name" }
+    },
+    "color": {
+      "palette": { "pick": "win", "label": "Windows neutral", "meaning": "Windows 11 grays; replaces Catppuccin Mocha and Latte" },
+      "accent": { "pick": "blue", "label": "Windows blue", "meaning": "The default Windows system accent" },
+      "status": { "pick": "classic", "label": "Green, yellow, red", "meaning": "The familiar status colors" },
+      "theme0": { "pick": "system", "label": "As in Windows", "meaning": "The first-run theme follows the system theme" }
+    },
+    "type": {
+      "font": { "pick": "golos", "label": "Golos Text", "meaning": "As now, good Cyrillic" },
+      "nums": { "pick": "tab", "label": "Text font", "meaning": "Tabular figures of the text font, even columns" },
+      "scale": { "pick": "std", "label": "Standard", "meaning": "12, 14, 24" },
+      "icons": { "pick": "line", "label": "Line", "meaning": "Thin 1.7 stroke" },
+      "motion": { "pick": "calm", "label": "Calm", "meaning": "150 ms, no bounce" }
+    },
+    "components": {
+      "buttons": { "pick": "fill", "label": "Filled", "meaning": "Primary button filled with the accent, contrasting text" },
+      "tables": { "pick": "zebra", "label": "Zebra", "meaning": "Even rows highlighted" },
+      "charts": { "pick": "area", "label": "Area", "meaning": "A line with a fill: shape and volume" },
+      "badges": { "pick": "pill", "label": "Pill", "meaning": "Status on a filled pill" },
+      "dialog": { "pick": "modal", "label": "Centered modal", "meaning": "Confirmation dims the background" },
+      "loading": { "pick": "skel", "label": "Skeleton", "meaning": "Gray blocks where the data will be" },
+      "empty": { "pick": "icon", "label": "Icon and text", "meaning": "Centered" },
+      "error": { "pick": "banner", "label": "Top banner", "meaning": "The data below stays" }
+    },
+    "sections": {
+      "ov": { "section": "overview", "pick": "a", "label": "Tiles", "meaning": "8 cards with readings" },
+      "er": { "section": "errors", "pick": "a", "label": "Chart and table", "meaning": "30 days and the events of the week" },
+      "dk": { "section": "disks", "pick": "b", "label": "Rings", "meaning": "Circular fill indicators" },
+      "sn": { "section": "sensors", "pick": "b", "label": "Tiles with charts", "meaning": "Each sensor with its history" },
+      "nw": { "section": "network", "pick": "b", "label": "Cards", "meaning": "Figures and devices as tiles" },
+      "su": { "section": "startup", "pick": "b", "label": "Groups", "meaning": "Games, communication, work, system, media" },
+      "up": { "section": "updates", "pick": "b", "label": "Groups", "meaning": "Development, programs, games" },
+      "rn": { "section": "runners", "pick": "b", "label": "Cards", "meaning": "Runners as cards, Docker as its own card" },
+      "op": { "section": "optimize", "pick": "b", "label": "Wizard", "meaning": "Profile, then check, then apply" },
+      "st": { "section": "settings", "pick": "b", "label": "Tabs", "meaning": "One settings group per tab" }
+    },
+    "tray": {
+      "tray": { "pick": "full", "label": "With readings", "meaning": "CPU, GPU, network, errors and links to the sections" },
+      "close": { "pick": "tray", "label": "Minimize to tray", "meaning": "The close button hides the window; collection goes on" }
+    }
+  }
+}

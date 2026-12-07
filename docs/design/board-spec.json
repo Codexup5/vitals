@@ -1,0 +1,645 @@
+{
+  "canon": {
+    "checked": {
+      "build": 35,
+      "man": 29,
+      "na": 13,
+      "ok": 83,
+      "warn": 6
+    },
+    "failing": [],
+    "warnings": [
+      "grid.dom",
+      "radius.nested",
+      "gestalt.proximity.ratio",
+      "target.aaa",
+      "color.cvd.delta",
+      "beauty.hairline-is-alpha"
+    ]
+  },
+  "componentSets": [],
+  "components": [
+    {
+      "id": "tags",
+      "recommended": "text",
+      "settings": {
+        "r": 8
+      },
+      "variant": "soft"
+    },
+    {
+      "id": "prio",
+      "recommended": "dot",
+      "settings": {},
+      "variant": "bars"
+    },
+    {
+      "id": "status",
+      "recommended": "ring",
+      "settings": {
+        "size": 12
+      },
+      "variant": "pie"
+    },
+    {
+      "id": "card",
+      "recommended": "tone",
+      "settings": {
+        "cardPad": 12,
+        "rM": 12
+      },
+      "variant": "tone"
+    },
+    {
+      "id": "lane",
+      "recommended": "tone",
+      "settings": {},
+      "variant": "tone"
+    },
+    {
+      "id": "block",
+      "recommended": "tone",
+      "settings": {},
+      "variant": "tone"
+    },
+    {
+      "id": "btn",
+      "recommended": "tone",
+      "settings": {
+        "btnShape": "pill"
+      },
+      "variant": "tone"
+    },
+    {
+      "id": "nav",
+      "recommended": "plate",
+      "settings": {},
+      "variant": "bar"
+    },
+    {
+      "id": "tabbar",
+      "recommended": "icons",
+      "settings": {},
+      "variant": "icons"
+    },
+    {
+      "id": "chip",
+      "recommended": "soft",
+      "settings": {
+        "r": 999
+      },
+      "variant": "soft"
+    },
+    {
+      "id": "progress",
+      "recommended": "thin",
+      "settings": {
+        "c": "accent"
+      },
+      "variant": "thin"
+    },
+    {
+      "id": "health",
+      "recommended": "pill",
+      "settings": {},
+      "variant": "pill"
+    },
+    {
+      "id": "counter",
+      "recommended": "plain",
+      "settings": {},
+      "variant": "plain"
+    },
+    {
+      "id": "field",
+      "recommended": "outline",
+      "settings": {},
+      "variant": "filled"
+    }
+  ],
+  "depth": {
+    "hoverCard": 1,
+    "restingCard": 0,
+    "shadows": {
+      "layers": 3,
+      "levels": [
+        {
+          "alpha": 0.12,
+          "blur": 3,
+          "dark": "0 0.3px 0.8px oklch(0.050 0.030 232 / 0.04), 0 0.5px 1.5px oklch(0.050 0.030 232 / 0.04), 0 1.0px 3.0px oklch(0.050 0.030 232 / 0.06)",
+          "light": "0 0.3px 0.8px oklch(0.300 0.030 232 / 0.04), 0 0.5px 1.5px oklch(0.300 0.030 232 / 0.04), 0 1.0px 3.0px oklch(0.300 0.030 232 / 0.06)",
+          "y": 1
+        },
+        {
+          "alpha": 0.16,
+          "blur": 12,
+          "dark": "0 1.0px 3.0px oklch(0.050 0.030 232 / 0.05), 0 2.0px 6.0px oklch(0.050 0.030 232 / 0.06), 0 4.0px 12.0px oklch(0.050 0.030 232 / 0.07)",
+          "light": "0 1.0px 3.0px oklch(0.300 0.030 232 / 0.05), 0 2.0px 6.0px oklch(0.300 0.030 232 / 0.06), 0 4.0px 12.0px oklch(0.300 0.030 232 / 0.07)",
+          "y": 4
+        },
+        {
+          "alpha": 0.24,
+          "blur": 32,
+          "dark": "0 3.0px 8.0px oklch(0.050 0.030 232 / 0.08), 0 6.0px 16.0px oklch(0.050 0.030 232 / 0.09), 0 12.0px 32.0px oklch(0.050 0.030 232 / 0.11)",
+          "light": "0 3.0px 8.0px oklch(0.300 0.030 232 / 0.08), 0 6.0px 16.0px oklch(0.300 0.030 232 / 0.09), 0 12.0px 32.0px oklch(0.300 0.030 232 / 0.11)",
+          "y": 12
+        }
+      ],
+      "tinted": true
+    }
+  },
+  "format": "dashboard-2",
+  "icons": {
+    "cap": "round",
+    "navSize": 20,
+    "set": "one linear set",
+    "size": 16,
+    "stroke": 1.75
+  },
+  "language": {
+    "default": "ru",
+    "fontsCover": ["cyrillic", "latin"],
+    "switch": ["ru", "en"],
+    "translateIssueTitles": true
+  },
+  "motion": {
+    "durations": {
+      "fast": 200,
+      "medium": 300,
+      "press": 120,
+      "slow": 400
+    },
+    "easing": {
+      "move": "cubic-bezier(0.77, 0, 0.175, 1)",
+      "out": "cubic-bezier(0.23, 1, 0.32, 1)"
+    },
+    "pressScale": 0.98,
+    "reducedMotion": {
+      "fade": 200,
+      "mode": "fade"
+    },
+    "spring": {
+      "damping": 0.9,
+      "name": "default",
+      "stiffness": 700
+    }
+  },
+  "navigation": {
+    "desktop": "sidebar",
+    "phone": "bottom tabs",
+    "phoneTabs": "icon and label",
+    "quickCapture": "header button",
+    "search": "inline in the header, tasks only",
+    "tabs": ["now", "tasks", "roadmap", "activity", "project"]
+  },
+  "project": "kit",
+  "roles": {
+    "topbar": {
+      "base": {
+        "bw": 0,
+        "radius": 0
+      }
+    }
+  },
+  "savedAt": "2026-11-21T19:23:02.995Z",
+  "screens": {
+    "activity": {
+      "costs": "bars",
+      "costsScope": "this PC",
+      "sinceLastVisit": true
+    },
+    "now": {
+      "blocks": ["waiting", "claude", "release", "lanes", "health"],
+      "first": "waiting",
+      "health": "strip on top",
+      "release": "bar, forecast and the weekly pace"
+    },
+    "project": {
+      "sections": ["about", "kit", "commands", "canon", "decisions"]
+    },
+    "roadmap": {
+      "chart": "closed per week"
+    },
+    "task": {
+      "actions": ["copy /kit:task", "open on GitHub"],
+      "originalTitle": "shown under a translated title"
+    },
+    "tasks": {
+      "aboveBoard": "strip",
+      "cardFields": ["prio", "who", "size", "release", "steps", "sub"],
+      "columns": "status",
+      "emptyLanes": "collapsed",
+      "opens": "board",
+      "phoneBoard": "pager",
+      "release": "current milestone, switch to the next and the pool",
+      "sort": "priority"
+    }
+  },
+  "size": {
+    "cardPadding": 12,
+    "controls": {
+      "fine": {
+        "fieldFont": 14,
+        "height": 36,
+        "row": 36
+      },
+      "touch": {
+        "field": 44,
+        "fieldFont": 16,
+        "gap": 12,
+        "hitArea": 44,
+        "row": 44,
+        "visual": 44
+      }
+    },
+    "density": {
+      "desktop": "compact",
+      "phone": "regular"
+    },
+    "gap": 8,
+    "layout": {
+      "blockPadding": 12,
+      "lane": 260,
+      "phoneLayoutUpTo": 720,
+      "screenPadding": 24,
+      "screenPaddingPhone": 16,
+      "sectionGap": 12,
+      "sidebar": 184,
+      "tabbar": 56,
+      "topPadding": 24
+    },
+    "radius": {
+      "button": "pill",
+      "buttons": "tone",
+      "card": 12,
+      "concentric": true,
+      "control": 8,
+      "lane": 16
+    }
+  },
+  "state": {
+    "b_claude": true,
+    "b_health": true,
+    "b_lanes": true,
+    "b_release": true,
+    "b_waiting": true,
+    "bgDark": 0.145,
+    "bgLight": 0.97,
+    "blockPad": 12,
+    "bpPhone": 720,
+    "btn": "tone",
+    "btnShape": "pill",
+    "captureEntry": "header",
+    "cardPad": 12,
+    "caseSmall": "none",
+    "catStart": 0,
+    "catStep": 90,
+    "chartGrid": true,
+    "chartLabels": true,
+    "chartRadius": 4,
+    "chartTable": false,
+    "chroma": 0.14,
+    "clock": "24",
+    "cmp": {
+      "block": {
+        "v": "tone"
+      },
+      "card": {
+        "v": "tone"
+      },
+      "chip": {
+        "r": 999,
+        "v": "soft"
+      },
+      "counter": {
+        "v": "plain"
+      },
+      "field": {
+        "v": "filled"
+      },
+      "health": {
+        "v": "pill"
+      },
+      "lane": {
+        "v": "tone"
+      },
+      "nav": {
+        "v": "bar"
+      },
+      "prio": {
+        "v": "bars"
+      },
+      "progress": {
+        "c": "accent",
+        "v": "thin"
+      },
+      "status": {
+        "size": 12,
+        "v": "pie"
+      },
+      "tags": {
+        "r": 8,
+        "v": "soft"
+      }
+    },
+    "cmpSets": [],
+    "colors": {
+      "dark": {},
+      "light": {}
+    },
+    "concentric": true,
+    "contrast": "normal",
+    "costsViz": "bars",
+    "ctlFine": 36,
+    "currency": "USD",
+    "dFast": 200,
+    "dMed": 300,
+    "dPress": 120,
+    "dSlow": 400,
+    "dateFmt": "dm",
+    "density": "regular",
+    "easeMove": "move",
+    "easeOut": "strong",
+    "elevTone": true,
+    "fDisplay": "Onest",
+    "fMono": "Roboto Mono",
+    "fText": "Rubik",
+    "f_prio": true,
+    "f_release": true,
+    "f_size": true,
+    "f_steps": true,
+    "f_sub": true,
+    "f_who": true,
+    "gamma": "custom",
+    "gap": 8,
+    "group": "nbsp",
+    "health": "strip",
+    "hoverShadow": 1,
+    "hue": 225,
+    "icCap": "round",
+    "icSize": 16,
+    "icStroke": 1.75,
+    "icTab": 20,
+    "keys": {
+      "capture": "n",
+      "copy": "c",
+      "help": "?",
+      "now": "g n",
+      "roadmap": "g r",
+      "search": "/",
+      "tasks": "g t"
+    },
+    "laneW": 260,
+    "layer": 0.7,
+    "lhs": [16, 20, 24, 24, 28, 32, 40],
+    "lineAlpha": 0.04,
+    "loader": "skeleton",
+    "locale": "ru-RU",
+    "minus": "u2212",
+    "mode": "dark",
+    "move": "strip",
+    "nHue": 232,
+    "navDesk": "side",
+    "nowFirst": "waiting",
+    "opsz": true,
+    "ownColor": "#3b82f6",
+    "padScreen": 24,
+    "padScreenPh": 16,
+    "padTop": 24,
+    "phoneBoard": "pager",
+    "phoneText": 14,
+    "preset": "custom",
+    "pressScale": 0.98,
+    "rL": 16,
+    "rM": 12,
+    "rS": 8,
+    "relTime": true,
+    "releaseViz": "weeks",
+    "restShadow": 0,
+    "ringColor": "focus",
+    "ringHalo": false,
+    "ringOff": 2,
+    "ringW": 2,
+    "rmFade": 200,
+    "rmMode": "fade",
+    "roadmapChart": "bars",
+    "roles": {
+      "topbar": {
+        "base": {
+          "bw": 0,
+          "radius": 0
+        }
+      }
+    },
+    "rowFine": 36,
+    "rub": {
+      "0": null
+    },
+    "sectionGap": 12,
+    "sh1a": 0.12,
+    "sh1b": 3,
+    "sh1y": 1,
+    "sh2a": 0.16,
+    "sh2b": 12,
+    "sh2y": 4,
+    "sh3a": 0.24,
+    "sh3b": 32,
+    "sh3y": 12,
+    "shLayers": 3,
+    "shTint": true,
+    "sideW": 184,
+    "sinceVisit": "on",
+    "skelDelay": 450,
+    "spring": "default",
+    "steps": [12, 13, 14, 16, 20, 24, 28],
+    "tabH": 56,
+    "tabStyle": "icons",
+    "tabular": true,
+    "tasksView": "board",
+    "tint": 0.014,
+    "toastMs": 7000,
+    "toastPause": true,
+    "toastPos": "bottom",
+    "touch": 44,
+    "touchGap": 12,
+    "trBody": 0,
+    "trDisplay": 0,
+    "trSmall": 0,
+    "typeBase": 15,
+    "typeRatio": 1.125,
+    "undoMs": 6000,
+    "wMed": 500,
+    "wReg": 400,
+    "wStrong": 700
+  },
+  "theme": {
+    "defaultMode": "dark",
+    "generator": {
+      "accentChroma": 0.091,
+      "accentHue": 277,
+      "backgroundL": {
+        "dark": 0.145,
+        "light": 0.97
+      },
+      "chartHueStart": 0,
+      "chartHueStep": 90,
+      "contrast": "normal",
+      "dividerAlpha": 0.04,
+      "elevationByTone": true,
+      "layerStep": 0.7,
+      "neutralHue": 232,
+      "neutralTint": 0.014
+    },
+    "overrides": {
+      "dark": {},
+      "light": {}
+    },
+    "palette": "custom",
+    "tokens": {
+      "dark": {
+        "accent": "oklch(0.817 0.091 277)",
+        "bg": "oklch(0.145 0.014 232)",
+        "card": "oklch(0.191 0.014 232)",
+        "card-hover": "oklch(0.215 0.014 232)",
+        "cat1": "oklch(0.817 0.091 277)",
+        "cat2": "oklch(0.720 0.140 315)",
+        "cat3": "oklch(0.720 0.140 45)",
+        "cat4": "oklch(0.720 0.140 135)",
+        "cat5": "oklch(0.817 0.091 277)",
+        "chrome": "oklch(0.134 0.014 232)",
+        "danger": "oklch(0.700 0.160 28)",
+        "danger-soft": "oklch(0.270 0.040 28)",
+        "faint": "oklch(0.680 0.014 232)",
+        "fg": "oklch(0.930 0.014 232)",
+        "field": "oklch(0.510 0.014 232)",
+        "focus": "oklch(0.817 0.091 277)",
+        "hover": "oklch(0.215 0.014 232)",
+        "lane": "oklch(0.166 0.014 232)",
+        "line": "oklch(1.000 0.000 0 / 0.04)",
+        "link": "oklch(0.850 0.090 277)",
+        "muted": "oklch(0.740 0.014 232)",
+        "ok": "oklch(0.780 0.120 153)",
+        "on-accent": "oklch(0.150 0.000 0)",
+        "pr-high": "oklch(0.700 0.160 28)",
+        "pr-low": "oklch(0.680 0.014 232)",
+        "pr-medium": "oklch(0.800 0.120 70)",
+        "raised": "oklch(0.176 0.014 232)",
+        "scrim": "oklch(0.100 0.012 232 / 0.60)",
+        "st-backlog": "oklch(0.680 0.014 232)",
+        "st-done": "oklch(0.780 0.120 153)",
+        "st-plan": "oklch(0.800 0.120 70)",
+        "st-progress": "oklch(0.800 0.120 70)",
+        "st-ready": "oklch(0.817 0.091 277)",
+        "st-review": "oklch(0.817 0.091 277)",
+        "track": "oklch(0.246 0.014 232)",
+        "warn": "oklch(0.800 0.120 70)",
+        "warn-soft": "oklch(0.270 0.040 70)"
+      },
+      "light": {
+        "accent": "oklch(0.520 0.160 273)",
+        "bg": "oklch(0.970 0.014 232)",
+        "card": "oklch(0.985 0.004 232)",
+        "card-hover": "oklch(0.958 0.014 232)",
+        "cat1": "oklch(0.560 0.160 273)",
+        "cat2": "oklch(0.560 0.140 315)",
+        "cat3": "oklch(0.560 0.140 45)",
+        "cat4": "oklch(0.560 0.140 135)",
+        "cat5": "oklch(0.560 0.160 273)",
+        "chrome": "oklch(0.961 0.014 232)",
+        "danger": "oklch(0.540 0.160 28)",
+        "danger-soft": "oklch(0.950 0.024 28)",
+        "faint": "oklch(0.520 0.014 232)",
+        "fg": "oklch(0.240 0.014 232)",
+        "field": "oklch(0.630 0.014 232)",
+        "focus": "oklch(0.520 0.160 273)",
+        "hover": "oklch(0.958 0.014 232)",
+        "lane": "oklch(0.949 0.014 232)",
+        "line": "oklch(0.000 0.000 0 / 0.04)",
+        "link": "oklch(0.480 0.150 273)",
+        "muted": "oklch(0.460 0.014 232)",
+        "ok": "oklch(0.470 0.120 153)",
+        "on-accent": "oklch(1.000 0.000 0)",
+        "pr-high": "oklch(0.540 0.160 28)",
+        "pr-low": "oklch(0.520 0.014 232)",
+        "pr-medium": "oklch(0.500 0.108 70)",
+        "raised": "oklch(0.985 0.004 232)",
+        "scrim": "oklch(0.240 0.012 232 / 0.40)",
+        "st-backlog": "oklch(0.520 0.014 232)",
+        "st-done": "oklch(0.470 0.120 153)",
+        "st-plan": "oklch(0.500 0.108 70)",
+        "st-progress": "oklch(0.500 0.108 70)",
+        "st-ready": "oklch(0.520 0.160 273)",
+        "st-review": "oklch(0.520 0.160 273)",
+        "track": "oklch(0.921 0.014 232)",
+        "warn": "oklch(0.500 0.108 70)",
+        "warn-soft": "oklch(0.950 0.036 70)"
+      }
+    }
+  },
+  "typography": {
+    "fonts": {
+      "display": "Onest",
+      "mono": "Roboto Mono",
+      "text": "Rubik"
+    },
+    "lineHeightUnitless": [1.3333, 1.5385, 1.4286, 1.5, 1.4, 1.3333, 1.2857],
+    "lineHeights": [16, 20, 20, 24, 28, 32, 36],
+    "opticalSize": true,
+    "phoneCardText": 14,
+    "smallCase": "none",
+    "steps": [12, 13, 14, 16, 20, 24, 28],
+    "tabularNums": true,
+    "tracking": {
+      "body": 0,
+      "display": 0,
+      "small": 0
+    },
+    "weights": {
+      "medium": 500,
+      "regular": 400,
+      "strong": 700
+    }
+  },
+  "ux": {
+    "charts": {
+      "barRadius": 4,
+      "directLabels": true,
+      "grid": true,
+      "tableAlternative": false
+    },
+    "focus": {
+      "color": "focus",
+      "halo": false,
+      "offset": 2,
+      "width": 2
+    },
+    "loading": {
+      "indicator": "skeleton",
+      "indicatorAfterMs": 450
+    },
+    "numbers": {
+      "clock": "24",
+      "currency": "USD",
+      "date": "dm",
+      "group": "nbsp",
+      "locale": "ru-RU",
+      "minus": "U+2212",
+      "relativeTime": true
+    },
+    "shortcuts": {
+      "capture": "n",
+      "copy": "c",
+      "help": "?",
+      "now": "g n",
+      "roadmap": "g r",
+      "search": "/",
+      "tasks": "g t"
+    },
+    "toast": {
+      "ms": 7000,
+      "pauseOnHover": true,
+      "position": "bottom"
+    },
+    "undoMs": 6000
+  }
+}
