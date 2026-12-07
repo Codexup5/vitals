@@ -31,8 +31,8 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{Local, Utc};
-use tauri::{AppHandle, Manager, RunEvent};
-use vitals_ipc::SensorPoint;
+use tauri::{AppHandle, Emitter as _, Manager, RunEvent};
+use vitals_ipc::{Section, SensorPoint};
 
 use crate::collector::Collector;
 use crate::storage::Storage;
@@ -213,6 +213,28 @@ fn fresh_sensor_sample(storage: &Storage, now: i64) -> Option<SensorPoint> {
     (now - point.time <= FRESH_SECONDS).then_some(point)
 }
 
+/// The internet probe of the last sample, when that sample was recent: `None` without one.
+fn fresh_latency(storage: &Storage, now: i64) -> Option<tray::Latency> {
+    let samples = storage.net_samples_since(now - FRESH_SECONDS).ok()?;
+    samples.last().map(|sample| {
+        sample
+            .internet
+            .avg_ms
+            .map_or(tray::Latency::NoAnswer, tray::Latency::Answered)
+    })
+}
+
+/// What the tray menu says after a collector pass.
+fn tray_readings(storage: &Storage, summary: collector::HealthSummary) -> tray::Readings {
+    let now = Utc::now().timestamp();
+    tray::Readings {
+        summary,
+        sensors: fresh_sensor_sample(storage, now),
+        latency: fresh_latency(storage, now),
+        runners: fresh_runners(storage, now),
+    }
+}
+
 /// `vitals.exe --status`: one line for the status line of Claude Code, from the database in milliseconds.
 #[cfg(windows)]
 fn print_status() -> ExitCode {
@@ -291,6 +313,25 @@ fn legacy_health_json() -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+/// The summary and the fresh readings into the tooltip and the menu; without the reader only the summary is known.
+fn show_in_tray(
+    app: &AppHandle,
+    reader: Option<&Storage>,
+    summary: collector::HealthSummary,
+    is_russian: bool,
+) {
+    let readings = match reader {
+        Some(storage) => tray_readings(storage, summary),
+        None => tray::Readings {
+            summary,
+            sensors: None,
+            latency: None,
+            runners: None,
+        },
+    };
+    tray::refresh(app, &readings, is_russian);
+}
+
 fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
     let spawned = std::thread::Builder::new()
         .name("collector".to_owned())
@@ -312,19 +353,21 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
                     Err(error) => tracing::warn!("health.json was not imported: {error}"),
                 }
             }
+            // The tray reads the fresh readings on a connection of its own: the collector keeps the first
+            let reader = Storage::open(&data_dir.join(storage::DB_FILE)).ok();
             let mut collector = Collector::new(storage);
             let db_path = data_dir.join(storage::DB_FILE);
             loop {
                 match collector.run_once(Utc::now()) {
                     Ok(summary) => {
-                        tray::show_summary(&app, &summary, is_russian);
+                        show_in_tray(&app, reader.as_ref(), summary, is_russian);
                         #[cfg(windows)]
                         alerts::check(&db_path, &data_dir, is_russian, Utc::now().timestamp());
                     }
                     Err(error) => {
                         tracing::error!("the collector run failed: {error}");
                         if let Ok(summary) = collector.summary(Local::now().date_naive()) {
-                            tray::show_summary(&app, &summary, is_russian);
+                            show_in_tray(&app, reader.as_ref(), summary, is_russian);
                         }
                     }
                 }
@@ -420,13 +463,34 @@ fn start_sensor_sampler(data_dir: PathBuf) {
 /// A build of the window is on its way: a second click waits for it rather than building another
 static IS_BUILDING: AtomicBool = AtomicBool::new(false);
 
-/// Shows the window, built again from the config when it was closed. Building waits for the main thread, so it runs
-/// on a thread of its own: a tray click arrives on the main thread, where that wait would never end (wry#583).
+/// Shows the window on the screen it was left on, built again from the config when it was closed.
 pub(crate) fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<()> {
+    open_window(app, None)
+}
+
+/// Shows the window on a section: an open window is told to navigate, a closed one is built on that route, since an
+/// event sent before the page loads would be lost.
+pub(crate) fn show_section<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    section: Section,
+) -> tauri::Result<()> {
+    open_window(app, Some(section))
+}
+
+/// Building waits for the main thread, so it runs on a thread of its own: a tray click arrives on the main thread,
+/// where that wait would never end (wry#583).
+fn open_window<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    section: Option<Section>,
+) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         window.unminimize()?;
         window.show()?;
-        return window.set_focus();
+        window.set_focus()?;
+        if let Some(section) = section {
+            app.emit_to(MAIN_WINDOW, vitals_ipc::event::NAVIGATE, section.id())?;
+        }
+        return Ok(());
     }
     if IS_BUILDING.swap(true, Ordering::SeqCst) {
         return Ok(());
@@ -442,7 +506,11 @@ pub(crate) fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> 
                 .iter()
                 .find(|config| config.label == MAIN_WINDOW)
                 .map(|config| {
-                    tauri::WebviewWindowBuilder::from_config(&app, config)
+                    let mut config = config.clone();
+                    if let Some(section) = section {
+                        config.url = tauri::WebviewUrl::App(section.path().into());
+                    }
+                    tauri::WebviewWindowBuilder::from_config(&app, &config)
                         .and_then(tauri::WebviewWindowBuilder::build)
                 });
             IS_BUILDING.store(false, Ordering::SeqCst);

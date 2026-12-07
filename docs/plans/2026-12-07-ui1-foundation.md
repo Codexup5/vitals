@@ -299,7 +299,7 @@ flyout, deleting the now unused Unbounded font files.
   - Risk: critical — grants new window permissions to the WebView
   - Check: `cargo test -p vitals --test capabilities`
   - Commit: `feat(window): drop the native frame for the own title bar`
-- [ ] **14 Full tray menu: readings, sections, Open, Quit** (D6, D7, D8)
+- [x] **14 Full tray menu: readings, sections, Open, Quit** (D6, D7, D8)
   - Files: `src-tauri/src/tray.rs` — `pub struct Readings { summary: HealthSummary, sensors: Option<SensorPoint>,
     latency: Option<Option<f64>>, runners: Option<(u32, u32)> } (latency: None` without a fresh sample,
     Some(None) when the probe had no answer); pub fn reading_rows(&Readings, is_russian) -> Vec<String> with the
