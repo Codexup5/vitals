@@ -424,6 +424,9 @@ pub struct NetworkPage {
     pub random_hint: &'static str,
     pub first_seen: fn(&str) -> String,
     pub last_seen: fn(&str) -> String,
+    pub latency_series: &'static str,
+    pub card_point: fn(&str, &str) -> String,
+    pub online_device: &'static str,
 }
 
 #[derive(Debug)]
@@ -1187,6 +1190,9 @@ pub static RU: Texts = Texts {
         random_hint: "Телефон или планшет: такие устройства придумывают MAC для каждой сети, производителя у него нет.",
         first_seen: |date| format!("впервые {date}"),
         last_seen: |date| format!("последний раз {date}"),
+        latency_series: "Задержка",
+        card_point: |time, value| format!("{time} · {value}"),
+        online_device: "В сети",
     },
     sensors: SensorsPage {
         eyebrow: "Счётчики Windows · nvidia-smi · LibreHardwareMonitor",
@@ -2005,6 +2011,9 @@ pub static EN: Texts = Texts {
         random_hint: "A phone or a tablet: such devices make up a MAC for each network, so it has no maker.",
         first_seen: |date| format!("first {date}"),
         last_seen: |date| format!("last {date}"),
+        latency_series: "Latency",
+        card_point: |time, value| format!("{time} · {value}"),
+        online_device: "Online",
     },
     sensors: SensorsPage {
         eyebrow: "Windows counters · nvidia-smi · LibreHardwareMonitor",

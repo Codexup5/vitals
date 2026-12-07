@@ -378,7 +378,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::sensors`
   - Commit: `feat(ui): sensors as tiles with their history`
-- [ ] **8 Network cards as data** (D2, D12)
+- [x] **8 Network cards as data** (D2, D12)
   - Files: `crates/vitals-ui/src/views/network.rs` — the figure cards (internet, gateway with an AreaChart of the day
     through area_chart, speed, link), the adapter and device cards beside the old model; cases for no samples, no
     gateway, a lost probe, a random MAC; `crates/vitals-ui/src/texts.rs` — the card titles, RU and EN

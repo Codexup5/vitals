@@ -8,7 +8,7 @@ use vitals_ipc::{
 
 use crate::format;
 use crate::i18n::Locale;
-use crate::views::chart::nice_ceiling;
+use crate::views::chart::{AreaChart, ChartInput, Plot, SeriesInput, area_chart, nice_ceiling};
 use crate::views::disks::Tone;
 
 pub const CHART_WIDTH: f64 = 720.0;
@@ -339,6 +339,188 @@ pub fn latency_chart(samples: &[NetSample], now: i64, locale: Locale) -> Option<
     })
 }
 
+fn recent_rows(samples: &[NetSample], locale: Locale) -> Vec<RecentRow> {
+    samples
+        .iter()
+        .rev()
+        .take(RECENT_ROWS)
+        .map(|sample| RecentRow {
+            time: clock(sample.time),
+            gateway: probe_value(sample.gateway.as_ref(), locale),
+            internet: probe_value(Some(&sample.internet), locale),
+            loss: percent(sample.internet.loss_pct),
+        })
+        .collect()
+}
+
+/// The speed of the first adapter, the one that carries the gateway.
+fn link_stat(adapters: &[Adapter], locale: Locale) -> Stat {
+    let first = adapters.first();
+    Stat {
+        label: locale.texts().network.link.to_owned(),
+        value: first
+            .and_then(|adapter| adapter.link_bps)
+            .map_or_else(|| "—".to_owned(), |bps| bits(bps, locale)),
+        hint: first.map(|adapter| adapter.name.clone()),
+        tone: None,
+    }
+}
+
+fn speed_card(speed: Option<&SpeedStatus>, locale: Locale) -> Stat {
+    let (value, hint) = speed_stat(speed, locale);
+    Stat {
+        label: locale.texts().network.speed.to_owned(),
+        value,
+        hint,
+        tone: None,
+    }
+}
+
+/// A figure card of the internet or the gateway: the burst of the last measurement and the latency of the day
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProbeCard {
+    pub stat: Stat,
+    /// None when the day has no measurement of it
+    pub chart: Option<AreaChart>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NetworkCards {
+    pub internet: ProbeCard,
+    pub gateway: ProbeCard,
+    pub speed: Stat,
+    pub link: Stat,
+    /// The last measurements, the text alternative of the charts
+    pub recent: Vec<RecentRow>,
+    pub adapters: Vec<AdapterRow>,
+}
+
+fn gateway_of(sample: &NetSample) -> Option<&Probe> {
+    sample.gateway.as_ref()
+}
+
+/// The latency of one probe over the day through the one chart builder; none when no measurement of the day has the
+/// probe (a PC with no gateway has no gateway line).
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "seconds within a day and milliseconds of a ping are far below f64's exact range; a ping peak is a small positive count"
+)]
+fn probe_chart(
+    samples: &[&NetSample],
+    kind: &'static str,
+    probe_of: fn(&NetSample) -> Option<&Probe>,
+    now: i64,
+    locale: Locale,
+) -> Option<AreaChart> {
+    if !samples.iter().any(|sample| probe_of(sample).is_some()) {
+        return None;
+    }
+    let from = now - DAY_SECONDS;
+    let peak = samples
+        .iter()
+        .filter_map(|sample| probe_of(sample).and_then(|probe| probe.avg_ms))
+        .fold(0.0_f64, f64::max);
+    let y_max = f64::from(nice_ceiling((peak.ceil() as u32).max(MIN_SCALE_MS)));
+    let texts = &locale.texts().network;
+    Some(area_chart(ChartInput {
+        plot: Plot {
+            width: CHART_WIDTH,
+            height: CHART_HEIGHT,
+            left: LEFT,
+            top: TOP,
+            bottom: BOTTOM,
+        },
+        x_from: from as f64,
+        x_to: now as f64,
+        y_max,
+        max_gap: BREAK_SECONDS as f64,
+        series: vec![SeriesInput {
+            kind,
+            label: texts.latency_series.to_owned(),
+            points: samples
+                .iter()
+                .map(|sample| {
+                    (
+                        sample.time as f64,
+                        probe_of(sample).and_then(|probe| probe.avg_ms),
+                    )
+                })
+                .collect(),
+        }],
+        ticks: [0.0, y_max / 2.0, y_max]
+            .into_iter()
+            .map(|value| (value, exact_ms(value, locale)))
+            .collect(),
+        times: (0..=4)
+            .map(|step| {
+                let time = from + DAY_SECONDS / 4 * step;
+                (time as f64, clock(time))
+            })
+            .collect(),
+        hits: samples
+            .iter()
+            .map(|sample| {
+                (
+                    sample.time as f64,
+                    (texts.card_point)(&clock(sample.time), &probe_value(probe_of(sample), locale)),
+                )
+            })
+            .collect(),
+    }))
+}
+
+/// The four figure cards of the screen, the adapters and the table of the last measurements.
+pub fn network_cards(
+    overview: &NetworkOverview,
+    speed: Option<&SpeedStatus>,
+    now: i64,
+    locale: Locale,
+) -> NetworkCards {
+    let texts = &locale.texts().network;
+    let latest = overview.samples.last();
+    let day: Vec<&NetSample> = overview
+        .samples
+        .iter()
+        .filter(|sample| sample.time >= now - DAY_SECONDS)
+        .collect();
+    NetworkCards {
+        internet: ProbeCard {
+            stat: probe_stat(
+                (texts.internet)(&overview.internet_host),
+                latest.map(|sample| &sample.internet),
+                latest.is_some(),
+                locale,
+            ),
+            chart: probe_chart(
+                &day,
+                "internet",
+                |sample| Some(&sample.internet),
+                now,
+                locale,
+            ),
+        },
+        gateway: ProbeCard {
+            stat: probe_stat(
+                texts.gateway.to_owned(),
+                latest.and_then(|sample| sample.gateway.as_ref()),
+                latest.is_some(),
+                locale,
+            ),
+            chart: probe_chart(&day, "gateway", gateway_of, now, locale),
+        },
+        speed: speed_card(speed, locale),
+        link: link_stat(&overview.adapters, locale),
+        recent: recent_rows(&overview.samples, locale),
+        adapters: overview
+            .adapters
+            .iter()
+            .map(|adapter| adapter_row(adapter, locale))
+            .collect(),
+    }
+}
+
 pub fn network_view(
     answer: Option<Result<&NetworkOverview, &'static str>>,
     speed: Option<&SpeedStatus>,
@@ -352,10 +534,6 @@ pub fn network_view(
     };
     let texts = &locale.texts().network;
     let latest = overview.samples.last();
-    let link = overview
-        .adapters
-        .first()
-        .and_then(|adapter| adapter.link_bps);
     let stats = vec![
         probe_stat(
             texts.gateway.to_owned(),
@@ -369,40 +547,13 @@ pub fn network_view(
             latest.is_some(),
             locale,
         ),
-        Stat {
-            label: texts.link.to_owned(),
-            value: link.map_or_else(|| "—".to_owned(), |bps| bits(bps, locale)),
-            hint: overview
-                .adapters
-                .first()
-                .map(|adapter| adapter.name.clone()),
-            tone: None,
-        },
-        {
-            let (value, hint) = speed_stat(speed, locale);
-            Stat {
-                label: texts.speed.to_owned(),
-                value,
-                hint,
-                tone: None,
-            }
-        },
+        link_stat(&overview.adapters, locale),
+        speed_card(speed, locale),
     ];
     NetworkView::Ready(NetworkReady {
         stats,
         chart: latency_chart(&overview.samples, now, locale),
-        recent: overview
-            .samples
-            .iter()
-            .rev()
-            .take(RECENT_ROWS)
-            .map(|sample| RecentRow {
-                time: clock(sample.time),
-                gateway: probe_value(sample.gateway.as_ref(), locale),
-                internet: probe_value(Some(&sample.internet), locale),
-                loss: percent(sample.internet.loss_pct),
-            })
-            .collect(),
+        recent: recent_rows(&overview.samples, locale),
         adapters: overview
             .adapters
             .iter()
@@ -514,6 +665,67 @@ pub fn devices_view(overview: &DevicesOverview, locale: Locale) -> DevicesReady 
             .collect(),
         is_scanning: overview.is_scanning,
     }
+}
+
+/// A device as a card: what it is called, where it is, and its pills
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceCard {
+    pub key: String,
+    /// The name, or the maker, or "unknown"
+    pub title: String,
+    /// The maker under a name; a device titled by its maker has none
+    pub maker: Option<String>,
+    pub ip: String,
+    pub mac: String,
+    /// Why a random MAC has no maker
+    pub mac_note: Option<&'static str>,
+    pub role: Option<&'static str>,
+    pub pills: Vec<(&'static str, Tone)>,
+    pub seen: String,
+}
+
+fn device_card(device: &Device, locale: Locale) -> DeviceCard {
+    let texts = &locale.texts().network;
+    let mut pills = vec![if device.is_online {
+        (texts.online_device, Tone::Ok)
+    } else {
+        (texts.offline_device, Tone::Accent)
+    }];
+    if device.is_new {
+        pills.push((texts.new_device, Tone::Warn));
+    }
+    DeviceCard {
+        key: device.mac.clone(),
+        title: device
+            .name
+            .clone()
+            .or_else(|| device.maker.clone())
+            .unwrap_or_else(|| texts.unknown_device.to_owned()),
+        maker: device.name.as_ref().and(device.maker.clone()),
+        ip: device.ip.clone(),
+        mac: device.mac.clone(),
+        mac_note: device.is_random_mac.then_some(texts.random_hint),
+        role: match device.role {
+            DeviceRole::This => Some(texts.this_pc),
+            DeviceRole::Gateway => Some(texts.router_role),
+            DeviceRole::Other => None,
+        },
+        pills,
+        seen: if device.is_online {
+            (texts.first_seen)(&day_time(device.first_seen, locale))
+        } else {
+            (texts.last_seen)(&day_time(device.last_seen, locale))
+        },
+    }
+}
+
+/// A card per device of the last scan, in the order the core gave: the online first.
+pub fn device_cards(overview: &DevicesOverview, locale: Locale) -> Vec<DeviceCard> {
+    overview
+        .devices
+        .iter()
+        .map(|device| device_card(device, locale))
+        .collect()
 }
 
 #[cfg(test)]
@@ -747,5 +959,140 @@ mod tests {
             Some(Tone::Warn)
         );
         assert_eq!(speed_line(&SpeedStatus::default(), Locale::En), None);
+    }
+
+    #[test]
+    fn the_cards_show_the_last_measurement_and_a_chart_of_the_day() {
+        let now = 100_000;
+        let mut lossy = sample(now, Some(1.0), Some(20.0));
+        lossy.internet.loss_pct = 10.0;
+        let samples = vec![
+            sample(now - 600, Some(1.0), Some(12.0)),
+            sample(now - 300, Some(1.0), None),
+            lossy,
+        ];
+        let cards = network_cards(&overview(samples), None, now, Locale::En);
+        assert_eq!(cards.internet.stat.label, "To the internet (1.1.1.1)");
+        assert_eq!(cards.internet.stat.value, "20.0 ms");
+        assert_eq!(cards.internet.stat.tone, Some(Tone::Warn));
+        assert_eq!(
+            cards.internet.stat.hint.as_deref(),
+            Some("loss 10 % · jitter 0.5 ms")
+        );
+        assert_eq!(cards.gateway.stat.tone, Some(Tone::Ok));
+        assert_eq!(cards.link.value, "1.0 Gbit/s");
+        assert_eq!(cards.speed.value, "—");
+        assert_eq!(cards.recent.len(), 3);
+        assert_eq!(cards.adapters[0].kind, "Cable");
+        let chart = cards.internet.chart.expect("a chart");
+        assert_eq!(chart.hits.len(), 3);
+        assert_eq!(chart.ticks.len(), 3);
+        assert_eq!(chart.times.len(), 5);
+        // The missed reply breaks the line: a stretch of one point, then one of one point
+        assert_eq!(chart.series[0].kind, "internet");
+        assert_eq!(chart.series[0].stretches.len(), 2);
+        assert_eq!(chart.hits[1].title.split(" · ").nth(1), Some("no reply"));
+        // The scale is a round number above the peak of 20 ms
+        assert_eq!(chart.ticks[2].label, "20.0 ms");
+        assert_eq!(chart.ticks[0].label, "0.0 ms");
+        let gateway = cards.gateway.chart.expect("a chart");
+        assert_eq!(gateway.series[0].kind, "gateway");
+        assert_eq!(gateway.series[0].stretches.len(), 1);
+        // A calm line of 1 ms keeps the scale of at least ten
+        assert_eq!(gateway.ticks[2].label, "10.0 ms");
+    }
+
+    #[test]
+    fn no_samples_gives_cards_with_a_dash_and_no_chart() {
+        let cards = network_cards(&overview(Vec::new()), None, 0, Locale::En);
+        assert_eq!(cards.internet.stat.value, "—");
+        assert_eq!(
+            cards.internet.stat.hint.as_deref(),
+            Some("not measured yet")
+        );
+        assert_eq!(cards.internet.stat.tone, None);
+        assert_eq!(cards.internet.chart, None);
+        assert_eq!(cards.gateway.chart, None);
+        assert_eq!(cards.speed.hint.as_deref(), Some("not measured"));
+        assert_eq!(cards.recent, []);
+        // A measurement older than the day is not drawn
+        let old = vec![sample(10, Some(1.0), Some(5.0))];
+        let cards = network_cards(&overview(old), None, 200_000, Locale::En);
+        assert_eq!(cards.internet.chart, None);
+        assert_eq!(cards.internet.stat.value, "5.0 ms");
+    }
+
+    #[test]
+    fn a_pc_without_a_gateway_has_no_gateway_line() {
+        let now = 100_000;
+        let mut bare = sample(now, None, Some(7.0));
+        bare.gateway = None;
+        let cards = network_cards(&overview(vec![bare]), None, now, Locale::En);
+        assert_eq!(cards.gateway.stat.value, "no gateway");
+        assert_eq!(cards.gateway.stat.hint, None);
+        assert_eq!(cards.gateway.stat.tone, None);
+        assert_eq!(cards.gateway.chart, None);
+        assert!(cards.internet.chart.is_some());
+    }
+
+    #[test]
+    fn a_lost_probe_is_a_danger_card_with_a_chart_that_has_no_line() {
+        let now = 100_000;
+        let lost = vec![
+            sample(now - 300, Some(1.0), None),
+            sample(now, Some(1.0), None),
+        ];
+        let cards = network_cards(&overview(lost), None, now, Locale::En);
+        assert_eq!(cards.internet.stat.value, "no reply");
+        assert_eq!(cards.internet.stat.tone, Some(Tone::Danger));
+        let chart = cards.internet.chart.expect("a chart");
+        assert_eq!(chart.series[0].stretches, Vec::<Vec<(f64, f64)>>::new());
+        assert_eq!(chart.hits.len(), 2);
+        assert_eq!(chart.ticks[2].label, "10.0 ms");
+    }
+
+    #[test]
+    fn a_device_card_has_its_address_role_and_pills() {
+        let mut router = device(None, Some("zte"), DeviceRole::Gateway);
+        router.is_random_mac = false;
+        router.is_new = true;
+        let card = device_card(&router, Locale::En);
+        assert_eq!(card.title, "zte");
+        assert_eq!(card.maker, None);
+        assert_eq!(card.ip, "192.168.10.1");
+        assert_eq!(card.mac, "dc:51:93:a5:61:44");
+        assert_eq!(card.mac_note, None);
+        assert_eq!(card.role, Some("Router"));
+        assert_eq!(card.pills, [("Online", Tone::Ok), ("New", Tone::Warn)]);
+        let tv = device_card(
+            &device(Some("TV"), Some("Samsung"), DeviceRole::Other),
+            Locale::En,
+        );
+        assert_eq!(
+            (tv.title.as_str(), tv.maker.as_deref(), tv.role),
+            ("TV", Some("Samsung"), None)
+        );
+    }
+
+    #[test]
+    fn a_random_mac_card_says_why_it_has_no_maker() {
+        let mut phone = device(None, None, DeviceRole::Other);
+        phone.is_online = false;
+        let card = device_card(&phone, Locale::En);
+        assert_eq!(card.title, "Unknown device");
+        assert_eq!(card.mac_note, Some(Locale::En.texts().network.random_hint));
+        assert_eq!(card.pills, [("Offline", Tone::Accent)]);
+        let overview = DevicesOverview {
+            devices: vec![phone],
+            last_scan: None,
+            is_scanning: false,
+        };
+        assert_eq!(device_cards(&overview, Locale::En).len(), 1);
+        let none = DevicesOverview {
+            devices: Vec::new(),
+            last_scan: None,
+            is_scanning: false,
+        };
+        assert_eq!(device_cards(&none, Locale::En), []);
     }
 }
