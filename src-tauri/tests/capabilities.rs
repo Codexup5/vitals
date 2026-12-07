@@ -20,7 +20,10 @@ fn strings<'a>(capability: &'a Value, key: &str) -> Result<Vec<&'a str>, Box<dyn
         .and_then(Value::as_array)
         .ok_or_else(|| format!("{key} is an array"))?
         .iter()
-        .map(|item| item.as_str().ok_or_else(|| format!("an entry of {key} is a plain string").into()))
+        .map(|item| {
+            item.as_str()
+                .ok_or_else(|| format!("an entry of {key} is a plain string").into())
+        })
         .collect()
 }
 
@@ -45,7 +48,11 @@ fn the_window_grants_exactly_the_title_bar_permissions() -> TestResult {
     ]
     .into_iter()
     .collect();
-    assert_eq!(permissions.len(), expected.len(), "no permission is listed twice");
+    assert_eq!(
+        permissions.len(),
+        expected.len(),
+        "no permission is listed twice"
+    );
     assert_eq!(granted, expected);
     Ok(())
 }
