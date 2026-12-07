@@ -277,7 +277,7 @@ flyout, deleting the now unused Unbounded font files.
   - Executor: implementer
   - Check: `cargo test -p vitals-ui shell`
   - Commit: `feat(ui): own title bar with the crash streak`
-- [ ] **12 Test: the window grants exactly the title bar permissions** (D5)
+- [x] **12 Test: the window grants exactly the title bar permissions** (D5)
   - Files: `src-tauri/tests/capabilities.rs` — create: reads capabilities/default.json (path from
     CARGO_MANIFEST_DIR) with serde_json and asserts windows == ["main"] and the permission set equals exactly
     core:default, core:window:allow-minimize, core:window:allow-toggle-maximize, core:window:allow-close,
