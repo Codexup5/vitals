@@ -369,7 +369,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::sensors`
   - Commit: `feat(ui): the sensor tiles view model`
-- [ ] **7 The sensors screen of tiles** (D1, D3, D11)
+- [x] **7 The sensors screen of tiles** (D1, D3, D11)
   - Files: `crates/vitals-ui/src/ui/sensors.rs` — the span switch over a grid of tiles each with AreaChartFigure, the
     readings in tables, the five states; `crates/vitals-ui/src/views/sensors.rs` — the two-line chart model, Metric,
     the imports of network's chart pieces and their cases deleted; `crates/vitals-ui/styles/_sensors.scss` — the tile

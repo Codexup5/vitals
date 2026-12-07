@@ -1,4 +1,5 @@
-// The sensors screen: the two switches of the chart, the processor's and the card's lines, the readings side by side
+// The sensors screen: the span switch, a grid of tiles each with its value and its history, the readings side by side
+@use 'mixins';
 
 .switches {
   display: flex;
@@ -6,30 +7,109 @@
   gap: var(--space-3) var(--space-5);
 }
 
-// The processor's line is solid and the card's dashed: told apart without colour too
-.line-cpu,
-.line-gpu {
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.sensor-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--size-tile-min), 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.line-cpu {
-  stroke: var(--color-chart-cpu);
+.sensor-tile {
+  @include mixins.card;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+
+  // The tone only repeats what the value says
+  &[data-tone] {
+    box-shadow:
+      inset 2px 0 0 var(--color-border),
+      var(--shadow-tile);
+  }
+
+  &[data-tone='ok'] {
+    box-shadow:
+      inset 2px 0 0 var(--color-ok),
+      var(--shadow-tile);
+  }
+
+  &[data-tone='warn'] {
+    box-shadow:
+      inset 2px 0 0 var(--color-warn),
+      var(--shadow-tile);
+  }
+
+  &[data-tone='danger'] {
+    box-shadow:
+      inset 2px 0 0 var(--color-danger),
+      var(--shadow-tile);
+  }
+
+  table {
+    @include mixins.figures;
+
+    th {
+      font-weight: normal;
+    }
+
+    td {
+      text-align: right;
+    }
+  }
 }
 
-.line-gpu {
-  stroke: var(--color-chart-gpu);
-  stroke-dasharray: 6 4;
+.sensor-title {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
 }
 
-.line-cpu.dot {
-  fill: var(--color-chart-cpu);
+.sensor-value {
+  font-family: var(--font-family);
+  font-size: var(--font-size-stat);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-stat);
+  overflow-wrap: anywhere;
 }
 
-.line-gpu.dot {
-  fill: var(--color-chart-gpu);
+// The history of a tile: as high as `--size-tile-chart` and as wide as the tile, drawn on a plot of its own proportions
+.tile-plot {
+  height: var(--size-tile-chart);
+
+  path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  path[class^='line-'] {
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .chart-hit:hover {
+    fill: var(--color-border);
+    fill-opacity: var(--chart-area-opacity);
+  }
+}
+
+// The history of a tile that has not come yet, and the words for one that has none
+.tile-chart-wait,
+.tile-chart-none {
+  display: flex;
+  align-items: center;
+  height: var(--size-tile-chart);
+  margin: 0;
+}
+
+.tile-chart-wait {
+  border-radius: var(--radius-sm);
+  background: var(--color-border);
 }
 
 .readings {

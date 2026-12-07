@@ -1,5 +1,5 @@
-//! The sensors screen: the counters of the latest reading, a chart of the load or the temperature over the live ten
-//! minutes or the history, and the readings of the processor, the memory, each card and the fans.
+//! The sensors screen as data: a tile for each metric with its value now and its history over the span, the fans, and
+//! the readings of the processor, the memory and each card.
 
 use vitals_ipc::{FanReading, GpuReading, SensorPoint, SensorReading, SensorsLive};
 
@@ -7,10 +7,6 @@ use crate::format;
 use crate::i18n::Locale;
 use crate::views::chart::{AreaChart, ChartInput, Plot, SeriesInput, area_chart, nice_ceiling};
 use crate::views::disks::Tone;
-use crate::views::network::{
-    BOTTOM, CHART_HEIGHT, CHART_WIDTH, LEFT, Point, Stat, Stretch, TOP, Tick, TimeLabel,
-    stretches_of,
-};
 
 /// Both metrics draw on 0–100: percent of load, degrees Celsius a chip never passes
 const SCALE: f64 = 100.0;
@@ -75,55 +71,6 @@ impl Span {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Metric {
-    Load,
-    Temperature,
-}
-
-impl Metric {
-    pub const ALL: [Self; 2] = [Self::Load, Self::Temperature];
-
-    pub const fn label(self, locale: Locale) -> &'static str {
-        let texts = &locale.texts().sensors;
-        match self {
-            Self::Load => texts.metric_load,
-            Self::Temperature => texts.metric_temperature,
-        }
-    }
-
-    fn value(self, value: f64) -> String {
-        match self {
-            Self::Load => percent(value),
-            Self::Temperature => celsius(value),
-        }
-    }
-}
-
-/// A line of the chart: its style (solid for the processor, dashed for the card), its legend word, its stretches
-#[derive(Debug, Clone, PartialEq)]
-pub struct ChartLine {
-    pub class: &'static str,
-    pub label: &'static str,
-    pub stretches: Vec<Stretch>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SensorChart {
-    pub lines: Vec<ChartLine>,
-    pub ticks: Vec<Tick>,
-    pub times: Vec<TimeLabel>,
-    pub points: Vec<Point>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum ChartState {
-    Loading,
-    Error(&'static str),
-    Empty(&'static str),
-    Ready(SensorChart),
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadingRow {
     /// A word of the catalog, or a fan as `LibreHardwareMonitor` names it
@@ -139,11 +86,20 @@ pub struct ReadingTable {
     pub rows: Vec<ReadingRow>,
 }
 
+/// Where the history of the span stands: the live span has its points in the reading, a day or a week asks the core
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum History {
+    Ready,
+    Loading,
+    /// The span failed: the tiles keep their values and the screen offers a retry
+    Failed(&'static str),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SensorsReady {
-    pub stats: Vec<Stat>,
-    pub chart: ChartState,
+    pub tiles: SensorTiles,
     pub tables: Vec<ReadingTable>,
+    pub history: History,
     pub has_gpu: bool,
     /// `LibreHardwareMonitor` answered; without it the screen says how to turn the sensors on
     pub has_lhm: bool,
@@ -153,6 +109,8 @@ pub struct SensorsReady {
 pub enum SensorsView {
     Loading,
     Error(&'static str),
+    /// Nothing to show: no reading and no point of the span
+    Empty,
     Ready(SensorsReady),
 }
 
@@ -277,62 +235,6 @@ fn vram_text(gpu: &GpuReading, locale: Locale) -> Option<String> {
     )
 }
 
-fn stat(label: &'static str, value: Option<String>, hint: Option<String>) -> Stat {
-    Stat {
-        label: label.to_owned(),
-        value: value.unwrap_or_else(|| "—".to_owned()),
-        hint,
-        tone: None,
-    }
-}
-
-/// The processor and the card side by side, each with its load and its temperature; the memory is in the table.
-fn stats_of(reading: Option<&SensorReading>, locale: Locale) -> Vec<Stat> {
-    let texts = &locale.texts().sensors;
-    let cpu = reading.map(|reading| &reading.cpu);
-    let gpu = reading.and_then(|reading| reading.gpus.first());
-    let no_gpu = || Some(texts.no_gpu.to_owned());
-    let cpu_temp_hint = if reading.is_some_and(|reading| reading.has_lhm) {
-        cpu.and_then(|cpu| cpu.power_w)
-            .map(|power| (texts.power_hint)(&watts(power, locale)))
-    } else {
-        Some(texts.needs_lhm.to_owned())
-    };
-    vec![
-        stat(
-            texts.cpu,
-            cpu.and_then(|cpu| cpu.load_pct).map(percent),
-            cpu.and_then(|cpu| cpu.mhz)
-                .map(|value| (texts.clock_hint)(&ghz(value, locale))),
-        ),
-        Stat {
-            tone: cpu.and_then(|cpu| cpu.temp_c).map(cpu_tone),
-            ..stat(
-                texts.cpu_temperature,
-                cpu.and_then(|cpu| cpu.temp_c).map(celsius),
-                cpu_temp_hint,
-            )
-        },
-        stat(
-            texts.gpu,
-            gpu.and_then(|gpu| gpu.load_pct).map(percent),
-            gpu.map_or_else(no_gpu, |gpu| {
-                vram_text(gpu, locale).map(|vram| (texts.vram_hint)(&vram))
-            }),
-        ),
-        Stat {
-            tone: gpu.and_then(|gpu| gpu.temp_c).map(gpu_tone),
-            ..stat(
-                texts.gpu_temperature,
-                gpu.and_then(|gpu| gpu.temp_c).map(celsius),
-                gpu.map_or_else(no_gpu, |gpu| {
-                    power_text(gpu, locale).map(|power| (texts.power_hint)(&power))
-                }),
-            )
-        },
-    ]
-}
-
 fn system_table(reading: &SensorReading, locale: Locale) -> ReadingTable {
     let texts = &locale.texts().sensors;
     let cpu = &reading.cpu;
@@ -403,108 +305,9 @@ fn gpu_table(gpu: &GpuReading, locale: Locale) -> ReadingTable {
 
 type ValueOf = fn(&SensorPoint) -> Option<f64>;
 
-/// The lines a metric draws; a line without a value in the span (no card) is left out.
-fn series_of(
-    metric: Metric,
-    points: &[&SensorPoint],
-    locale: Locale,
-) -> Vec<(&'static str, &'static str, ValueOf)> {
-    let texts = &locale.texts().sensors;
-    let all: Vec<(&'static str, &'static str, ValueOf)> = match metric {
-        Metric::Load => vec![
-            ("line-cpu", texts.cpu, |point| point.cpu_load_pct),
-            ("line-gpu", texts.gpu, |point| point.gpu_load_pct),
-        ],
-        Metric::Temperature => vec![
-            ("line-cpu", texts.cpu, |point| point.cpu_temp_c),
-            ("line-gpu", texts.gpu, |point| point.gpu_temp_c),
-        ],
-    };
-    all.into_iter()
-        .filter(|(_, _, value_of)| points.iter().any(|point| value_of(point).is_some()))
-        .collect()
-}
-
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "seconds within a week are far below f64's exact range"
-)]
-pub fn sensor_chart(
-    points: &[SensorPoint],
-    span: Span,
-    metric: Metric,
-    now: i64,
-    locale: Locale,
-) -> Option<SensorChart> {
-    let span_seconds = span.seconds();
-    let from = now - span_seconds;
-    let points: Vec<&SensorPoint> = points.iter().filter(|point| point.time >= from).collect();
-    let series = series_of(metric, &points, locale);
-    if series.is_empty() {
-        return None;
-    }
-    let plot_height = CHART_HEIGHT - BOTTOM - TOP;
-    let plot_width = CHART_WIDTH - LEFT;
-    let x_of = |time: i64| LEFT + (time - from) as f64 / span_seconds as f64 * plot_width;
-    let y_of = |value: f64| TOP + plot_height - value.clamp(0.0, SCALE) / SCALE * plot_height;
-    // A gap of three steps breaks a line: the screen was closed, the panel off or the PC asleep
-    let break_seconds = span.step() * 3;
-    let column = plot_width / (span_seconds as f64 / span.step() as f64);
-    let texts = &locale.texts().sensors;
-    Some(SensorChart {
-        lines: series
-            .iter()
-            .map(|(class, label, value_of)| ChartLine {
-                class,
-                label,
-                stretches: stretches_of(
-                    points.iter().map(|point| (point.time, value_of(point))),
-                    break_seconds,
-                    &x_of,
-                    &y_of,
-                ),
-            })
-            .collect(),
-        ticks: [0.0, SCALE / 2.0, SCALE]
-            .into_iter()
-            .map(|value| Tick {
-                y: y_of(value),
-                label: metric.value(value),
-            })
-            .collect(),
-        times: (0..=4)
-            .map(|step| {
-                let time = from + span_seconds / 4 * step;
-                TimeLabel {
-                    x: x_of(time),
-                    label: span.time_label(time, locale),
-                }
-            })
-            .collect(),
-        points: points
-            .iter()
-            .map(|point| {
-                let values: Vec<String> = series
-                    .iter()
-                    .map(|(_, label, value_of)| {
-                        let value = value_of(point)
-                            .map_or_else(|| "—".to_owned(), |value| metric.value(value));
-                        format!("{label} {value}")
-                    })
-                    .collect();
-                Point {
-                    x: x_of(point.time) - column / 2.0,
-                    width: column,
-                    title: (texts.point)(&span.time_label(point.time, locale), &values.join(" · ")),
-                }
-            })
-            .collect(),
-    })
-}
-
 /// The drawing of a tile's chart: the height of `--size-tile-chart`, with no room for ticks or labels
-const TILE_WIDTH: f64 = 240.0;
-const TILE_HEIGHT: f64 = 64.0;
+pub const TILE_WIDTH: f64 = 240.0;
+pub const TILE_HEIGHT: f64 = 64.0;
 
 /// A metric of the sensors as a tile: its title, the current value, and its history over the span
 #[derive(Debug, Clone, PartialEq)]
@@ -707,33 +510,12 @@ pub fn sensor_tiles(
     }
 }
 
-fn chart_state(
-    live: &SensorsLive,
-    history: Option<Result<&[SensorPoint], &'static str>>,
-    span: Span,
-    metric: Metric,
-    now: i64,
-    locale: Locale,
-) -> ChartState {
-    let texts = &locale.texts().sensors;
-    let (points, empty) = if span == Span::Live {
-        (live.points.as_slice(), texts.no_points_live)
-    } else {
-        match history {
-            None => return ChartState::Loading,
-            Some(Err(message)) => return ChartState::Error(message),
-            Some(Ok(points)) => (points, texts.no_points_history),
-        }
-    };
-    sensor_chart(points, span, metric, now, locale)
-        .map_or(ChartState::Empty(empty), ChartState::Ready)
-}
-
+/// The page from the answers of the core. Partial: the span failed or is still coming while the readings stand, or
+/// `LibreHardwareMonitor` is not there (no processor temperature, no fans; the screen says how to turn them on).
 pub fn sensors_view(
     live: Option<Result<&SensorsLive, &'static str>>,
     history: Option<Result<&[SensorPoint], &'static str>>,
     span: Span,
-    metric: Metric,
     now: i64,
     locale: Locale,
 ) -> SensorsView {
@@ -742,7 +524,17 @@ pub fn sensors_view(
         Some(Err(message)) => return SensorsView::Error(message),
         Some(Ok(live)) => live,
     };
+    let (points, state) = if span == Span::Live {
+        (live.points.as_slice(), History::Ready)
+    } else {
+        match history {
+            None => (&[][..], History::Loading),
+            Some(Err(message)) => (&[][..], History::Failed(message)),
+            Some(Ok(points)) => (points, History::Ready),
+        }
+    };
     let reading = live.reading.as_ref();
+    let tiles = sensor_tiles(reading, points, span, now, locale);
     let mut tables: Vec<ReadingTable> = reading
         .map(|reading| system_table(reading, locale))
         .into_iter()
@@ -753,11 +545,17 @@ pub fn sensors_view(
             .flat_map(|reading| &reading.gpus)
             .map(|gpu| gpu_table(gpu, locale)),
     );
-    tables.extend(reading.and_then(|reading| fans_table(&reading.fans, locale)));
+    if tiles.tiles.is_empty() && tiles.fans.is_none() && tables.is_empty() {
+        return match state {
+            History::Ready => SensorsView::Empty,
+            History::Loading => SensorsView::Loading,
+            History::Failed(message) => SensorsView::Error(message),
+        };
+    }
     SensorsView::Ready(SensorsReady {
-        stats: stats_of(reading, locale),
-        chart: chart_state(live, history, span, metric, now, locale),
+        tiles,
         tables,
+        history: state,
         has_gpu: reading.is_some_and(|reading| !reading.gpus.is_empty()),
         has_lhm: reading.is_some_and(|reading| reading.has_lhm),
     })
@@ -839,9 +637,9 @@ mod tests {
         }
     }
 
-    fn live(gpus: Vec<GpuReading>, points: Vec<SensorPoint>) -> SensorsLive {
+    fn live(reading: SensorReading, points: Vec<SensorPoint>) -> SensorsLive {
         SensorsLive {
-            reading: Some(reading(gpus)),
+            reading: Some(reading),
             points,
         }
     }
@@ -853,54 +651,42 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_counters_say_the_processor_and_the_card() {
-        let answer = live(vec![card()], Vec::new());
-        let view = ready(sensors_view(
-            Some(Ok(&answer)),
+    fn live_view(answer: &SensorsLive, locale: Locale) -> SensorsReady {
+        ready(sensors_view(
+            Some(Ok(answer)),
             None,
             Span::Live,
-            Metric::Load,
             1_000,
-            Locale::En,
-        ));
-        let values: Vec<&str> = view.stats.iter().map(|stat| stat.value.as_str()).collect();
-        assert_eq!(values, ["12 %", "—", "20 %", "27 °C"]);
-        assert_eq!(view.stats[0].hint.as_deref(), Some("at 5.0 GHz"));
-        // Without LibreHardwareMonitor the processor's temperature says what it needs
-        assert_eq!(
-            view.stats[1].hint.as_deref(),
-            Some(Locale::En.texts().sensors.needs_lhm)
-        );
-        assert_eq!(view.stats[1].tone, None);
-        assert_eq!(view.stats[3].hint.as_deref(), Some("power 24 W of 285 W"));
-        assert_eq!(view.stats[3].tone, Some(Tone::Ok));
+            locale,
+        ))
+    }
+
+    #[test]
+    fn without_the_sensors_driver_the_processor_temperature_and_the_fans_are_not_there() {
+        let answer = live(reading(vec![card()]), Vec::new());
+        let view = live_view(&answer, Locale::En);
+        let titles: Vec<&str> = view.tiles.tiles.iter().map(|tile| tile.title).collect();
+        assert!(!titles.contains(&"CPU temperature"));
+        assert!(titles.contains(&"GPU temperature"));
+        assert_eq!(view.tiles.fans, None);
         assert!(view.has_gpu);
         assert!(!view.has_lhm);
+        assert_eq!(view.history, History::Ready);
     }
 
     #[test]
     fn with_lhm_the_processor_has_its_temperature_power_and_fans() {
-        let answer = SensorsLive {
-            reading: Some(with_lhm(reading(vec![card()]))),
-            points: Vec::new(),
-        };
-        let view = ready(sensors_view(
-            Some(Ok(&answer)),
-            None,
-            Span::Live,
-            Metric::Load,
-            1_000,
-            Locale::En,
-        ));
-        assert_eq!(view.stats[1].value, "86 °C");
-        assert_eq!(view.stats[1].hint.as_deref(), Some("power 142 W"));
-        assert_eq!(view.stats[1].tone, Some(Tone::Warn));
+        let answer = live(with_lhm(reading(vec![card()])), Vec::new());
+        let view = live_view(&answer, Locale::En);
         assert!(view.has_lhm);
+        assert_eq!(view.tiles.tiles[1].value, "86 °C");
+        assert_eq!(view.tiles.tiles[1].tone, Some(Tone::Warn));
         let system = &view.tables[0];
         assert_eq!(system.rows[3].value, "86 °C");
         assert_eq!(system.rows[4].value, "142 W");
-        let fans = view.tables.last().unwrap();
+        // The fans stand in their own tile, not among the reading tables
+        assert_eq!(view.tables.len(), 2);
+        let fans = view.tiles.fans.expect("the fans tile");
         assert_eq!(fans.title, Locale::En.texts().sensors.fans_title);
         let rows: Vec<(&str, &str)> = fans
             .rows
@@ -937,76 +723,27 @@ mod tests {
     }
 
     #[test]
-    fn without_a_card_the_counters_say_so_and_only_the_processor_draws() {
+    fn without_a_card_only_the_processor_and_the_memory_have_tiles() {
         let answer = live(
-            Vec::new(),
+            reading(Vec::new()),
             vec![point(400, Some(10.0), None), point(402, Some(30.0), None)],
         );
-        let view = ready(sensors_view(
-            Some(Ok(&answer)),
-            None,
-            Span::Live,
-            Metric::Load,
-            1_000,
-            Locale::En,
-        ));
-        let no_gpu = Locale::En.texts().sensors.no_gpu;
-        assert_eq!(view.stats[2].value, "—");
-        assert_eq!(view.stats[2].hint.as_deref(), Some(no_gpu));
-        assert_eq!(view.stats[3].tone, None);
+        let view = live_view(&answer, Locale::En);
         assert!(!view.has_gpu);
         assert_eq!(view.tables.len(), 1);
-        let ChartState::Ready(chart) = view.chart else {
-            panic!("no chart");
-        };
-        assert_eq!(chart.lines.len(), 1);
-        assert_eq!(chart.lines[0].class, "line-cpu");
-        // Without a card and without LibreHardwareMonitor there is nothing to draw for the temperature
-        let cold = live(
-            Vec::new(),
-            vec![SensorPoint {
-                cpu_temp_c: None,
-                ..point(400, Some(10.0), None)
-            }],
-        );
-        let view = ready(sensors_view(
-            Some(Ok(&cold)),
-            None,
-            Span::Live,
-            Metric::Temperature,
-            1_000,
-            Locale::En,
-        ));
+        // The points carry a processor temperature of an earlier run of the sensors driver: its tile draws it
+        let titles: Vec<&str> = view.tiles.tiles.iter().map(|tile| tile.title).collect();
         assert_eq!(
-            view.chart,
-            ChartState::Empty(Locale::En.texts().sensors.no_points_live)
+            titles,
+            ["CPU load", "CPU temperature", "CPU clock", "Memory"]
         );
-    }
-
-    #[test]
-    fn the_temperature_draws_the_processor_and_the_card() {
-        let points = vec![
-            point(400, Some(10.0), Some(5.0)),
-            point(402, Some(20.0), None),
-        ];
-        let chart =
-            sensor_chart(&points, Span::Live, Metric::Temperature, 1_000, Locale::En).unwrap();
-        let classes: Vec<&str> = chart.lines.iter().map(|line| line.class).collect();
-        assert_eq!(classes, ["line-cpu", "line-gpu"]);
-        assert!(chart.points[1].title.ends_with("CPU 50 °C · GPU —"));
+        assert!(view.tiles.tiles[0].chart.is_some());
     }
 
     #[test]
     fn the_tables_read_the_processor_and_each_card() {
-        let answer = live(vec![card()], Vec::new());
-        let view = ready(sensors_view(
-            Some(Ok(&answer)),
-            None,
-            Span::Live,
-            Metric::Load,
-            1_000,
-            Locale::Ru,
-        ));
+        let answer = live(reading(vec![card()]), Vec::new());
+        let view = live_view(&answer, Locale::Ru);
         let texts = &Locale::Ru.texts().sensors;
         assert_eq!(view.tables.len(), 2);
         let system = &view.tables[0];
@@ -1029,68 +766,68 @@ mod tests {
     }
 
     #[test]
-    fn the_live_chart_breaks_where_the_screen_was_closed() {
-        let points = vec![
-            point(400, Some(10.0), Some(5.0)),
-            point(402, Some(20.0), Some(6.0)),
-            // Closed for a minute
-            point(470, Some(30.0), Some(7.0)),
-            point(472, Some(40.0), None),
-        ];
-        let chart = sensor_chart(&points, Span::Live, Metric::Load, 1_000, Locale::En).unwrap();
-        let cpu = &chart.lines[0].stretches;
-        assert_eq!(cpu.len(), 2);
-        assert!(matches!(cpu[0], Stretch::Line(_)));
-        // The card's last value is missing: its second stretch is one point
-        assert!(matches!(chart.lines[1].stretches[1], Stretch::Dot { .. }));
-        assert_eq!(chart.points.len(), 4);
-        assert!(chart.points[3].title.ends_with("CPU 40 % · GPU —"));
-        assert_eq!(chart.ticks[2].label, "100 %");
-    }
-
-    #[test]
     fn the_history_waits_fails_or_draws_on_its_own() {
-        let answer = live(vec![card()], Vec::new());
+        let answer = live(reading(vec![card()]), Vec::new());
         let at = |history| {
             ready(sensors_view(
                 Some(Ok(&answer)),
                 history,
                 Span::Day,
-                Metric::Temperature,
                 100_000,
                 Locale::En,
             ))
-            .chart
         };
-        assert_eq!(at(None), ChartState::Loading);
-        assert_eq!(at(Some(Err("storage"))), ChartState::Error("storage"));
-        assert_eq!(
-            at(Some(Ok(&[]))),
-            ChartState::Empty(Locale::En.texts().sensors.no_points_history)
-        );
+        // The readings stand while the span is coming or failed: the tiles have values and no chart
+        let waiting = at(None);
+        assert_eq!(waiting.history, History::Loading);
+        assert!(waiting.tiles.tiles.iter().all(|tile| tile.chart.is_none()));
+        assert_eq!(waiting.tiles.tiles[0].value, "12 %");
+        assert_eq!(at(Some(Err("storage"))).history, History::Failed("storage"));
+        assert_eq!(at(Some(Ok(&[]))).history, History::Ready);
         let history = [point(99_000, Some(5.0), Some(20.0))];
-        let ChartState::Ready(chart) = at(Some(Ok(&history))) else {
-            panic!("no chart");
-        };
-        assert_eq!(chart.ticks[1].label, "50 °C");
+        let drawn = at(Some(Ok(&history)));
+        assert_eq!(drawn.history, History::Ready);
+        assert!(drawn.tiles.tiles[0].chart.is_some());
+        // The live points do not belong to a day
+        let with_live = live(reading(Vec::new()), vec![point(99_000, Some(5.0), None)]);
+        let view = ready(sensors_view(
+            Some(Ok(&with_live)),
+            Some(Ok(&[])),
+            Span::Day,
+            100_000,
+            Locale::En,
+        ));
+        assert!(view.tiles.tiles.iter().all(|tile| tile.chart.is_none()));
     }
 
     #[test]
-    fn the_screen_waits_for_its_first_answer() {
+    fn the_screen_waits_fails_or_has_nothing_to_show() {
+        let view = |live, history, span| sensors_view(live, history, span, 0, Locale::En);
+        assert_eq!(view(None, None, Span::Live), SensorsView::Loading);
         assert_eq!(
-            sensors_view(None, None, Span::Live, Metric::Load, 0, Locale::En),
+            view(Some(Err("timeout")), None, Span::Live),
+            SensorsView::Error("timeout")
+        );
+        let nothing = SensorsLive {
+            reading: None,
+            points: Vec::new(),
+        };
+        assert_eq!(
+            view(Some(Ok(&nothing)), None, Span::Live),
+            SensorsView::Empty
+        );
+        // A span still coming or failed with nothing else to show is not "empty"
+        assert_eq!(
+            view(Some(Ok(&nothing)), None, Span::Day),
             SensorsView::Loading
         );
         assert_eq!(
-            sensors_view(
-                Some(Err("timeout")),
-                None,
-                Span::Live,
-                Metric::Load,
-                0,
-                Locale::En
-            ),
-            SensorsView::Error("timeout")
+            view(Some(Ok(&nothing)), Some(Err("storage")), Span::Day),
+            SensorsView::Error("storage")
+        );
+        assert_eq!(
+            view(Some(Ok(&nothing)), Some(Ok(&[])), Span::Week),
+            SensorsView::Empty
         );
     }
 
