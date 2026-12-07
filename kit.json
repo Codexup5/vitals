@@ -79,6 +79,53 @@
         "skipInTestStep": true,
         "run": ["cargo", "test", "--workspace", "--locked"]
       }
+    ],
+    "verify": [
+      {
+        "id": "fmt",
+        "fromPath": true,
+        "run": ["cargo", "fmt", "--all", "--", "--check"]
+      },
+      {
+        "id": "design",
+        "fromPath": true,
+        "run": ["cargo", "xtask", "check"]
+      },
+      {
+        "id": "clippy",
+        "fromPath": true,
+        "run": [
+          "cargo",
+          "clippy",
+          "--workspace",
+          "--all-targets",
+          "--locked",
+          "--",
+          "-D",
+          "warnings"
+        ]
+      },
+      {
+        "id": "clippy-wasm",
+        "fromPath": true,
+        "run": [
+          "cargo",
+          "clippy",
+          "-p",
+          "vitals-ui",
+          "--target",
+          "wasm32-unknown-unknown",
+          "--locked",
+          "--",
+          "-D",
+          "warnings"
+        ]
+      },
+      {
+        "id": "test",
+        "fromPath": true,
+        "run": ["cargo", "test", "--workspace", "--locked"]
+      }
     ]
   },
   "naming": "project",
