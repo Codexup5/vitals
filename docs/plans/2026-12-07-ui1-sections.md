@@ -385,7 +385,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::network`
   - Commit: `feat(ui): the network cards view model`
-- [ ] **9 The network screen of cards** (D1, D3, D12)
+- [x] **9 The network screen of cards** (D1, D3, D12)
   - Files: `crates/vitals-ui/src/ui/network.rs` — the figure cards with AreaChartFigure, the speed card, the adapter
     and device card grids, the samples table in a details, the five states; `crates/vitals-ui/src/views/network.rs` —
     LatencyChart, latency_chart, Tick, TimeLabel, Point, Stretch, stretches_of, the plot constants and their cases
