@@ -5,21 +5,13 @@
         "id": "rustfmt",
         "match": "**/*.rs",
         "blocking": false,
-        "run": [
-          "rustfmt",
-          "--edition",
-          "2024",
-          "{file}"
-        ]
+        "run": ["rustfmt", "--edition", "2024", "{file}"]
       }
     ],
     "stop": [
       {
         "id": "clippy",
-        "when": [
-          "**/*.rs",
-          "**/Cargo.toml"
-        ],
+        "when": ["**/*.rs", "**/Cargo.toml"],
         "run": [
           "cargo",
           "clippy",
@@ -38,20 +30,13 @@
           "crates/vitals-ui/tokens/**",
           "xtask/**"
         ],
-        "run": [
-          "cargo",
-          "xtask",
-          "check"
-        ]
+        "run": ["cargo", "xtask", "check"]
       }
     ],
     "step": [
       {
         "id": "clippy",
-        "when": [
-          "**/*.rs",
-          "**/Cargo.toml"
-        ],
+        "when": ["**/*.rs", "**/Cargo.toml"],
         "run": [
           "cargo",
           "clippy",
@@ -65,10 +50,7 @@
       },
       {
         "id": "clippy-wasm",
-        "when": [
-          "crates/vitals-ui/**",
-          "crates/vitals-ipc/**"
-        ],
+        "when": ["crates/vitals-ui/**", "crates/vitals-ipc/**"],
         "run": [
           "cargo",
           "clippy",
@@ -89,24 +71,13 @@
           "crates/vitals-ui/tokens/**",
           "xtask/**"
         ],
-        "run": [
-          "cargo",
-          "xtask",
-          "check"
-        ]
+        "run": ["cargo", "xtask", "check"]
       },
       {
         "id": "test",
-        "when": [
-          "**/*.rs"
-        ],
+        "when": ["**/*.rs"],
         "skipInTestStep": true,
-        "run": [
-          "cargo",
-          "test",
-          "--workspace",
-          "--locked"
-        ]
+        "run": ["cargo", "test", "--workspace", "--locked"]
       }
     ]
   },
@@ -134,19 +105,18 @@
     {
       "id": "ignore",
       "pattern": "#\\[ignore",
-      "match": [
-        "**/*.rs"
-      ]
+      "match": ["**/*.rs"]
     }
   ],
   "profiles": {
     "default": {
-      "mcp": [
-        "playwright"
-      ],
+      "mcp": ["playwright"],
       "connectors": false,
       "model": "opus",
       "effort": "xhigh"
     }
+  },
+  "design": {
+    "url": "https://claude.ai/artifact/B5FDZn6Jr89hesTRic1K8P"
   }
 }
