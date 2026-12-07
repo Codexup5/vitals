@@ -72,6 +72,18 @@ pub struct Titlebar {
 #[derive(Debug)]
 pub struct OverviewPage {
     pub title: &'static str,
+    /// The words of the tone pill: a tone is never colour alone
+    pub tone_ok: &'static str,
+    pub tone_warn: &'static str,
+    pub tone_danger: &'static str,
+    /// "N sections did not answer", the banner over the tiles that stand
+    pub partial: fn(usize) -> String,
+    pub errors_hint: fn(u32) -> String,
+    pub disks_hint: fn(u8) -> String,
+    pub sensors_gpu_hint: fn(&str) -> String,
+    pub sensors_ram_hint: fn(&str) -> String,
+    pub startup_hint: fn(usize) -> String,
+    pub optimize_hint: fn(usize, usize) -> String,
 }
 
 #[derive(Debug)]
@@ -778,7 +790,25 @@ pub static RU: Texts = Texts {
         crash_today: "Падение сегодня",
     },
     overview: OverviewPage {
-        title: "Обзор"
+        title: "Обзор",
+        tone_ok: "В норме",
+        tone_warn: "Внимание",
+        tone_danger: "Проблема",
+        partial: |count| {
+            let (word, verb) = match (count % 10, count % 100) {
+                (_, 11..=14) => ("разделов", "не ответили"),
+                (1, _) => ("раздел", "не ответил"),
+                (2..=4, _) => ("раздела", "не ответили"),
+                _ => ("разделов", "не ответили"),
+            };
+            format!("{count} {word} {verb}")
+        },
+        errors_hint: |count| format!("Падений и сбоев за 30 дней: {count}"),
+        disks_hint: |percent| format!("Занято {percent} %"),
+        sensors_gpu_hint: |temperature| format!("Видеокарта {temperature}"),
+        sensors_ram_hint: |used| format!("Память занята: {used}"),
+        startup_hint: |count| format!("Высокая нагрузка: {count}"),
+        optimize_hint: |held, total| format!("Базовых настроек в норме: {held} из {total}"),
     },
     modules: Modules {
         errors: "Ошибки и падения",
@@ -1583,7 +1613,25 @@ pub static EN: Texts = Texts {
         },
         crash_today: "Crash today",
     },
-    overview: OverviewPage { title: "Overview" },
+    overview: OverviewPage {
+        title: "Overview",
+        tone_ok: "OK",
+        tone_warn: "Attention",
+        tone_danger: "Problem",
+        partial: |count| {
+            if count == 1 {
+                "1 section did not answer".to_owned()
+            } else {
+                format!("{count} sections did not answer")
+            }
+        },
+        errors_hint: |count| format!("Crash-like events in 30 days: {count}"),
+        disks_hint: |percent| format!("Used {percent} %"),
+        sensors_gpu_hint: |temperature| format!("GPU {temperature}"),
+        sensors_ram_hint: |used| format!("RAM used {used}"),
+        startup_hint: |count| format!("{count} with high impact"),
+        optimize_hint: |held, total| format!("{held} of {total} base settings hold"),
+    },
     modules: Modules {
         errors: "Errors and crashes",
         disks: "Disks and cleanup",

@@ -155,11 +155,11 @@ pub enum SensorsView {
     Ready(SensorsReady),
 }
 
-fn percent(value: f64) -> String {
+pub(crate) fn percent(value: f64) -> String {
     format!("{value:.0} %")
 }
 
-fn celsius(value: f64) -> String {
+pub(crate) fn celsius(value: f64) -> String {
     format!("{value:.0} °C")
 }
 
@@ -240,11 +240,11 @@ fn tone_of(temp_c: f64, warm_c: f64, hot_c: f64) -> Tone {
     }
 }
 
-fn gpu_tone(temp_c: f64) -> Tone {
+pub(crate) fn gpu_tone(temp_c: f64) -> Tone {
     tone_of(temp_c, GPU_WARM_C, GPU_HOT_C)
 }
 
-fn cpu_tone(temp_c: f64) -> Tone {
+pub(crate) fn cpu_tone(temp_c: f64) -> Tone {
     tone_of(temp_c, CPU_WARM_C, CPU_HOT_C)
 }
 

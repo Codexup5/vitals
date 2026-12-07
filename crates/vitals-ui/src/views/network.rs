@@ -133,7 +133,7 @@ pub fn bits(bits_per_second: u64, locale: Locale) -> String {
     }
 }
 
-fn probe_value(probe: Option<&Probe>, locale: Locale) -> String {
+pub(crate) fn probe_value(probe: Option<&Probe>, locale: Locale) -> String {
     let texts = &locale.texts().network;
     match probe {
         None => texts.no_gateway.to_owned(),
@@ -141,6 +141,27 @@ fn probe_value(probe: Option<&Probe>, locale: Locale) -> String {
             .avg_ms
             .map_or_else(|| texts.no_reply.to_owned(), |avg| ms(avg, locale)),
     }
+}
+
+/// No reply is a problem, a lost packet is a warning, a clean burst is fine.
+pub(crate) fn probe_tone(probe: &Probe) -> Tone {
+    if probe.avg_ms.is_none() {
+        Tone::Danger
+    } else if probe.loss_pct > 0.0 {
+        Tone::Warn
+    } else {
+        Tone::Ok
+    }
+}
+
+/// The loss and the jitter of a burst, as the section and the overview tile say them.
+pub(crate) fn probe_hint(probe: &Probe, locale: Locale) -> String {
+    (locale.texts().network.probe_hint)(
+        &percent(probe.loss_pct),
+        &probe
+            .jitter_ms
+            .map_or_else(|| "—".to_owned(), |jitter| exact_ms(jitter, locale)),
+    )
 }
 
 fn probe_stat(label: String, probe: Option<&Probe>, has_sample: bool, locale: Locale) -> Stat {
@@ -153,27 +174,11 @@ fn probe_stat(label: String, probe: Option<&Probe>, has_sample: bool, locale: Lo
             tone: None,
         };
     }
-    let tone = probe.map(|probe| {
-        if probe.avg_ms.is_none() {
-            Tone::Danger
-        } else if probe.loss_pct > 0.0 {
-            Tone::Warn
-        } else {
-            Tone::Ok
-        }
-    });
     Stat {
         label,
         value: probe_value(probe, locale),
-        hint: probe.map(|probe| {
-            (texts.probe_hint)(
-                &percent(probe.loss_pct),
-                &probe
-                    .jitter_ms
-                    .map_or_else(|| "—".to_owned(), |jitter| exact_ms(jitter, locale)),
-            )
-        }),
-        tone,
+        hint: probe.map(|probe| probe_hint(probe, locale)),
+        tone: probe.map(probe_tone),
     }
 }
 

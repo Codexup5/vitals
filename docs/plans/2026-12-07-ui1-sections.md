@@ -319,7 +319,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::chart`
   - Commit: `feat(ui): one chart builder for the area charts`
-- [ ] **2 The overview tiles as data** (D3, D4)
+- [x] **2 The overview tiles as data** (D3, D4)
   - Files: `crates/vitals-ui/src/views/overview.rs` — create: TileView (Loading, Error, Empty, Ready with reading,
     hint, tone), one builder per module from its answer, overview_view over the tiles (Loading when all load, Error
     when all failed, Partial with the failed count, Ready), runners tile dropped on a false presence; cases of every
