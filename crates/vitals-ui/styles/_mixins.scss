@@ -10,8 +10,3 @@
 @mixin figures {
   font-variant-numeric: tabular-nums;
 }
-
-// Kept until _disks.scss takes `figures` (outside the step that renamed the mixin)
-@mixin mono {
-  @include figures;
-}
