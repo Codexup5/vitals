@@ -146,6 +146,53 @@
   }
 }
 
+// A question in a centered tile over a dimmed backdrop; the dialog is shown by showModal() and centered by the browser
+.confirm-dialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100% - var(--space-5)));
+  max-width: 480px;
+  padding: var(--space-5);
+  border: none;
+  border-radius: var(--radius-tile);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-tile);
+  color: var(--color-text);
+
+  &::backdrop {
+    background: color-mix(in srgb, var(--color-bg) 60%, transparent);
+  }
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size-title);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-title);
+  }
+}
+
+.confirm-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.confirm-dialog-body > * {
+  margin: 0;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
 .muted {
   color: var(--color-text-muted);
   font-size: var(--font-size-caption);

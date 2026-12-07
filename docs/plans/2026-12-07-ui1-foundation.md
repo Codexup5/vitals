@@ -222,7 +222,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 4
   - Check: `cargo test -p vitals-ui`
   - Commit: `feat(ui): add line icons, the error banner and loading states`
-- [ ] **8 Centered confirm dialog** (D9)
+- [x] **8 Centered confirm dialog** (D9)
   - Files: `crates/vitals-ui/src/ui/widgets.rs` — ConfirmDialog { open: Signal<bool>, title, body, confirm text,
     tone (primary or danger), on_confirm, on_cancel }: a <dialog> opened with show_modal() and closed with
     close() when open changes, Escape and Cancel call on_cancel, the focus starts on Cancel;

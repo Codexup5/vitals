@@ -1,5 +1,6 @@
 //! Small pieces every screen uses.
 
+use leptos::html;
 use leptos::prelude::*;
 
 use super::icons::{Glyph, Icon};
@@ -75,6 +76,73 @@ pub fn Empty(text: &'static str, #[prop(default = Icon::Empty)] icon: Icon) -> i
             <Glyph icon />
             <p>{text}</p>
         </div>
+    }
+}
+
+/// How the confirm button looks: the main action, or one that cannot be undone
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfirmTone {
+    Primary,
+    Danger,
+}
+
+impl ConfirmTone {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Primary => "primary",
+            Self::Danger => "danger",
+        }
+    }
+}
+
+/// A question in a tile in the middle of the window over a dimmed backdrop: a native modal `<dialog>`, so the focus
+/// stays inside it and Escape asks to close it. The focus starts on Cancel; the owner of `open` closes the dialog.
+#[component]
+pub fn ConfirmDialog(
+    open: Signal<bool>,
+    title: &'static str,
+    confirm: &'static str,
+    cancel: &'static str,
+    #[prop(default = ConfirmTone::Primary)] tone: ConfirmTone,
+    on_confirm: impl Fn() + Copy + 'static,
+    on_cancel: impl Fn() + Copy + 'static,
+    /// The body: what will happen
+    children: Children,
+) -> impl IntoView {
+    let dialog = NodeRef::<html::Dialog>::new();
+    Effect::new(move |_| {
+        let Some(element) = dialog.get() else {
+            return;
+        };
+        if open.get() {
+            if !element.open() {
+                let _ = element.show_modal();
+            }
+        } else if element.open() {
+            element.close();
+        }
+    });
+    view! {
+        <dialog
+            node_ref=dialog
+            class="confirm-dialog"
+            aria-labelledby="confirm-dialog-title"
+            on:cancel=move |event: leptos::ev::Event| {
+                event.prevent_default();
+                on_cancel();
+            }
+        >
+            <h2 id="confirm-dialog-title">{title}</h2>
+            <div class="confirm-dialog-body">{children()}</div>
+            <div class="confirm-dialog-actions">
+                <button type="button" class=tone.class() on:click=move |_| on_confirm()>
+                    {confirm}
+                </button>
+                <button type="button" autofocus on:click=move |_| on_cancel()>
+                    {cancel}
+                </button>
+            </div>
+        </dialog>
     }
 }
 

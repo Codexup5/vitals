@@ -34,6 +34,7 @@ pub struct Texts {
 #[derive(Debug)]
 pub struct Common {
     pub retry: &'static str,
+    pub cancel: &'static str,
     pub previous: &'static str,
     pub next: &'static str,
     pub unexpected: &'static str,
@@ -722,6 +723,7 @@ impl Disk {
 pub static RU: Texts = Texts {
     common: Common {
         retry: "Повторить",
+        cancel: "Отмена",
         previous: "Назад",
         next: "Вперёд",
         unexpected: "Что-то пошло не так. Перезапустите Vitals.",
@@ -1509,6 +1511,7 @@ pub static RU: Texts = Texts {
 pub static EN: Texts = Texts {
     common: Common {
         retry: "Retry",
+        cancel: "Cancel",
         previous: "Previous",
         next: "Next",
         unexpected: "Something went wrong. Restart Vitals.",
