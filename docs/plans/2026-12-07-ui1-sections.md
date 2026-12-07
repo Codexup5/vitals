@@ -342,7 +342,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::overview`
   - Commit: `feat(ui): the overview of eight tiles`
-- [ ] **4 Errors: the area chart and the week's table** (D2, D3, D9)
+- [x] **4 Errors: the area chart and the week's table** (D2, D3, D9)
   - Files: `crates/vitals-ui/src/views/errors.rs` — the chart of the range through area_chart, week_from with its
     case, the bar chart model, its constants and its cases deleted; `crates/vitals-ui/src/ui/errors.rs` —
     AreaChartFigure in place of the bars and ChartTextures, the week's events in the table (from = week_from of

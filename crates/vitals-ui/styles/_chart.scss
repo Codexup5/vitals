@@ -1,4 +1,4 @@
-// The crash chart: stacked bars, a colour and a texture per kind, the table of values under it
+// The area charts of the screens: the figure, its grid and labels, the table of values under it
 
 .chart {
   display: flex;
@@ -49,11 +49,6 @@
   stroke-width: 1;
 }
 
-.chart-axis {
-  stroke: var(--color-border-control);
-  stroke-width: 1;
-}
-
 .chart-tick {
   fill: var(--color-text-muted);
   font-family: var(--font-family);
@@ -69,18 +64,12 @@
   }
 }
 
-@each $kind in crash, bsod, whea, gpu-reset, app-crash {
-  .fill-#{$kind} {
-    fill: var(--color-chart-#{$kind});
-  }
-}
-
 // The series of the area chart: a translucent area under a line of the same colour
 .plot {
   --chart-area-opacity: 0.2;
 }
 
-@each $kind in gateway, internet, cpu, gpu {
+@each $kind in gateway, internet, cpu, gpu, crash {
   .area-#{$kind} {
     fill: var(--color-chart-#{$kind});
     fill-opacity: var(--chart-area-opacity);
@@ -96,11 +85,6 @@
     fill: var(--color-chart-#{$kind});
     stroke: none;
   }
-}
-
-.fill-stripe {
-  fill: var(--color-surface);
-  opacity: 0.55;
 }
 
 .chart-table {
