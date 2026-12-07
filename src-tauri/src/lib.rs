@@ -54,7 +54,6 @@ fn run_without_panel(args: &[String]) -> Option<ExitCode> {
 }
 
 /// Starts the panel: the log, the tray icon, the collector thread, the main window hidden to the tray on close.
-#[must_use]
 pub fn run() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     if let Some(code) = run_without_panel(&args) {
