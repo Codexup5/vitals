@@ -8,8 +8,8 @@ use vitals_ipc::{
 
 use crate::format;
 use crate::i18n::Locale;
+use crate::views::chart::nice_ceiling;
 use crate::views::disks::Tone;
-use crate::views::errors::nice_ceiling;
 
 pub const CHART_WIDTH: f64 = 720.0;
 pub const CHART_HEIGHT: f64 = 200.0;

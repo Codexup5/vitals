@@ -6,6 +6,7 @@ use vitals_ipc::{DayRow, Dump, EVENT_PAGE_SIZE, EventPage, FeedKind, HealthOverv
 use crate::format;
 use crate::i18n::Locale;
 use crate::ipc::IpcError;
+use crate::views::chart::nice_ceiling;
 
 /// The kinds the crash chart stacks: the ones that mean the PC or a program fell over. Order fixes their colours.
 pub const CHART_KINDS: [FeedKind; 5] = [
@@ -79,22 +80,6 @@ pub fn value_of(row: &DayRow, kind: FeedKind) -> u32 {
         FeedKind::Iommu => counts.iommu,
         FeedKind::Error => counts.errors,
     }
-}
-
-/// The smallest of 1, 2, 5, 10, 20, 50… not below the value: the top tick is a round number.
-pub fn nice_ceiling(value: u32) -> u32 {
-    if value <= 1 {
-        return 1;
-    }
-    let mut magnitude = 1;
-    while magnitude * 10 <= value {
-        magnitude *= 10;
-    }
-    [1, 2, 5, 10]
-        .into_iter()
-        .map(|multiple| multiple * magnitude)
-        .find(|step| *step >= value)
-        .unwrap_or(10 * magnitude)
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -478,23 +463,6 @@ mod tests {
                 errors,
                 ..DayCounts::default()
             },
-        }
-    }
-
-    #[test]
-    fn the_top_tick_is_a_round_number() {
-        let pairs = [
-            (0, 1),
-            (1, 1),
-            (3, 5),
-            (7, 10),
-            (10, 10),
-            (11, 20),
-            (24, 50),
-            (51, 100),
-        ];
-        for (value, ceiling) in pairs {
-            assert_eq!(nice_ceiling(value), ceiling, "{value}");
         }
     }
 

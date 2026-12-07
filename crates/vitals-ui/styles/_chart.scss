@@ -91,6 +91,11 @@
     fill: none;
     stroke: var(--color-chart-#{$kind});
   }
+
+  .dot-#{$kind} {
+    fill: var(--color-chart-#{$kind});
+    stroke: none;
+  }
 }
 
 .fill-stripe {

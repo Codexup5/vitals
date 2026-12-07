@@ -310,7 +310,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
 
 ## Steps
 
-- [ ] **1 One chart builder over the area chart** (D2)
+- [x] **1 One chart builder over the area chart** (D2)
   - Files: `crates/vitals-ui/src/views/chart.rs` — Plot, SeriesInput, ChartInput and area_chart filling part 1's
     AreaChart; nice_ceiling moved here with its cases; the case of D2; `crates/vitals-ui/src/views/errors.rs` —
     nice_ceiling deleted, its users import it from chart; `crates/vitals-ui/src/views/network.rs` — nice_ceiling
