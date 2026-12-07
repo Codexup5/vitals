@@ -178,7 +178,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 3
   - Check: `cargo xtask styles`
   - Commit: `feat(ui): restyle tiles, tables, buttons and pills`
-- [ ] **5 Three-state theme that follows Windows; switches move to Settings** (D3, D11)
+- [x] **5 Three-state theme that follows Windows; switches move to Settings** (D3, D11)
   - Files: `crates/vitals-ui/src/preferences.rs` — Theme { System (default), Dark, Light } with code() and
     ALL, Theme::resolve(prefers_dark: bool) -> &'static str ("dark"/"light"), the window side reads
     match_media("(prefers-color-scheme: dark)"), applies the resolved code to data-theme and sets the list's

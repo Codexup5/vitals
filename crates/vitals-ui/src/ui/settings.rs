@@ -1,4 +1,4 @@
-//! The settings screen: the start at sign-in, the Telegram bot (saved sealed by the core, never shown back), a test
+//! The settings screen: the language and the theme, the start at sign-in, the Telegram bot (saved sealed by the core, never shown back), a test
 //! message, sending on or off, the records of the recent checks for the week next to the old alerts, and Claude Code.
 
 use leptos::prelude::*;
@@ -8,6 +8,7 @@ use vitals_ipc::{
     ClaudeStatus, ConnectOutcome, TestOutcome, command,
 };
 
+use super::appearance::Appearance;
 use super::widgets::{Eyebrow, Failure, Tag};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
@@ -50,6 +51,7 @@ pub fn SettingsPage() -> impl IntoView {
                     <h1>{move || locale().texts().settings.title}</h1>
                 </div>
             </header>
+            <Appearance />
             <Autostart locale=Signal::derive(locale) />
             <section class="section" aria-labelledby="alerts-title">
                 <h2 id="alerts-title">{move || locale().texts().settings.alerts_title}</h2>

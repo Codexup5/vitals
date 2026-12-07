@@ -1,5 +1,4 @@
-//! The window frame: the brand, the navigation over the seven modules and the settings, the language and theme
-//! switches.
+//! The window frame: the brand and the navigation over the seven modules and the settings.
 
 use leptos::prelude::*;
 use leptos_router::components::{A, Outlet};
@@ -8,7 +7,7 @@ use vitals_ipc::command;
 
 use crate::ipc;
 use crate::modules::Module;
-use crate::preferences::{PreferencesStore, Theme};
+use crate::preferences::PreferencesStore;
 
 #[component]
 pub fn LayoutOutlet() -> impl IntoView {
@@ -60,25 +59,6 @@ pub fn Layout(children: Children) -> impl IntoView {
                         </li>
                     </ul>
                 </nav>
-                <section class="preferences" aria-label=move || texts().preferences>
-                    <button
-                        type="button"
-                        lang=move || store.locale().other().code()
-                        aria-label=move || texts().switch_locale_label
-                        on:click=move |_| store.update(|preferences| preferences.locale = preferences.locale.other())
-                    >
-                        {move || texts().switch_locale}
-                    </button>
-                    <button
-                        type="button"
-                        on:click=move |_| store.update(|preferences| preferences.theme = preferences.theme.other())
-                    >
-                        {move || match store.theme() {
-                            Theme::Dark => texts().theme_light,
-                            Theme::Light => texts().theme_dark,
-                        }}
-                    </button>
-                </section>
             </aside>
             <div class="content">{children()}</div>
         </div>
