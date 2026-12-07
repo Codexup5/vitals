@@ -4,6 +4,7 @@ mod appearance;
 mod cleanup;
 mod disks;
 mod errors;
+pub mod icons;
 mod layout;
 mod network;
 mod optimize;
@@ -12,7 +13,7 @@ mod sensors;
 mod settings;
 mod startup;
 mod updates;
-mod widgets;
+pub mod widgets;
 
 use leptos::prelude::*;
 use leptos_router::components::{ParentRoute, Redirect, Route, Router, Routes};

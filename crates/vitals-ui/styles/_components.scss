@@ -63,11 +63,87 @@
   align-items: flex-start;
 }
 
+// The error banner across a block that did not load: the icon, the text, the retry button at the end
+.banner {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+
+  @media (width < 720px) {
+    flex-wrap: wrap;
+  }
+
+  .glyph {
+    color: var(--color-danger);
+  }
+
+  p {
+    flex: 1 1 240px;
+    margin: 0;
+  }
+
+  button {
+    margin-inline-start: auto;
+  }
+}
+
+.glyph {
+  flex: none;
+}
+
 // A static block shaped like the content while it loads: no pulsing
 .skeleton {
   height: var(--chart-height);
   border-radius: var(--radius-md);
   background: var(--color-border);
+}
+
+.skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.skeleton-row {
+  height: var(--size-row);
+  border-radius: var(--radius-sm);
+  background: var(--color-border);
+}
+
+.skeleton-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.skeleton-tile {
+  height: 96px;
+  border-radius: var(--radius-tile);
+  background: var(--color-border);
+}
+
+// Nothing to show: a glyph above a line of text, centered in the block
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-muted);
+  text-align: center;
+
+  .glyph {
+    width: 48px;
+    height: 48px;
+  }
+
+  p {
+    margin: 0;
+  }
 }
 
 .muted {

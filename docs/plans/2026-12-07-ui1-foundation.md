@@ -208,7 +208,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 1, 5
   - Check: `cargo test -p vitals-ui ipc`
   - Commit: `feat(ui): reach the window controls and core events`
-- [ ] **7 Line icons, the top banner, skeletons and the empty state** (D9)
+- [x] **7 Line icons, the top banner, skeletons and the empty state** (D9)
   - Files: `crates/vitals-ui/src/ui/icons.rs` — create: pub enum Icon (overview, errors, disks, runners, sensors,
     startup, updates, network, optimize, settings, minimize, maximize, restore, close, alert, empty) and the Glyph
     component: an inline 24×24 SVG, fill="none", stroke="currentColor", stroke-width="1.7", round caps and
