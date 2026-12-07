@@ -69,14 +69,39 @@ mod bridge {
     use wasm_bindgen::prelude::*;
 
     // `withGlobalTauri` puts the API on the window; outside Tauri (a plain browser) there is none, and the call
-    // rejects instead of throwing, so it becomes `Unavailable` like any other refusal
+    // rejects instead of throwing, so it becomes `Unavailable` like any other refusal. The window controls and the
+    // event listener resolve to nothing there
     #[wasm_bindgen(inline_js = "export function invoke(command, args) {
         const core = window.__TAURI__ && window.__TAURI__.core;
         return core ? core.invoke(command, args) : Promise.reject('not in the Vitals window');
+    }
+    export function control(action) {
+        const api = window.__TAURI__ && window.__TAURI__.window;
+        return api ? api.getCurrentWindow()[action]() : Promise.resolve();
+    }
+    export function maximized() {
+        const api = window.__TAURI__ && window.__TAURI__.window;
+        return api ? api.getCurrentWindow().isMaximized() : Promise.resolve(false);
+    }
+    export function listen(name, handler) {
+        const api = window.__TAURI__ && window.__TAURI__.event;
+        return api ? api.listen(name, (event) => handler(event.payload)) : Promise.resolve();
     }")]
     extern "C" {
         #[wasm_bindgen(catch)]
         pub async fn invoke(command: &str, args: JsValue) -> Result<JsValue, JsValue>;
+
+        #[wasm_bindgen(catch)]
+        pub async fn control(action: &str) -> Result<JsValue, JsValue>;
+
+        #[wasm_bindgen(catch)]
+        pub async fn maximized() -> Result<JsValue, JsValue>;
+
+        #[wasm_bindgen(catch)]
+        pub async fn listen(
+            name: &str,
+            handler: &Closure<dyn Fn(JsValue)>,
+        ) -> Result<JsValue, JsValue>;
     }
 }
 
@@ -152,6 +177,83 @@ pub async fn call_within<T: DeserializeOwned, A: Serialize>(
     ))
 }
 
+/// What the title bar asks of the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowControl {
+    Minimize,
+    ToggleMaximize,
+    Close,
+}
+
+impl WindowControl {
+    /// The method of Tauri's window object.
+    const fn method(self) -> &'static str {
+        match self {
+            Self::Minimize => "minimize",
+            Self::ToggleMaximize => "toggleMaximize",
+            Self::Close => "close",
+        }
+    }
+}
+
+/// Asks the window to minimize, toggle its maximized state or close. Outside the Vitals window it does nothing.
+#[cfg(target_arch = "wasm32")]
+pub fn control_window(control: WindowControl) {
+    wasm_bindgen_futures::spawn_local(async move {
+        // A refused control has nothing to show: the window stays as it is
+        let _ = bridge::control(control.method()).await;
+    });
+}
+
+/// Native builds (the tests) have no window to control.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn control_window(control: WindowControl) {
+    let _ = control.method();
+}
+
+/// Whether the window is maximized; `false` outside the Vitals window.
+#[cfg(target_arch = "wasm32")]
+pub async fn is_maximized() -> bool {
+    bridge::maximized()
+        .await
+        .ok()
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+/// Native builds (the tests) have no window.
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(
+    clippy::unused_async,
+    reason = "the same signature as the window build"
+)]
+pub async fn is_maximized() -> bool {
+    false
+}
+
+/// Calls `handler` with the payload of every `navigate` event of the core, for as long as the window lives. Outside
+/// the Vitals window nothing is registered.
+#[cfg(target_arch = "wasm32")]
+pub fn on_navigate(handler: impl Fn(String) + 'static) {
+    use wasm_bindgen::prelude::Closure;
+
+    let callback =
+        Closure::<dyn Fn(wasm_bindgen::JsValue)>::new(move |payload: wasm_bindgen::JsValue| {
+            if let Some(text) = payload.as_string() {
+                handler(text);
+            }
+        });
+    wasm_bindgen_futures::spawn_local(async move {
+        let _ = bridge::listen(vitals_ipc::event::NAVIGATE, &callback).await;
+        // The listener lives as long as the window does
+        callback.forget();
+    });
+}
+
+/// Native builds (the tests) receive no events.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn on_navigate(_handler: impl Fn(String) + 'static) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,6 +269,22 @@ mod tests {
         );
         assert_eq!(error.kind, IpcErrorKind::Storage);
         assert_eq!(error.text(Locale::En), Locale::En.texts().common.storage);
+    }
+
+    #[test]
+    fn a_window_control_names_its_tauri_method() {
+        assert_eq!(WindowControl::Minimize.method(), "minimize");
+        assert_eq!(WindowControl::ToggleMaximize.method(), "toggleMaximize");
+        assert_eq!(WindowControl::Close.method(), "close");
+    }
+
+    #[test]
+    fn outside_the_window_the_controls_do_nothing() {
+        use futures::FutureExt;
+
+        control_window(WindowControl::Close);
+        on_navigate(|_| unreachable!("no event outside the window"));
+        assert_eq!(is_maximized().now_or_never(), Some(false));
     }
 
     #[test]

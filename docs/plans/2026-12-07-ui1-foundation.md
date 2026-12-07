@@ -197,7 +197,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: none
   - Check: `cargo test -p vitals-ui preferences`
   - Commit: `feat(ui): follow the Windows theme and move the switches to Settings`
-- [ ] **6 Window controls and the navigate listener in the bridge** (D4, D6)
+- [x] **6 Window controls and the navigate listener in the bridge** (D4, D6)
   - Files: `crates/vitals-ui/src/ipc.rs` — pub enum WindowControl { Minimize, ToggleMaximize, Close },
     pub fn control_window(WindowControl), pub async fn is_maximized() -> bool, pub fn on_navigate(impl Fn(String)
     + 'static) over window.__TAURI__.window.getCurrentWindow() and window.__TAURI__.event.listen(NAVIGATE, …)
