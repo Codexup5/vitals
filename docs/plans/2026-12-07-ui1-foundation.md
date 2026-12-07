@@ -247,7 +247,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 3, 7
   - Check: `cargo test -p vitals-ui chart`
   - Commit: `feat(ui): add the area chart`
-- [ ] **10 Side navigation with icons and the Overview route** (D6, D11)
+- [x] **10 Side navigation with icons and the Overview route** (D6, D11)
   - Files: `crates/vitals-ui/src/ui/layout.rs` — the sidebar (232 px) lists Section::ALL: Overview first, the eight
     modules (runners hidden as today), Settings at the foot, each an A with its glyph and its label, the active item
     on the accent tint; `crates/vitals-ui/src/ui/overview.rs` — create: OverviewPage with the page heading only

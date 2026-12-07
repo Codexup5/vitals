@@ -12,6 +12,7 @@ use vitals_ipc::{CandidateKind, Category, FeedKind, TweakId};
 pub struct Texts {
     pub common: Common,
     pub app: App,
+    pub overview: OverviewPage,
     pub modules: Modules,
     pub module_page: ModulePage,
     pub not_found: NotFound,
@@ -52,7 +53,13 @@ pub struct Common {
 pub struct App {
     pub brand: &'static str,
     pub modules: &'static str,
+    pub overview: &'static str,
     pub settings: &'static str,
+}
+
+#[derive(Debug)]
+pub struct OverviewPage {
+    pub title: &'static str,
 }
 
 #[derive(Debug)]
@@ -739,7 +746,11 @@ pub static RU: Texts = Texts {
     app: App {
         brand: "Vitals",
         modules: "Модули",
+        overview: "Обзор",
         settings: "Настройки",
+    },
+    overview: OverviewPage {
+        title: "Обзор"
     },
     modules: Modules {
         errors: "Ошибки и падения",
@@ -758,7 +769,7 @@ pub static RU: Texts = Texts {
     not_found: NotFound {
         title: "Раздел не найден",
         hint: "Такого раздела нет.",
-        home: "К первому модулю",
+        home: "К обзору",
     },
     kinds: Kinds {
         crash: "Аварийная перезагрузка",
@@ -1527,8 +1538,10 @@ pub static EN: Texts = Texts {
     app: App {
         brand: "Vitals",
         modules: "Modules",
+        overview: "Overview",
         settings: "Settings",
     },
+    overview: OverviewPage { title: "Overview" },
     modules: Modules {
         errors: "Errors and crashes",
         disks: "Disks and cleanup",
@@ -1546,7 +1559,7 @@ pub static EN: Texts = Texts {
     not_found: NotFound {
         title: "Section not found",
         hint: "There is no such section.",
-        home: "To the first module",
+        home: "To the overview",
     },
     kinds: Kinds {
         crash: "Unexpected restart",
