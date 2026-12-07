@@ -5,6 +5,7 @@ use vitals_ipc::{FanReading, GpuReading, SensorPoint, SensorReading, SensorsLive
 
 use crate::format;
 use crate::i18n::Locale;
+use crate::views::chart::{AreaChart, ChartInput, Plot, SeriesInput, area_chart, nice_ceiling};
 use crate::views::disks::Tone;
 use crate::views::network::{
     BOTTOM, CHART_HEIGHT, CHART_WIDTH, LEFT, Point, Stat, Stretch, TOP, Tick, TimeLabel,
@@ -501,6 +502,211 @@ pub fn sensor_chart(
     })
 }
 
+/// The drawing of a tile's chart: the height of `--size-tile-chart`, with no room for ticks or labels
+const TILE_WIDTH: f64 = 240.0;
+const TILE_HEIGHT: f64 = 64.0;
+
+/// A metric of the sensors as a tile: its title, the current value, and its history over the span
+#[derive(Debug, Clone, PartialEq)]
+pub struct SensorTile {
+    pub title: &'static str,
+    /// The current reading, a dash when only the history has the metric
+    pub value: String,
+    pub tone: Option<Tone>,
+    /// The chart of the span; none when no point of it has the metric
+    pub chart: Option<AreaChart>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SensorTiles {
+    pub tiles: Vec<SensorTile>,
+    /// The fans `LibreHardwareMonitor` sees, as rows: no history exists for them
+    pub fans: Option<ReadingTable>,
+}
+
+/// What one tile draws and says before the history is read
+struct TileSpec {
+    title: &'static str,
+    /// Names the colour of the chart
+    kind: &'static str,
+    current: Option<String>,
+    tone: Option<Tone>,
+    value_of: ValueOf,
+    show: fn(f64, Locale) -> String,
+    /// The top of the scale: 100 for a percent and for degrees, none when the data sets it
+    ceiling: Option<f64>,
+}
+
+fn tile_specs(reading: Option<&SensorReading>, locale: Locale) -> Vec<TileSpec> {
+    let texts = &locale.texts().sensors;
+    let cpu = reading.map(|reading| &reading.cpu);
+    let gpu = reading.and_then(|reading| reading.gpus.first());
+    let cpu_temp = cpu.and_then(|cpu| cpu.temp_c);
+    let gpu_temp = gpu.and_then(|gpu| gpu.temp_c);
+    vec![
+        TileSpec {
+            title: texts.tile_cpu_load,
+            kind: "cpu",
+            current: cpu.and_then(|cpu| cpu.load_pct).map(percent),
+            tone: None,
+            value_of: |point| point.cpu_load_pct,
+            show: |value, _| percent(value),
+            ceiling: Some(SCALE),
+        },
+        TileSpec {
+            title: texts.cpu_temperature,
+            kind: "cpu",
+            current: cpu_temp.map(celsius),
+            tone: cpu_temp.map(cpu_tone),
+            value_of: |point| point.cpu_temp_c,
+            show: |value, _| celsius(value),
+            ceiling: Some(SCALE),
+        },
+        TileSpec {
+            title: texts.tile_cpu_clock,
+            kind: "cpu",
+            current: cpu.and_then(|cpu| cpu.mhz).map(|value| ghz(value, locale)),
+            tone: None,
+            value_of: |point| point.cpu_mhz,
+            show: ghz,
+            ceiling: None,
+        },
+        TileSpec {
+            title: texts.tile_ram,
+            kind: "cpu",
+            current: reading.and_then(|reading| memory_text(reading, locale)),
+            tone: None,
+            value_of: |point| point.ram_used_pct,
+            show: |value, _| percent(value),
+            ceiling: Some(SCALE),
+        },
+        TileSpec {
+            title: texts.gpu_temperature,
+            kind: "gpu",
+            current: gpu_temp.map(celsius),
+            tone: gpu_temp.map(gpu_tone),
+            value_of: |point| point.gpu_temp_c,
+            show: |value, _| celsius(value),
+            ceiling: Some(SCALE),
+        },
+        TileSpec {
+            title: texts.tile_gpu_load,
+            kind: "gpu",
+            current: gpu.and_then(|gpu| gpu.load_pct).map(percent),
+            tone: None,
+            value_of: |point| point.gpu_load_pct,
+            show: |value, _| percent(value),
+            ceiling: Some(SCALE),
+        },
+        TileSpec {
+            title: texts.tile_gpu_power,
+            kind: "gpu",
+            current: gpu
+                .and_then(|gpu| gpu.power_w)
+                .map(|value| watts(value, locale)),
+            tone: None,
+            value_of: |point| point.gpu_power_w,
+            show: watts,
+            ceiling: None,
+        },
+    ]
+}
+
+/// The chart of one metric over the span, through the one chart builder; none when the span has no value of it.
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "seconds within a week are far below f64's exact range; the top of a scale is a small positive count"
+)]
+fn tile_chart(
+    spec: &TileSpec,
+    points: &[&SensorPoint],
+    span: Span,
+    now: i64,
+    locale: Locale,
+) -> Option<AreaChart> {
+    let measured: Vec<(i64, f64)> = points
+        .iter()
+        .filter_map(|point| (spec.value_of)(point).map(|value| (point.time, value)))
+        .collect();
+    if measured.is_empty() {
+        return None;
+    }
+    let top = measured
+        .iter()
+        .map(|(_, value)| *value)
+        .fold(0.0_f64, f64::max);
+    let y_max = spec
+        .ceiling
+        .unwrap_or_else(|| f64::from(nice_ceiling(top.ceil() as u32)));
+    let texts = &locale.texts().sensors;
+    Some(area_chart(ChartInput {
+        plot: Plot {
+            width: TILE_WIDTH,
+            height: TILE_HEIGHT,
+            left: 0.0,
+            top: 0.0,
+            bottom: 0.0,
+        },
+        x_from: (now - span.seconds()) as f64,
+        x_to: now as f64,
+        y_max,
+        // A gap of three steps breaks a line: the screen was closed, the panel off or the PC asleep
+        max_gap: (span.step() * 3) as f64,
+        series: vec![SeriesInput {
+            kind: spec.kind,
+            label: spec.title.to_owned(),
+            points: measured
+                .iter()
+                .map(|(time, value)| (*time as f64, Some(*value)))
+                .collect(),
+        }],
+        ticks: Vec::new(),
+        times: Vec::new(),
+        hits: measured
+            .iter()
+            .map(|(time, value)| {
+                (
+                    *time as f64,
+                    (texts.point)(
+                        &span.time_label(*time, locale),
+                        &(spec.show)(*value, locale),
+                    ),
+                )
+            })
+            .collect(),
+    }))
+}
+
+/// One tile per metric the reading or the span has a value of: a PC without a card has no card tiles, one without
+/// `LibreHardwareMonitor` no processor temperature (the screen says how to turn the sensors on).
+pub fn sensor_tiles(
+    reading: Option<&SensorReading>,
+    points: &[SensorPoint],
+    span: Span,
+    now: i64,
+    locale: Locale,
+) -> SensorTiles {
+    let from = now - span.seconds();
+    let points: Vec<&SensorPoint> = points.iter().filter(|point| point.time >= from).collect();
+    SensorTiles {
+        tiles: tile_specs(reading, locale)
+            .into_iter()
+            .filter_map(|spec| {
+                let chart = tile_chart(&spec, &points, span, now, locale);
+                (spec.current.is_some() || chart.is_some()).then(|| SensorTile {
+                    title: spec.title,
+                    value: spec.current.unwrap_or_else(|| "—".to_owned()),
+                    tone: spec.tone,
+                    chart,
+                })
+            })
+            .collect(),
+        fans: reading.and_then(|reading| fans_table(&reading.fans, locale)),
+    }
+}
+
 fn chart_state(
     live: &SensorsLive,
     history: Option<Result<&[SensorPoint], &'static str>>,
@@ -886,5 +1092,127 @@ mod tests {
             ),
             SensorsView::Error("timeout")
         );
+    }
+
+    fn titles(tiles: &SensorTiles) -> Vec<&'static str> {
+        tiles.tiles.iter().map(|tile| tile.title).collect()
+    }
+
+    fn tile_point(time: i64, load: f64) -> SensorPoint {
+        SensorPoint {
+            cpu_mhz: Some(load * 50.0),
+            ram_used_pct: Some(load),
+            gpu_power_w: Some(load),
+            ..point(time, Some(load), Some(load))
+        }
+    }
+
+    #[test]
+    fn a_pc_with_a_card_and_the_sensors_has_a_tile_for_each_metric() {
+        let reading = with_lhm(reading(vec![card()]));
+        let points = [tile_point(400, 10.0), tile_point(402, 30.0)];
+        let tiles = sensor_tiles(Some(&reading), &points, Span::Live, 1_000, Locale::En);
+        assert_eq!(
+            titles(&tiles),
+            [
+                "CPU load",
+                "CPU temperature",
+                "CPU clock",
+                "Memory",
+                "GPU temperature",
+                "GPU load",
+                "GPU power"
+            ]
+        );
+        let values: Vec<&str> = tiles.tiles.iter().map(|tile| tile.value.as_str()).collect();
+        assert_eq!(
+            values,
+            [
+                "12 %",
+                "86 °C",
+                "5.0 GHz",
+                "16.0 GB of 64.0 GB",
+                "27 °C",
+                "20 %",
+                "24 W"
+            ]
+        );
+        assert_eq!(tiles.tiles[1].tone, Some(Tone::Warn));
+        assert_eq!(tiles.tiles[4].tone, Some(Tone::Ok));
+        assert_eq!(tiles.tiles[0].tone, None);
+        assert!(tiles.tiles.iter().all(|tile| tile.chart.is_some()));
+        let fans = tiles.fans.expect("the fans tile");
+        assert_eq!(fans.rows.len(), 2);
+    }
+
+    #[test]
+    fn a_pc_without_a_card_has_no_card_tiles() {
+        let reading = reading(Vec::new());
+        let points = [400, 402].map(|time| SensorPoint {
+            cpu_temp_c: None,
+            ..point(time, Some(10.0), None)
+        });
+        let tiles = sensor_tiles(Some(&reading), &points, Span::Live, 1_000, Locale::En);
+        // No LibreHardwareMonitor either: the processor's temperature and the fans are not there
+        assert_eq!(titles(&tiles), ["CPU load", "CPU clock", "Memory"]);
+        assert_eq!(tiles.fans, None);
+        // The memory has a reading but no point yet: a value without a chart
+        assert_eq!(tiles.tiles[2].chart, None);
+        assert!(tiles.tiles[0].chart.is_some());
+    }
+
+    #[test]
+    fn a_metric_only_the_history_has_is_a_tile_with_a_dash() {
+        let points = [tile_point(400, 10.0)];
+        let tiles = sensor_tiles(None, &points, Span::Live, 1_000, Locale::Ru);
+        assert_eq!(tiles.tiles.len(), 7);
+        assert_eq!(tiles.tiles[0].title, "Нагрузка процессора");
+        assert!(tiles.tiles.iter().all(|tile| tile.value == "—"));
+        assert_eq!(tiles.tiles[1].tone, None);
+        let nothing = sensor_tiles(None, &[], Span::Live, 1_000, Locale::En);
+        assert_eq!(nothing.tiles, []);
+        // A point older than the span is not drawn
+        let old = [tile_point(100, 10.0)];
+        assert_eq!(
+            sensor_tiles(None, &old, Span::Live, 1_000, Locale::En).tiles,
+            []
+        );
+    }
+
+    #[test]
+    fn a_tile_chart_scales_into_the_tile_plot_and_breaks_where_the_screen_was_closed() {
+        let points = [
+            tile_point(400, 10.0),
+            tile_point(402, 30.0),
+            // Closed for a minute
+            tile_point(470, 30.0),
+        ];
+        let tiles = sensor_tiles(None, &points, Span::Live, 1_000, Locale::En);
+        let chart = tiles.tiles[0].chart.as_ref().expect("a chart");
+        assert_eq!(chart.ticks, []);
+        assert_eq!(chart.times, []);
+        assert_eq!(chart.hits.len(), 3);
+        assert!(chart.hits[1].title.ends_with("30 %"));
+        let stretches = &chart.series[0].stretches;
+        assert_eq!(stretches.len(), 2);
+        assert_eq!(stretches[0].len(), 2);
+        assert_eq!(stretches[1].len(), 1);
+        // 10 % of 0..100 on a plot 64 high: 90 % of the way down is 57.6
+        let (x, y) = stretches[0][0];
+        assert!(x.abs() < 1e-9);
+        assert!((y - 57.6).abs() < 1e-9);
+        assert_eq!(chart.series[0].kind, "cpu");
+        assert_eq!(tiles.tiles[5].chart.as_ref().unwrap().series[0].kind, "gpu");
+    }
+
+    #[test]
+    fn the_clock_and_the_power_set_their_own_scale() {
+        let points = [tile_point(400, 99.0)];
+        let tiles = sensor_tiles(None, &points, Span::Live, 1_000, Locale::En);
+        // 4950 MHz on a scale up to 5000, 99 W on a scale up to 100
+        let clock = tiles.tiles[2].chart.as_ref().unwrap();
+        assert!((clock.series[0].stretches[0][0].1 - 0.64).abs() < 1e-9);
+        let power = tiles.tiles[6].chart.as_ref().unwrap();
+        assert!((power.series[0].stretches[0][0].1 - 0.64).abs() < 1e-9);
     }
 }

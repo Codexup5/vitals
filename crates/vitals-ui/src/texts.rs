@@ -478,6 +478,11 @@ pub struct SensorsPage {
     pub lhm_setup_steps: [&'static str; 4],
     pub lhm_setup_outro: &'static str,
     pub no_gpu_note: &'static str,
+    pub tile_cpu_load: &'static str,
+    pub tile_cpu_clock: &'static str,
+    pub tile_ram: &'static str,
+    pub tile_gpu_load: &'static str,
+    pub tile_gpu_power: &'static str,
 }
 
 #[derive(Debug)]
@@ -1248,6 +1253,11 @@ pub static RU: Texts = Texts {
         ],
         lhm_setup_outro: "Как только LibreHardwareMonitor ответит, показания появятся здесь сами.",
         no_gpu_note: "Карта NVIDIA не найдена: nvidia-smi ставится вместе с её драйвером. Карты AMD и Intel панель пока не читает.",
+        tile_cpu_load: "Нагрузка процессора",
+        tile_cpu_clock: "Частота процессора",
+        tile_ram: "Память",
+        tile_gpu_load: "Нагрузка видеокарты",
+        tile_gpu_power: "Мощность видеокарты",
     },
     startup: StartupPage {
         eyebrow: "Реестр Run · папки «Автозагрузка» · следы входа · диспетчер служб",
@@ -2070,6 +2080,11 @@ pub static EN: Texts = Texts {
         ],
         lhm_setup_outro: "As soon as LibreHardwareMonitor answers, the readings show up here by themselves.",
         no_gpu_note: "No NVIDIA card found: nvidia-smi comes with its driver. The panel does not read AMD and Intel cards yet.",
+        tile_cpu_load: "CPU load",
+        tile_cpu_clock: "CPU clock",
+        tile_ram: "Memory",
+        tile_gpu_load: "GPU load",
+        tile_gpu_power: "GPU power",
     },
     startup: StartupPage {
         eyebrow: "Run keys · Startup folders · sign-in traces · service manager",

@@ -361,7 +361,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::disks`, `cargo test -p vitals-ui --locked views::cleanup`
   - Commit: `feat(ui): disks as rings with a dialog cleanup confirm`
-- [ ] **6 Sensors tiles as data** (D2, D11)
+- [x] **6 Sensors tiles as data** (D2, D11)
   - Files: `crates/vitals-ui/src/views/sensors.rs` — SensorTile and sensor_tiles beside the old chart model: a tile
     per metric of D11 with its value, tone and an AreaChart of the span through area_chart, the fans tile; cases for a
     PC with and without a GPU and without LibreHardwareMonitor; `crates/vitals-ui/src/texts.rs` — the tile titles, RU
