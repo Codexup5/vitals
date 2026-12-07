@@ -260,7 +260,7 @@ flyout, deleting the now unused Unbounded font files.
   - Executor: implementer
   - Check: `cargo test -p vitals-ui modules`
   - Commit: `feat(ui): side navigation with icons and the overview route`
-- [ ] **11 Own title bar with the status** (D4, D5, D12)
+- [x] **11 Own title bar with the status** (D4, D5, D12)
   - Files: `crates/vitals-ui/src/ui/titlebar.rs` — create: <header class="titlebar" data-tauri-drag-region> with the
     brand mark, "Vitals" and the status pill (each non-interactive child carries the attribute too), then the
     minimize, maximize/restore (glyph by is_maximized, read again on the window resize) and close buttons with

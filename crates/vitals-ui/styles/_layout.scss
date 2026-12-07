@@ -1,13 +1,70 @@
-// The window frame: the sidebar with the brand and the navigation, the content beside it
+// The window frame: the title bar above the sidebar with the navigation and the content beside it
 
 .layout {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+}
+
+.layout-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 
   @media (width >= 720px) {
     flex-direction: row;
   }
+}
+
+.titlebar {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--size-titlebar);
+  padding-left: var(--space-3);
+  background: var(--color-bg);
+  user-select: none;
+}
+
+.titlebar-status {
+  margin-left: var(--space-4);
+}
+
+.caption-buttons {
+  display: flex;
+  align-self: stretch;
+  margin-left: auto;
+}
+
+.caption-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-caption-button);
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+
+  &:hover {
+    background: var(--color-surface);
+  }
+
+  .glyph {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.caption-close:hover {
+  background: var(--color-danger);
+  color: var(--color-on-accent);
 }
 
 .sidebar {
@@ -19,10 +76,10 @@
 
   @media (width >= 720px) {
     position: sticky;
-    top: 0;
+    top: var(--size-titlebar);
     flex: none;
     width: var(--sidebar-width);
-    height: 100vh;
+    height: calc(100vh - var(--size-titlebar));
   }
 
   nav {
@@ -49,8 +106,8 @@
   background: linear-gradient(
     135deg,
     var(--color-accent) 0 50%,
-    var(--color-category-caches) 50% 75%,
-    var(--color-category-sdks) 75%
+    var(--color-text-muted) 50% 75%,
+    var(--color-border-control) 75%
   );
 }
 

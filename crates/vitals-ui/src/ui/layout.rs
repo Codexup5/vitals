@@ -1,4 +1,4 @@
-//! The window frame: the brand and the navigation over the sections: the overview, the modules and the settings.
+//! The window frame: the title bar and the navigation over the sections: the overview, the modules and the settings.
 
 use leptos::prelude::*;
 use leptos_router::NavigateOptions;
@@ -8,6 +8,7 @@ use leptos_router::hooks::use_navigate;
 use vitals_ipc::{Section, command};
 
 use super::icons::{Glyph, Icon};
+use super::titlebar::Titlebar;
 use crate::i18n::Locale;
 use crate::ipc;
 use crate::modules::Module;
@@ -81,23 +82,22 @@ pub fn Layout(children: Children) -> impl IntoView {
 
     view! {
         <div class="layout">
-            <aside class="sidebar">
-                <p class="brand">
-                    <span class="brand-mark" aria-hidden="true"></span>
-                    {move || texts().brand}
-                </p>
-                <nav aria-label=move || texts().modules>
-                    <ul class="nav">
-                        {Section::ALL
-                            .into_iter()
-                            .filter(|section| *section != Section::Settings)
-                            .map(item)
-                            .collect_view()}
-                    </ul>
-                    <ul class="nav nav-settings">{item(Section::Settings)}</ul>
-                </nav>
-            </aside>
-            <div class="content">{children()}</div>
+            <Titlebar />
+            <div class="layout-body">
+                <aside class="sidebar">
+                    <nav aria-label=move || texts().modules>
+                        <ul class="nav">
+                            {Section::ALL
+                                .into_iter()
+                                .filter(|section| *section != Section::Settings)
+                                .map(item)
+                                .collect_view()}
+                        </ul>
+                        <ul class="nav nav-settings">{item(Section::Settings)}</ul>
+                    </nav>
+                </aside>
+                <div class="content">{children()}</div>
+            </div>
         </div>
     }
 }

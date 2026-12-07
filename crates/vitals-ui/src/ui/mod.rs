@@ -14,6 +14,7 @@ mod runners;
 mod sensors;
 mod settings;
 mod startup;
+mod titlebar;
 mod updates;
 pub mod widgets;
 
