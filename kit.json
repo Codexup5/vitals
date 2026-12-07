@@ -120,6 +120,7 @@
     "url": "https://claude.ai/artifact/B5FDZn6Jr89hesTRic1K8P"
   },
   "blueprint": {
-    "url": "https://claude.ai/artifact/K45LFY5W9ujdQ2cTeaPjsU"
+    "url": "https://claude.ai/artifact/K45LFY5W9ujdQ2cTeaPjsU",
+    "spec": "docs/design/board-spec.json"
   }
 }
