@@ -318,7 +318,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 1
   - Check: `cargo test -p vitals --lib tray`
   - Commit: `feat(tray): show the readings and open the sections`
-- [ ] **15 Canon for the new design system**
+- [x] **15 Canon for the new design system**
   - Files: `.claude/rules/ui.md` — rewritten for the new window: the layout table with ui/icons.rs, ui/widgets.rs,
     ui/chart.rs, ui/titlebar.rs, ui/appearance.rs, views/chart.rs, views/shell.rs and ipc.rs as the only
     JS bridge (invoke, events, window controls); the design system (Windows 11 neutral dark base and light layer,

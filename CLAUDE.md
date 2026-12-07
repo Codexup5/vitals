@@ -10,8 +10,9 @@ overrides the brief's React line, and the kit's web-react canon no longer applie
 - **One contract.** The command names and the types they exchange live in `crates/vitals-ipc`, compiled by both sides.
 - **Texts are ru and en**, every one in `crates/vitals-ui/src/texts.rs` (`RU` and `EN` of one struct: a missing text
   does not compile).
-- **Theme and language** live in `crates/vitals-ui/src/preferences.rs` (Mocha by default, Latte on
-  `data-theme='light'`).
+- **Theme and language** live in `crates/vitals-ui/src/preferences.rs`: Windows 11 neutral with the Windows blue
+  accent, following the Windows theme by default (System, Dark or Light); dark is the base, light the layer on
+  `data-theme='light'`.
 
 ```bash
 cargo tauri dev                 # the panel with hot reload (Trunk serves the window on 127.0.0.1:3000)

@@ -27,8 +27,8 @@ is unknown: "More info" → "Run anyway". Checked on Windows 11 only.
 | Optimization         | Windows settings from a catalog in the exe: a base set and the focuses Games, Development, Work, fitted to the hardware; a preview "was → becomes", the journal, a revert per run |
 | Settings             | The start with Windows, in the tray (off by default); Telegram alerts through your own bot (off by default); Claude Code                                |
 
-The window is in Russian or English, by the language of Windows, with a dark (Catppuccin Mocha) and a light (Latte)
-theme. Closed, it stays in the tray, and only the light collection runs, every 5 minutes.
+The window is in Russian or English, by the language of Windows, in the Windows 11 look: its
+theme follows Windows, or is set dark or light in Settings. Closed, it stays in the tray, and only the light collection runs, every 5 minutes.
 
 ## Safety
 
