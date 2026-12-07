@@ -7,28 +7,12 @@ use leptos_router::hooks::use_navigate;
 
 use vitals_ipc::{Section, command};
 
-use super::icons::{Glyph, Icon};
+use super::icons::{Glyph, icon_of};
 use super::titlebar::Titlebar;
 use crate::i18n::Locale;
 use crate::ipc;
 use crate::modules::Module;
 use crate::preferences::PreferencesStore;
-
-/// The icon of a section in the sidebar
-const fn icon_of(section: Section) -> Icon {
-    match section {
-        Section::Overview => Icon::Overview,
-        Section::Errors => Icon::Errors,
-        Section::Disks => Icon::Disks,
-        Section::Runners => Icon::Runners,
-        Section::Sensors => Icon::Sensors,
-        Section::Startup => Icon::Startup,
-        Section::Updates => Icon::Updates,
-        Section::Network => Icon::Network,
-        Section::Optimize => Icon::Optimize,
-        Section::Settings => Icon::Settings,
-    }
-}
 
 /// The label of a section in the sidebar
 fn label_of(section: Section, locale: Locale) -> &'static str {

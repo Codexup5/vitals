@@ -331,7 +331,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::overview`
   - Commit: `feat(ui): the overview tiles view model`
-- [ ] **3 The overview screen** (D3, D4, D14)
+- [x] **3 The overview screen** (D3, D4, D14)
   - Files: `crates/vitals-ui/src/ui/overview.rs` — OverviewPage under its heading: a tile per module as an `a href`
     to its section with its Glyph, title, reading, hint and Tag, a LocalResource per command, the sensors tile on the
     2 s interval, the five states with Skeleton, Empty and Failure; `crates/vitals-ui/src/ui/icons.rs` — one pub
