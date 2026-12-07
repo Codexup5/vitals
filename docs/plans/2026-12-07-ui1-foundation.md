@@ -247,7 +247,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 3, 7
   - Check: `cargo test -p vitals-ui chart`
   - Commit: `feat(ui): add the area chart`
-- [ ] **10 Side navigation with icons and the Overview route** (D6, D11)
+- [x] **10 Side navigation with icons and the Overview route** (D6, D11)
   - Files: `crates/vitals-ui/src/ui/layout.rs` — the sidebar (232 px) lists Section::ALL: Overview first, the eight
     modules (runners hidden as today), Settings at the foot, each an A with its glyph and its label, the active item
     on the accent tint; `crates/vitals-ui/src/ui/overview.rs` — create: OverviewPage with the page heading only
@@ -260,7 +260,7 @@ flyout, deleting the now unused Unbounded font files.
   - Executor: implementer
   - Check: `cargo test -p vitals-ui modules`
   - Commit: `feat(ui): side navigation with icons and the overview route`
-- [ ] **11 Own title bar with the status** (D4, D5, D12)
+- [x] **11 Own title bar with the status** (D4, D5, D12)
   - Files: `crates/vitals-ui/src/ui/titlebar.rs` — create: <header class="titlebar" data-tauri-drag-region> with the
     brand mark, "Vitals" and the status pill (each non-interactive child carries the attribute too), then the
     minimize, maximize/restore (glyph by is_maximized, read again on the window resize) and close buttons with
@@ -277,7 +277,7 @@ flyout, deleting the now unused Unbounded font files.
   - Executor: implementer
   - Check: `cargo test -p vitals-ui shell`
   - Commit: `feat(ui): own title bar with the crash streak`
-- [ ] **12 Test: the window grants exactly the title bar permissions** (D5)
+- [x] **12 Test: the window grants exactly the title bar permissions** (D5)
   - Files: `src-tauri/tests/capabilities.rs` — create: reads capabilities/default.json (path from
     CARGO_MANIFEST_DIR) with serde_json and asserts windows == ["main"] and the permission set equals exactly
     core:default, core:window:allow-minimize, core:window:allow-toggle-maximize, core:window:allow-close,
@@ -288,7 +288,7 @@ flyout, deleting the now unused Unbounded font files.
   - Risk: critical — the permissions of the window (Tauri ACL)
   - Check: `cargo test -p vitals --test capabilities`
   - Commit: `test(capabilities): pin the window permissions of the title bar`
-- [ ] **13 Frameless window with its permissions** (D5)
+- [x] **13 Frameless window with its permissions** (D5)
   - Files: `src-tauri/capabilities/default.json` — the four core:window:allow-* permissions of step 12 beside
     core:default, the description naming the title bar; `src-tauri/tauri.conf.json` — "decorations": false on
     the main window (resizable, min size and the rest unchanged; no debugging port); `docs/deviations.md` — row: own
@@ -299,7 +299,7 @@ flyout, deleting the now unused Unbounded font files.
   - Risk: critical — grants new window permissions to the WebView
   - Check: `cargo test -p vitals --test capabilities`
   - Commit: `feat(window): drop the native frame for the own title bar`
-- [ ] **14 Full tray menu: readings, sections, Open, Quit** (D6, D7, D8)
+- [x] **14 Full tray menu: readings, sections, Open, Quit** (D6, D7, D8)
   - Files: `src-tauri/src/tray.rs` — `pub struct Readings { summary: HealthSummary, sensors: Option<SensorPoint>,
     latency: Option<Option<f64>>, runners: Option<(u32, u32)> } (latency: None` without a fresh sample,
     Some(None) when the probe had no answer); pub fn reading_rows(&Readings, is_russian) -> Vec<String> with the
@@ -318,7 +318,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 1
   - Check: `cargo test -p vitals --lib tray`
   - Commit: `feat(tray): show the readings and open the sections`
-- [ ] **15 Canon for the new design system**
+- [x] **15 Canon for the new design system**
   - Files: `.claude/rules/ui.md` — rewritten for the new window: the layout table with ui/icons.rs, ui/widgets.rs,
     ui/chart.rs, ui/titlebar.rs, ui/appearance.rs, views/chart.rs, views/shell.rs and ipc.rs as the only
     JS bridge (invoke, events, window controls); the design system (Windows 11 neutral dark base and light layer,

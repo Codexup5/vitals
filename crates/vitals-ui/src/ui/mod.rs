@@ -9,15 +9,17 @@ pub mod icons;
 mod layout;
 mod network;
 mod optimize;
+mod overview;
 mod runners;
 mod sensors;
 mod settings;
 mod startup;
+mod titlebar;
 mod updates;
 pub mod widgets;
 
 use leptos::prelude::*;
-use leptos_router::components::{ParentRoute, Redirect, Route, Router, Routes};
+use leptos_router::components::{ParentRoute, Route, Router, Routes};
 use leptos_router::hooks::use_params_map;
 use leptos_router::path;
 
@@ -32,7 +34,7 @@ pub fn App() -> impl IntoView {
         <Router>
             <Routes fallback=|| view! { <layout::Layout><NotFound /></layout::Layout> }>
                 <ParentRoute path=path!("") view=layout::LayoutOutlet>
-                    <Route path=path!("") view=|| view! { <Redirect path="/errors" /> } />
+                    <Route path=path!("") view=overview::OverviewPage />
                     <Route path=path!("errors") view=errors::ErrorsPage />
                     <Route path=path!("disks") view=disks::DisksPage />
                     <Route path=path!("updates") view=updates::UpdatesPage />
@@ -86,7 +88,7 @@ fn NotFound() -> impl IntoView {
             <main class="page">
                 <h1>{texts.title}</h1>
                 <p>{texts.hint}</p>
-                <a href="/errors">{texts.home}</a>
+                <a href="/">{texts.home}</a>
             </main>
         }
     }

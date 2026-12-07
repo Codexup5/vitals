@@ -12,6 +12,8 @@ use vitals_ipc::{CandidateKind, Category, FeedKind, TweakId};
 pub struct Texts {
     pub common: Common,
     pub app: App,
+    pub titlebar: Titlebar,
+    pub overview: OverviewPage,
     pub modules: Modules,
     pub module_page: ModulePage,
     pub not_found: NotFound,
@@ -52,7 +54,24 @@ pub struct Common {
 pub struct App {
     pub brand: &'static str,
     pub modules: &'static str,
+    pub overview: &'static str,
     pub settings: &'static str,
+}
+
+#[derive(Debug)]
+pub struct Titlebar {
+    pub minimize: &'static str,
+    pub maximize: &'static str,
+    pub restore: &'static str,
+    pub close: &'static str,
+    /// The streak of days without a crash, from 1 day up
+    pub streak: fn(i64) -> String,
+    pub crash_today: &'static str,
+}
+
+#[derive(Debug)]
+pub struct OverviewPage {
+    pub title: &'static str,
 }
 
 #[derive(Debug)]
@@ -739,7 +758,27 @@ pub static RU: Texts = Texts {
     app: App {
         brand: "Vitals",
         modules: "Модули",
+        overview: "Обзор",
         settings: "Настройки",
+    },
+    titlebar: Titlebar {
+        minimize: "Свернуть",
+        maximize: "Развернуть",
+        restore: "Восстановить",
+        close: "Закрыть",
+        streak: |days| {
+            let word = match (days % 10, days % 100) {
+                (_, 11..=14) => "дней",
+                (1, _) => "день",
+                (2..=4, _) => "дня",
+                _ => "дней",
+            };
+            format!("{days} {word} без падений")
+        },
+        crash_today: "Падение сегодня",
+    },
+    overview: OverviewPage {
+        title: "Обзор"
     },
     modules: Modules {
         errors: "Ошибки и падения",
@@ -758,7 +797,7 @@ pub static RU: Texts = Texts {
     not_found: NotFound {
         title: "Раздел не найден",
         hint: "Такого раздела нет.",
-        home: "К первому модулю",
+        home: "К обзору",
     },
     kinds: Kinds {
         crash: "Аварийная перезагрузка",
@@ -1527,8 +1566,24 @@ pub static EN: Texts = Texts {
     app: App {
         brand: "Vitals",
         modules: "Modules",
+        overview: "Overview",
         settings: "Settings",
     },
+    titlebar: Titlebar {
+        minimize: "Minimize",
+        maximize: "Maximize",
+        restore: "Restore",
+        close: "Close",
+        streak: |days| {
+            if days == 1 {
+                "1 day without crashes".to_owned()
+            } else {
+                format!("{days} days without crashes")
+            }
+        },
+        crash_today: "Crash today",
+    },
+    overview: OverviewPage { title: "Overview" },
     modules: Modules {
         errors: "Errors and crashes",
         disks: "Disks and cleanup",
@@ -1546,7 +1601,7 @@ pub static EN: Texts = Texts {
     not_found: NotFound {
         title: "Section not found",
         hint: "There is no such section.",
-        home: "To the first module",
+        home: "To the overview",
     },
     kinds: Kinds {
         crash: "Unexpected restart",

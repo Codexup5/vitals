@@ -1,4 +1,4 @@
-//! The window frame: the brand and the navigation over the seven modules and the settings.
+//! The window frame: the title bar and the navigation over the sections: the overview, the modules and the settings.
 
 use leptos::prelude::*;
 use leptos_router::NavigateOptions;
@@ -7,9 +7,37 @@ use leptos_router::hooks::use_navigate;
 
 use vitals_ipc::{Section, command};
 
+use super::icons::{Glyph, Icon};
+use super::titlebar::Titlebar;
+use crate::i18n::Locale;
 use crate::ipc;
 use crate::modules::Module;
 use crate::preferences::PreferencesStore;
+
+/// The icon of a section in the sidebar
+const fn icon_of(section: Section) -> Icon {
+    match section {
+        Section::Overview => Icon::Overview,
+        Section::Errors => Icon::Errors,
+        Section::Disks => Icon::Disks,
+        Section::Runners => Icon::Runners,
+        Section::Sensors => Icon::Sensors,
+        Section::Startup => Icon::Startup,
+        Section::Updates => Icon::Updates,
+        Section::Network => Icon::Network,
+        Section::Optimize => Icon::Optimize,
+        Section::Settings => Icon::Settings,
+    }
+}
+
+/// The label of a section in the sidebar
+fn label_of(section: Section, locale: Locale) -> &'static str {
+    match section {
+        Section::Overview => locale.texts().app.overview,
+        Section::Settings => locale.texts().app.settings,
+        _ => Module::parse(section.id()).map_or("", |module| module.title(locale)),
+    }
+}
 
 #[component]
 pub fn LayoutOutlet() -> impl IntoView {
@@ -34,42 +62,42 @@ pub fn Layout(children: Children) -> impl IntoView {
             navigate(section.path(), NavigateOptions::default());
         }
     });
-    let is_shown = move |module: Module| {
-        module != Module::Runners || has_runners.get().and_then(Result::ok) != Some(false)
+    let is_shown = move |section: Section| {
+        section != Section::Runners || has_runners.get().and_then(Result::ok) != Some(false)
+    };
+    let item = move |section: Section| {
+        view! {
+            <li hidden=move || !is_shown(section)>
+                <A
+                    href=section.path()
+                    exact=section == Section::Overview
+                    attr:class="nav-link"
+                >
+                    <Glyph icon=icon_of(section) />
+                    <span>{move || label_of(section, store.locale())}</span>
+                </A>
+            </li>
+        }
     };
 
     view! {
         <div class="layout">
-            <aside class="sidebar">
-                <p class="brand">
-                    <span class="brand-mark" aria-hidden="true"></span>
-                    {move || texts().brand}
-                </p>
-                <nav aria-label=move || texts().modules>
-                    <ul class="nav">
-                        {Module::ALL
-                            .into_iter()
-                            .map(|module| {
-                                view! {
-                                    <li hidden=move || !is_shown(module)>
-                                        <A href=format!("/{}", module.id()) attr:class="nav-link">
-                                            {move || module.title(store.locale())}
-                                        </A>
-                                    </li>
-                                }
-                            })
-                            .collect_view()}
-                    </ul>
-                    <ul class="nav nav-settings">
-                        <li>
-                            <A href="/settings" attr:class="nav-link">
-                                {move || texts().settings}
-                            </A>
-                        </li>
-                    </ul>
-                </nav>
-            </aside>
-            <div class="content">{children()}</div>
+            <Titlebar />
+            <div class="layout-body">
+                <aside class="sidebar">
+                    <nav aria-label=move || texts().modules>
+                        <ul class="nav">
+                            {Section::ALL
+                                .into_iter()
+                                .filter(|section| *section != Section::Settings)
+                                .map(item)
+                                .collect_view()}
+                        </ul>
+                        <ul class="nav nav-settings">{item(Section::Settings)}</ul>
+                    </nav>
+                </aside>
+                <div class="content">{children()}</div>
+            </div>
         </div>
     }
 }

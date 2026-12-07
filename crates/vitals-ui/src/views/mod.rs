@@ -10,5 +10,6 @@ pub mod runners;
 pub mod sensors;
 pub mod services;
 pub mod settings;
+pub mod shell;
 pub mod startup;
 pub mod updates;
