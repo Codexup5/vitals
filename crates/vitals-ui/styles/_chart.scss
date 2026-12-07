@@ -56,7 +56,7 @@
 
 .chart-tick {
   fill: var(--color-text-muted);
-  font-family: var(--font-family-mono);
+  font-family: var(--font-family);
   font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
@@ -72,6 +72,24 @@
 @each $kind in crash, bsod, whea, gpu-reset, app-crash {
   .fill-#{$kind} {
     fill: var(--color-chart-#{$kind});
+  }
+}
+
+// The series of the area chart: a translucent area under a line of the same colour
+.plot {
+  --chart-area-opacity: 0.2;
+}
+
+@each $kind in gateway, internet, cpu, gpu {
+  .area-#{$kind} {
+    fill: var(--color-chart-#{$kind});
+    fill-opacity: var(--chart-area-opacity);
+    stroke: none;
+  }
+
+  .line-#{$kind} {
+    fill: none;
+    stroke: var(--color-chart-#{$kind});
   }
 }
 

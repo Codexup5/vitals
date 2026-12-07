@@ -1,5 +1,7 @@
-//! The language and the theme of the window: Mocha by default, Latte on `data-theme='light'`. They survive a restart
-//! in the `WebView` storage; when the storage is blocked they last for the session only.
+//! The language and the theme of the window. The palette is Windows 11: dark, or light on `data-theme='light'`. The
+//! theme has three states: `System` (the default) follows the colour scheme of Windows and changes with it, `Dark` and
+//! `Light` stay as picked. They survive a restart in the `WebView` storage; when the storage is blocked they last for
+//! the session only.
 
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -10,23 +12,29 @@ use crate::i18n::Locale;
 #[serde(rename_all = "camelCase")]
 pub enum Theme {
     #[default]
+    System,
     Dark,
     Light,
 }
 
 impl Theme {
+    pub const ALL: [Self; 3] = [Self::System, Self::Dark, Self::Light];
+
+    /// The stored value
     pub const fn code(self) -> &'static str {
         match self {
+            Self::System => "system",
             Self::Dark => "dark",
             Self::Light => "light",
         }
     }
 
-    #[must_use]
-    pub const fn other(self) -> Self {
+    /// The value of `data-theme`: `System` takes the colour scheme of Windows
+    pub const fn resolve(self, prefers_dark: bool) -> &'static str {
         match self {
-            Self::Dark => Self::Light,
-            Self::Light => Self::Dark,
+            Self::System if prefers_dark => "dark",
+            Self::System | Self::Light => "light",
+            Self::Dark => "dark",
         }
     }
 }
@@ -46,11 +54,11 @@ struct Stored {
     theme: Option<serde_json::Value>,
 }
 
-/// The stored preferences, field by field; the language of Windows and the dark theme fill what is missing.
+/// The stored preferences, field by field; the language of Windows and the theme of Windows fill what is missing.
 pub fn parse(stored: Option<&str>, language: &str) -> Preferences {
     let fallback = Preferences {
         locale: Locale::detect(language),
-        theme: Theme::Dark,
+        theme: Theme::System,
     };
     let Some(stored) = stored.and_then(|text| serde_json::from_str::<Stored>(text).ok()) else {
         return fallback;
@@ -75,6 +83,8 @@ fn serialize(preferences: Preferences) -> String {
 
 #[cfg(target_arch = "wasm32")]
 mod window {
+    use wasm_bindgen::{JsCast, prelude::Closure};
+
     use super::{Preferences, parse, serialize};
 
     const STORAGE_KEY: &str = "vitals.preferences";
@@ -98,6 +108,23 @@ mod window {
         }
     }
 
+    fn dark_scheme() -> Option<web_sys::MediaQueryList> {
+        web_sys::window()?
+            .match_media("(prefers-color-scheme: dark)")
+            .ok()
+            .flatten()
+    }
+
+    /// Calls back when Windows changes its colour scheme; set once, for the life of the window
+    pub fn watch(on_change: impl Fn() + 'static) {
+        let Some(scheme) = dark_scheme() else {
+            return;
+        };
+        let callback = Closure::<dyn Fn()>::new(on_change);
+        scheme.set_onchange(Some(callback.as_ref().unchecked_ref()));
+        callback.forget();
+    }
+
     pub fn apply(preferences: Preferences) {
         let Some(root) = web_sys::window()
             .and_then(|window| window.document())
@@ -106,7 +133,8 @@ mod window {
             return;
         };
         let _ = root.set_attribute("lang", preferences.locale.code());
-        let _ = root.set_attribute("data-theme", preferences.theme.code());
+        let prefers_dark = dark_scheme().is_some_and(|scheme| scheme.matches());
+        let _ = root.set_attribute("data-theme", preferences.theme.resolve(prefers_dark));
     }
 }
 
@@ -123,6 +151,8 @@ mod window {
     }
 
     pub const fn apply(_: Preferences) {}
+
+    pub fn watch(_: impl Fn() + 'static) {}
 }
 
 /// The preferences of the window, shared through the Leptos context.
@@ -133,7 +163,15 @@ impl PreferencesStore {
     pub fn provide() -> Self {
         let preferences = window::load();
         window::apply(preferences);
-        let store = Self(RwSignal::new(preferences));
+        let signal = RwSignal::new(preferences);
+        // The colour scheme of Windows matters only while the theme follows it
+        window::watch(move || {
+            let current = signal.get_untracked();
+            if current.theme == Theme::System {
+                window::apply(current);
+            }
+        });
+        let store = Self(signal);
         provide_context(store);
         store
     }
@@ -162,30 +200,34 @@ impl PreferencesStore {
 mod tests {
     use super::*;
 
+    fn stored(locale: Locale, theme: Theme) -> Preferences {
+        Preferences { locale, theme }
+    }
+
     #[test]
-    fn takes_the_windows_language_and_the_dark_theme_when_nothing_is_stored() {
-        assert_eq!(
-            parse(None, "ru-RU"),
-            Preferences {
-                locale: Locale::Ru,
-                theme: Theme::Dark
-            }
-        );
+    fn takes_the_windows_language_and_the_system_theme_when_nothing_is_stored() {
+        assert_eq!(parse(None, "ru-RU"), stored(Locale::Ru, Theme::System));
     }
 
     #[test]
     fn keeps_stored_values() {
-        let stored = serialize(Preferences {
-            locale: Locale::En,
-            theme: Theme::Light,
-        });
         assert_eq!(
-            parse(Some(&stored), "ru-RU"),
-            Preferences {
-                locale: Locale::En,
-                theme: Theme::Light
-            }
+            parse(Some(r#"{"locale":"en","theme":"light"}"#), "ru-RU"),
+            stored(Locale::En, Theme::Light)
         );
+        assert_eq!(parse(Some(r#"{"theme":"dark"}"#), "en").theme, Theme::Dark);
+        assert_eq!(
+            parse(Some(r#"{"theme":"system"}"#), "en").theme,
+            Theme::System
+        );
+    }
+
+    #[test]
+    fn reads_back_what_it_wrote() {
+        for theme in Theme::ALL {
+            let written = serialize(stored(Locale::En, theme));
+            assert_eq!(parse(Some(&written), "ru-RU"), stored(Locale::En, theme));
+        }
     }
 
     #[test]
@@ -194,6 +236,18 @@ mod tests {
         assert_eq!(parsed.locale, Locale::Ru);
         assert_eq!(parsed.theme, Theme::Light);
         assert_eq!(parse(Some("not json"), "en-US").locale, Locale::En);
-        assert_eq!(parse(Some(r#"{"theme":42}"#), "en").theme, Theme::Dark);
+        assert_eq!(parse(Some(r#"{"theme":42}"#), "en").theme, Theme::System);
+        assert_eq!(
+            parse(Some(r#"{"theme":"sepia"}"#), "en").theme,
+            Theme::System
+        );
+    }
+
+    #[test]
+    fn resolves_the_theme_against_the_colour_scheme_of_windows() {
+        assert_eq!(Theme::System.resolve(true), "dark");
+        assert_eq!(Theme::System.resolve(false), "light");
+        assert_eq!(Theme::Dark.resolve(false), "dark");
+        assert_eq!(Theme::Light.resolve(true), "light");
     }
 }

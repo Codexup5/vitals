@@ -59,7 +59,7 @@
 }
 
 .tile-size {
-  @include mixins.mono;
+  @include mixins.figures;
 
   fill: var(--color-on-category);
   font-size: var(--font-size-caption);

@@ -4,11 +4,11 @@
   "layers": [
     {
       "file": "base.tokens.json",
-      "theme": "mocha"
+      "theme": "dark"
     },
     {
-      "file": "latte.tokens.json",
-      "theme": "latte",
+      "file": "light.tokens.json",
+      "theme": "light",
       "selector": [":root[data-theme='light']"]
     },
     {

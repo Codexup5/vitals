@@ -1,13 +1,12 @@
-// A bordered card on the surface colour
+// The soft tile: the surface colour, rounded and lifted by a shadow, no border
 @mixin card {
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-tile);
   background: var(--color-surface);
+  box-shadow: var(--shadow-tile);
 }
 
 // Numbers that line up in columns
-@mixin mono {
-  font-family: var(--font-family-mono);
+@mixin figures {
   font-variant-numeric: tabular-nums;
 }

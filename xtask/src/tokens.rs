@@ -166,6 +166,46 @@ fn short_hex(hex: &str) -> String {
     }
 }
 
+/// A DTCG colour object as CSS: `#fff`, or `#rrggbbaa` when its alpha is below 1
+fn color_css(value: &Value) -> Option<String> {
+    let hex = short_hex(value.get("hex")?.as_str()?);
+    let alpha = value.get("alpha").and_then(Value::as_f64).unwrap_or(1.0);
+    if alpha >= 1.0 {
+        return Some(hex);
+    }
+    let base = value.get("hex")?.as_str()?.to_lowercase();
+    let base = base.get(..7)?;
+    let channel = (alpha.clamp(0.0, 1.0) * 255.0).round();
+    // `channel` is a whole number in 0..=255 after the clamp and the rounding
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let channel = channel as u8;
+    Some(format!("{base}{channel:02x}"))
+}
+
+/// A DTCG dimension object as a CSS length: a zero has no unit
+fn length_css(value: &Value) -> Option<String> {
+    let number_value = value.get("value")?.as_f64()?;
+    let unit = value.get("unit")?.as_str()?;
+    if number_value == 0.0 {
+        Some("0".to_owned())
+    } else {
+        Some(format!("{}{unit}", number(number_value)))
+    }
+}
+
+/// One DTCG shadow object as `offsetX offsetY blur spread color`
+fn shadow_css(value: &Value) -> Option<String> {
+    let length = |key: &str| length_css(value.get(key)?);
+    Some(format!(
+        "{} {} {} {} {}",
+        length("offsetX")?,
+        length("offsetY")?,
+        length("blur")?,
+        length("spread")?,
+        color_css(value.get("color")?)?
+    ))
+}
+
 fn css_value(token: &Token) -> Result<String, String> {
     let fail = || {
         format!(
@@ -175,7 +215,26 @@ fn css_value(token: &Token) -> Result<String, String> {
         )
     };
     match token.kind.as_str() {
-        "color" => token.hex().map(short_hex).ok_or_else(fail),
+        "color" => color_css(&token.value).ok_or_else(fail),
+        "duration" => {
+            let value = token
+                .value
+                .get("value")
+                .and_then(Value::as_f64)
+                .ok_or_else(fail)?;
+            match token.value.get("unit").and_then(Value::as_str) {
+                Some(unit @ ("ms" | "s")) => Ok(format!("{}{unit}", number(value))),
+                _ => Err(fail()),
+            }
+        }
+        "shadow" => {
+            let layers: Vec<&Value> = match &token.value {
+                Value::Array(layers) => layers.iter().collect(),
+                single => vec![single],
+            };
+            let layers: Option<Vec<String>> = layers.into_iter().map(shadow_css).collect();
+            layers.map(|layers| layers.join(", ")).ok_or_else(fail)
+        }
         "dimension" => {
             let value = token
                 .value
@@ -450,6 +509,54 @@ mod tests {
     fn a_hex_shortens_only_when_it_can() {
         assert_eq!(short_hex("#FFFFFF"), "#fff");
         assert_eq!(short_hex("#1e1e2e"), "#1e1e2e");
+    }
+
+    fn token(kind: &str, value: Value) -> Token {
+        Token {
+            path: vec!["x".to_owned()],
+            kind: kind.to_owned(),
+            value,
+            role: None,
+            kit: Map::new(),
+        }
+    }
+
+    #[test]
+    fn a_duration_is_a_css_time() {
+        let value = serde_json::json!({"value": 150, "unit": "ms"});
+        assert_eq!(css_value(&token("duration", value)).unwrap(), "150ms");
+    }
+
+    #[test]
+    fn a_shadow_layer_array_joins_with_a_comma() {
+        let value = serde_json::json!([
+            {
+                "offsetX": {"value": 0, "unit": "px"},
+                "offsetY": {"value": 1, "unit": "px"},
+                "blur": {"value": 2, "unit": "px"},
+                "spread": {"value": 0, "unit": "px"},
+                "color": {"colorSpace": "srgb", "hex": "#000000", "alpha": 0.12}
+            },
+            {
+                "offsetX": {"value": 0, "unit": "px"},
+                "offsetY": {"value": 4, "unit": "px"},
+                "blur": {"value": 12, "unit": "px"},
+                "spread": {"value": 0, "unit": "px"},
+                "color": {"colorSpace": "srgb", "hex": "#000000", "alpha": 0.08}
+            }
+        ]);
+        assert_eq!(
+            css_value(&token("shadow", value)).unwrap(),
+            "0 1px 2px 0 #0000001f, 0 4px 12px 0 #00000014"
+        );
+    }
+
+    #[test]
+    fn a_translucent_colour_gets_an_alpha_byte() {
+        let value = serde_json::json!({"colorSpace": "srgb", "hex": "#000000", "alpha": 0.32});
+        assert_eq!(css_value(&token("color", value)).unwrap(), "#00000052");
+        let opaque = serde_json::json!({"colorSpace": "srgb", "hex": "#FFFFFF", "alpha": 1});
+        assert_eq!(css_value(&token("color", opaque)).unwrap(), "#fff");
     }
 
     #[test]

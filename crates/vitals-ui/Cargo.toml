@@ -21,7 +21,7 @@ serde-wasm-bindgen = "0.6"
 vitals-ipc.workspace = true
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Document", "Element", "HtmlElement", "Navigator", "Storage", "Window"] }
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlDialogElement", "HtmlElement", "MediaQueryList", "Navigator", "Storage", "Window"] }
 
 [lints]
 workspace = true

@@ -26,6 +26,7 @@ pub struct Texts {
     pub startup: StartupPage,
     pub optimize: OptimizePage,
     pub settings: SettingsPage,
+    pub appearance: Appearance,
     /// Short month names, January first
     pub months: [&'static str; 12],
 }
@@ -33,6 +34,7 @@ pub struct Texts {
 #[derive(Debug)]
 pub struct Common {
     pub retry: &'static str,
+    pub cancel: &'static str,
     pub previous: &'static str,
     pub next: &'static str,
     pub unexpected: &'static str,
@@ -50,12 +52,19 @@ pub struct Common {
 pub struct App {
     pub brand: &'static str,
     pub modules: &'static str,
-    pub preferences: &'static str,
-    pub switch_locale: &'static str,
-    pub switch_locale_label: &'static str,
-    pub theme_dark: &'static str,
-    pub theme_light: &'static str,
     pub settings: &'static str,
+}
+
+#[derive(Debug)]
+pub struct Appearance {
+    pub title: &'static str,
+    pub language: &'static str,
+    pub russian: &'static str,
+    pub english: &'static str,
+    pub theme: &'static str,
+    pub system: &'static str,
+    pub dark: &'static str,
+    pub light: &'static str,
 }
 
 #[derive(Debug)]
@@ -714,6 +723,7 @@ impl Disk {
 pub static RU: Texts = Texts {
     common: Common {
         retry: "Повторить",
+        cancel: "Отмена",
         previous: "Назад",
         next: "Вперёд",
         unexpected: "Что-то пошло не так. Перезапустите Vitals.",
@@ -729,11 +739,6 @@ pub static RU: Texts = Texts {
     app: App {
         brand: "Vitals",
         modules: "Модули",
-        preferences: "Настройки окна",
-        switch_locale: "English",
-        switch_locale_label: "Switch the interface to English",
-        theme_dark: "Тёмная тема",
-        theme_light: "Светлая тема",
         settings: "Настройки",
     },
     modules: Modules {
@@ -1477,6 +1482,16 @@ pub static RU: Texts = Texts {
         status_title: "Полоска статуса",
         status_hint: "Добавьте в свой скрипт полоски Claude Code вызов ниже: он печатает одну строку — дни без падений, свободное место на C:, раннеры, температуру видеокарты — за доли секунды.",
     },
+    appearance: Appearance {
+        title: "Оформление",
+        language: "Язык",
+        russian: "Русский",
+        english: "English",
+        theme: "Тема",
+        system: "Как в Windows",
+        dark: "Тёмная",
+        light: "Светлая",
+    },
     months: [
         "янв.",
         "февр.",
@@ -1496,6 +1511,7 @@ pub static RU: Texts = Texts {
 pub static EN: Texts = Texts {
     common: Common {
         retry: "Retry",
+        cancel: "Cancel",
         previous: "Previous",
         next: "Next",
         unexpected: "Something went wrong. Restart Vitals.",
@@ -1511,11 +1527,6 @@ pub static EN: Texts = Texts {
     app: App {
         brand: "Vitals",
         modules: "Modules",
-        preferences: "Window settings",
-        switch_locale: "Русский",
-        switch_locale_label: "Переключить интерфейс на русский",
-        theme_dark: "Dark theme",
-        theme_light: "Light theme",
         settings: "Settings",
     },
     modules: Modules {
@@ -2256,6 +2267,16 @@ pub static EN: Texts = Texts {
         connect_failed: "It could not connect. The panel's log has the details.",
         status_title: "Status line",
         status_hint: "Add the call below to your Claude Code status line script: it prints one line (days without crashes, free space on C:, runners, the GPU temperature) in a fraction of a second.",
+    },
+    appearance: Appearance {
+        title: "Appearance",
+        language: "Language",
+        russian: "Русский",
+        english: "English",
+        theme: "Theme",
+        system: "Same as Windows",
+        dark: "Dark",
+        light: "Light",
     },
     months: [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
