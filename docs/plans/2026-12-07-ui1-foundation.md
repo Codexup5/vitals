@@ -119,7 +119,7 @@ flyout, deleting the now unused Unbounded font files.
 
 ## Steps
 
-- [ ] **1 Sections and the navigate event in the contract** (D6)
+- [x] **1 Sections and the navigate event in the contract** (D6)
   - Files: `crates/vitals-ipc/src/lib.rs` — pub enum Section { Overview, Errors, Disks, Runners, Sensors, Startup,
     Updates, Network, Optimize, Settings } with ALL in sidebar order (the order of Module::ALL with Overview first
     and Settings last), id() ("overview", the module ids, "settings"), path() ("/" for Overview, "/<id>"
