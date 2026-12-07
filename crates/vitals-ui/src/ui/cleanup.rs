@@ -1,5 +1,5 @@
-//! The cleanup bar under the recommendations: what is checked, then the confirmation in place of the button (the
-//! deletion is irreversible), then what the run did.
+//! The cleanup bar under the recommendations: what is checked, then the confirmation in a dialog (the deletion is
+//! irreversible), then what the run did.
 
 use std::collections::BTreeSet;
 
@@ -9,6 +9,7 @@ use vitals_ipc::{
     Candidate, CleanupPreview, CleanupPreviewArgs, CleanupReport, CleanupRunArgs, command,
 };
 
+use super::widgets::{ConfirmDialog, ConfirmTone};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::views::cleanup::{PreviewView, preview_view, report_lines, safe_ids, selection};
@@ -90,7 +91,7 @@ pub fn CleanupBar(
                 {move || selection(&candidates.get(), &selected.get(), locale.get())}
             </p>
             {move || match stage.get() {
-                Stage::Idle | Stage::Done(_) | Stage::Failed(_) => {
+                Stage::Idle | Stage::Done(_) | Stage::Failed(_) | Stage::Confirm(_) => {
                     view! {
                         <button
                             type="button"
@@ -111,10 +112,8 @@ pub fn CleanupBar(
                     }
                         .into_any()
                 }
-                Stage::Confirm(view_model) => {
-                    view! { <ConfirmDelete view_model run cancel=move || stage.set(Stage::Idle) locale /> }.into_any()
-                }
             }}
+            <CleanupConfirm stage run locale />
             {move || match stage.get() {
                 Stage::Done(lines) => Some(
                     view! {
@@ -131,28 +130,37 @@ pub fn CleanupBar(
     }
 }
 
-/// The question in place of the button: the deletion cannot be undone, so it is asked once more, here.
+/// The question in a centered dialog: the deletion cannot be undone, so it is asked once more over a dimmed window
 #[component]
-fn ConfirmDelete(
-    view_model: PreviewView,
+fn CleanupConfirm(
+    stage: RwSignal<Stage>,
     run: impl Fn(u64) + Copy + Send + Sync + 'static,
-    cancel: impl Fn() + Copy + Send + Sync + 'static,
     locale: Signal<Locale>,
 ) -> impl IntoView {
     let texts = &locale.get_untracked().texts().disks;
-    let plan_id = view_model.plan_id;
+    let is_confirming = Signal::derive(move || matches!(stage.get(), Stage::Confirm(_)));
+    let cancel = move || stage.set(Stage::Idle);
+    // An empty plan has nothing to delete: confirming it only closes the question
+    let confirm = move || match stage.get_untracked() {
+        Stage::Confirm(view_model) if !view_model.is_empty => run(view_model.plan_id),
+        _ => cancel(),
+    };
     view! {
-        <div class="confirm" role="alertdialog" aria-labelledby="cleanup-confirm-title">
-            <h3 id="cleanup-confirm-title">{texts.preview_title}</h3>
-            {view_model.lines.into_iter().map(|line| view! { <p>{line}</p> }).collect_view()}
-            <div class="toggles">
-                <button type="button" class="danger" disabled=view_model.is_empty on:click=move |_| run(plan_id)>
-                    {texts.confirm}
-                </button>
-                <button type="button" on:click=move |_| cancel()>
-                    {texts.cancel}
-                </button>
-            </div>
-        </div>
+        <ConfirmDialog
+            open=is_confirming
+            title=texts.preview_title
+            confirm=texts.confirm
+            cancel=texts.cancel
+            tone=ConfirmTone::Danger
+            on_confirm=confirm
+            on_cancel=cancel
+        >
+            {move || match stage.get() {
+                Stage::Confirm(view_model) => {
+                    view_model.lines.into_iter().map(|line| view! { <p>{line}</p> }).collect_view().into_any()
+                }
+                _ => ().into_any(),
+            }}
+        </ConfirmDialog>
     }
 }

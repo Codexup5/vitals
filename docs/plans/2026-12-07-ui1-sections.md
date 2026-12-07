@@ -352,7 +352,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::errors`, `cargo test -p vitals-ui --locked views::chart`
   - Commit: `feat(ui): errors as an area chart and the week's events`
-- [ ] **5 Disks: rings per volume** (D3, D10)
+- [x] **5 Disks: rings per volume** (D3, D10)
   - Files: `crates/vitals-ui/src/views/disks.rs` — Ring and ring_of with the cases of D10, VolumeRow carries its ring;
     `crates/vitals-ui/src/ui/disks.rs` — the volumes as rings (--size-ring), the drives in the table with health
     pills, the five states; `crates/vitals-ui/src/ui/cleanup.rs` — the confirmation in ConfirmDialog (tone danger) in

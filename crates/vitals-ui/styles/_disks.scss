@@ -9,30 +9,68 @@
   align-items: center;
 }
 
-.volumes {
-  display: flex;
-  flex-direction: column;
+// The volumes as rings: the arc is the used share from 12 o'clock, the centre says it in words
+.rings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--size-tile-min), 100%), 1fr));
   gap: var(--space-3);
   margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.volume {
-  display: grid;
-  grid-template-columns: minmax(120px, auto) 1fr auto auto;
-  gap: var(--space-3);
+.ring-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   align-items: center;
+  min-width: 0;
+  text-align: center;
 }
 
-.volume-name {
+.ring {
+  position: relative;
+  width: var(--size-ring);
+  height: var(--size-ring);
+  margin: 0 0 var(--space-2);
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.ring-track {
+  stroke: var(--color-border);
+}
+
+.ring-arc {
+  stroke: var(--color-accent);
+}
+
+.ring-share {
+  @include mixins.figures;
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-body);
   font-weight: var(--font-weight-semibold);
 }
 
-.meter {
-  height: 12px;
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-full);
-  background: linear-gradient(to right, var(--color-accent) var(--used), transparent var(--used));
+.ring-name {
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+// No home scan yet: the empty state and the button that starts it
+.scan-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .treemap {
@@ -128,14 +166,6 @@
   flex-direction: column;
   gap: var(--space-3);
   align-items: flex-start;
-}
-
-// The irreversible action: the danger colour on its word, never colour alone
-button.danger:not(:disabled) {
-  border-color: var(--color-danger);
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-  font-weight: var(--font-weight-semibold);
 }
 
 .confirm,
