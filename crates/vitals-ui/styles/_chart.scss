@@ -75,6 +75,24 @@
   }
 }
 
+// The series of the area chart: a translucent area under a line of the same colour
+.plot {
+  --chart-area-opacity: 0.2;
+}
+
+@each $kind in gateway, internet, cpu, gpu {
+  .area-#{$kind} {
+    fill: var(--color-chart-#{$kind});
+    fill-opacity: var(--chart-area-opacity);
+    stroke: none;
+  }
+
+  .line-#{$kind} {
+    fill: none;
+    stroke: var(--color-chart-#{$kind});
+  }
+}
+
 .fill-stripe {
   fill: var(--color-surface);
   opacity: 0.55;

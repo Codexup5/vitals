@@ -233,7 +233,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 5, 7
   - Check: `cargo test -p vitals-ui`
   - Commit: `feat(ui): add the centered confirm dialog`
-- [ ] **9 Area chart** (D10)
+- [x] **9 Area chart** (D10)
   - Files: `crates/vitals-ui/src/views/chart.rs` — create: AreaChart { ticks, times, series, hits } with
     Series { kind, label, stretches: Vec<Vec<(f64, f64)>> }, line_path(&[(f64, f64)]) -> String and
     area_path(&[(f64, f64)], baseline: f64) -> String; tests: [(0,10),(10,20),(20,5)] with baseline 100 gives

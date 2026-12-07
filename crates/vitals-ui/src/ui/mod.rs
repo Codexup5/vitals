@@ -1,6 +1,7 @@
 //! The markup of the window: Leptos components that draw what `views` computed.
 
 mod appearance;
+pub mod chart;
 mod cleanup;
 mod disks;
 mod errors;

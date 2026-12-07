@@ -1,0 +1,75 @@
+//! The area chart: the grid, the ticks and the times, per series the translucent area under its line, and a hover
+//! title over each measurement.
+
+use leptos::prelude::*;
+
+use crate::views::chart::{AreaChart, Series, area_path, line_path};
+use crate::views::network::{BOTTOM, CHART_HEIGHT, CHART_WIDTH, LEFT};
+
+/// A series: for each unbroken stretch the area first, so the line stands over it
+fn series_view(series: Series, baseline: f64) -> impl IntoView {
+    let Series {
+        kind, stretches, ..
+    } = series;
+    stretches
+        .into_iter()
+        .filter_map(|stretch| {
+            let line = line_path(&stretch);
+            (!line.is_empty()).then(|| {
+                let area = area_path(&stretch, baseline);
+                view! {
+                    <path class=format!("area-{kind}") d=area />
+                    <path class=format!("line-{kind}") d=line />
+                }
+            })
+        })
+        .collect_view()
+}
+
+#[component]
+pub fn AreaChartFigure(chart: AreaChart, label: &'static str) -> impl IntoView {
+    let baseline = CHART_HEIGHT - BOTTOM;
+    let AreaChart {
+        ticks,
+        times,
+        series,
+        hits,
+    } = chart;
+    view! {
+        <svg
+            class="plot"
+            viewBox=format!("0 0 {CHART_WIDTH} {CHART_HEIGHT}")
+            role="img"
+            aria-label=label
+        >
+            {ticks
+                .into_iter()
+                .map(|tick| {
+                    view! {
+                        <line class="chart-grid" x1=LEFT x2=CHART_WIDTH y1=tick.y y2=tick.y />
+                        <text class="chart-tick" x=LEFT - 8.0 y=tick.y + 4.0 text-anchor="end">{tick.label}</text>
+                    }
+                })
+                .collect_view()}
+            {times
+                .into_iter()
+                .map(|time| {
+                    view! {
+                        <text class="chart-tick" x=time.x y=CHART_HEIGHT - 4.0 text-anchor="middle">{time.label}</text>
+                    }
+                })
+                .collect_view()}
+            {series.into_iter().map(|series| series_view(series, baseline)).collect_view()}
+            {hits
+                .into_iter()
+                .map(|point| {
+                    view! {
+                        <rect class="chart-hit" x=point.x y="0" width=point.width height=baseline>
+                            <title>{point.title}</title>
+                        </rect>
+                    }
+                })
+                .collect_view()}
+        </svg>
+    }
+}
