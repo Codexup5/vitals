@@ -20,6 +20,7 @@ body {
   color: var(--color-text);
   font-family: var(--font-family);
   font-size: var(--font-size-body);
+  font-variant-numeric: tabular-nums;
   line-height: var(--line-height-body);
 }
 
@@ -56,22 +57,45 @@ a {
   color: var(--color-accent);
 }
 
+// A neutral button is a surface fill with a hover tint; primary and danger are filled
 button {
   min-height: var(--touch-target);
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-control);
+  border: none;
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
+  transition:
+    background-color var(--duration-motion),
+    color var(--duration-motion);
 
   &:hover:not(:disabled) {
-    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-text) 8%, var(--color-surface));
+  }
+
+  &.primary {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: var(--font-weight-semibold);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-on-accent) 12%, var(--color-accent));
+    }
+  }
+
+  &.danger {
+    background: var(--color-danger);
+    color: var(--color-on-accent);
+    font-weight: var(--font-weight-semibold);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-on-accent) 12%, var(--color-danger));
+    }
   }
 
   &[aria-pressed='true'] {
-    border-color: var(--color-accent);
     background: var(--color-accent);
     color: var(--color-on-accent);
     font-weight: var(--font-weight-semibold);
@@ -83,29 +107,31 @@ button {
   }
 }
 
-// A table sits in a card: a tinted header row, lines between rows
+// A table sits in a card: compact rows, a plain header, every even body row on the page colour
 table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--font-size-caption);
   line-height: var(--line-height-caption);
 
+  tr {
+    height: var(--size-row);
+  }
+
   th,
   td {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
+    padding: var(--space-1) var(--space-3);
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
   }
 
   thead th {
-    background: var(--color-bg);
     color: var(--color-text-muted);
     font-weight: var(--font-weight-semibold);
   }
 
-  tbody tr:last-child > * {
-    border-bottom: none;
+  tbody tr:nth-child(even) {
+    background: var(--color-bg);
   }
 }
 

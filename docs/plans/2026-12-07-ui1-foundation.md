@@ -165,7 +165,7 @@ flyout, deleting the now unused Unbounded font files.
   - After: 2
   - Check: `cargo test -p xtask`, `cargo xtask styles`
   - Commit: `feat(tokens): replace Catppuccin with Windows 11 dark and light`
-- [ ] **4 Soft tiles, compact rows, zebra tables, filled buttons, pills** (D9)
+- [x] **4 Soft tiles, compact rows, zebra tables, filled buttons, pills** (D9)
   - Files: `crates/vitals-ui/styles/_mixins.scss` — card becomes the soft tile: radius-tile, shadow-tile,
     surface, no border; `crates/vitals-ui/styles/_base.scss` — body with tabular figures; table zebra (even body
     rows on --color-bg, header without fill, no row lines, rows min-height/height --size-row); button

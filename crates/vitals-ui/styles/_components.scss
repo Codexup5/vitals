@@ -67,7 +67,7 @@
 .skeleton {
   height: var(--chart-height);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-border);
 }
 
 .muted {
@@ -105,8 +105,9 @@
   gap: var(--space-1);
 
   &[data-alarming] {
-    border-color: var(--color-danger);
-    box-shadow: inset 0 0 0 1px var(--color-danger);
+    box-shadow:
+      inset 0 0 0 1px var(--color-danger),
+      var(--shadow-tile);
   }
 }
 
@@ -123,7 +124,7 @@
   }
 }
 
-// A soft pill for a state or a total: it always carries its word, the tone only repeats it
+// A filled pill for a state or a total: it always carries its word, the tone only repeats it
 .tag {
   display: inline-flex;
   align-items: center;
@@ -157,9 +158,9 @@
 // A table in a card that scrolls sideways on a narrow window
 .table-card {
   overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-tile);
   background: var(--color-surface);
+  box-shadow: var(--shadow-tile);
 }
 
 .pages {
