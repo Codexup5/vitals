@@ -110,6 +110,10 @@
       }
     ]
   },
+  "naming": "project",
+  "ci": {
+    "provider": "none"
+  },
   "cyrillic": {
     "allow": [
       "crates/vitals-ui/src/texts.rs",
@@ -117,7 +121,6 @@
       "src-tauri/src/alerts/texts.rs"
     ]
   },
-  "frozen": [],
   "canon": [
     "**/.claude/rules/**",
     "**/CLAUDE.md",

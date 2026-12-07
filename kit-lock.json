@@ -1,0 +1,15 @@
+{
+  "format": 3,
+  "kit": "1.12.2",
+  "template": "any",
+  "packs": {},
+  "reference": false,
+  "ci": "none",
+  "files": {
+    ".claude/rules/kit.md": "cb5d83e1ab5370cdd7d74130931b912ba16abcd2208fd8b69dfbc1261d41559b",
+    "kit.json": "11c7e65ecbfc78136a980b13611293b996ccdccedef0af719d0668bfe8d957c1"
+  },
+  "seeds": {},
+  "sections": {},
+  "scripts": {}
+}
