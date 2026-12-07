@@ -8,7 +8,7 @@ Studied 2026-12-07. Every claim names its source; the per-setting records are in
 - A local Windows PC health panel, all Rust: Tauri 2 core, Leptos/WebAssembly window, no back end, no telemetry
   (`CLAUDE.md`, `docs/blueprint.md`).
 - One user, one PC (OLEGPC): the owner. Texts in Russian and English (`crates/vitals-ui/src/texts.rs`).
-- Screens: errors and crashes, disks and cleanup, runners and Docker, sensors, startup and services, updates, network,
+- Screens (no overview page yet): errors and crashes, disks and cleanup, runners and Docker, sensors, startup and services, updates, network,
   optimization, settings (`crates/vitals-ui/src/views/`).
 - The window is a desktop window only: 1280×800 by default, 720×520 at the least (`src-tauri/tauri.conf.json`). There is
   no phone layout; the phone and desktop devices of the kit page apply to the kit board, not to the panel.
@@ -35,6 +35,10 @@ Studied 2026-12-07. Every claim names its source; the per-setting records are in
   state, everything else neutral: the rule the panel's ok/warn/danger tokens follow.
 - Windows 11 Settings — https://learn.microsoft.com/en-us/windows/apps/design/ — a left navigation of 240–320 px and
   rounded cards: the frame the panel sits next to on the desktop.
+- Windows NavigationView — https://learn.microsoft.com/en-us/windows/apps/design/controls/navigationview — left pane
+  with labels, a compact icon rail and top tabs as the three standard modes: the three navigation options of UI-0.
+- Nord — https://www.nordtheme.com/docs/colors-and-palettes — a cold four-group palette with dark and light sets; its
+  red `#bf616a` gives 2.5:1 on the dark raised surface, so the option lightens it to `#e08a93` (3.9:1).
 
 ## The kit canon
 
@@ -53,6 +57,23 @@ Studied 2026-12-07. Every claim names its source; the per-setting records are in
   (`gh api …/actions/runners`, `gh variable list`, global `CLAUDE.md`). No hosting: the panel is a local exe.
 - Time: 4 commits and 10 merged PRs in the last 30 days, plans run through `/kit:ship` (`git log`, `gh pr list`,
   `docs/plans/`). Work from the PC, sometimes through Remote Control from the phone (skill `rcs`).
+
+## UI-0: the window redesign (issue #33)
+
+The owner dislikes the whole current window (2026-12-07). The pack offers four screens whose picks combine in one
+preview, drawn on the panel's own database on OLEGPC (2026-12-07: snapshots, days, sensor_samples, net_samples,
+devices, events), in Russian, in a dark and a light frame of 1280×800 and the minimum 720×520:
+
+- **Structure and navigation** — left menu (now), icon rail, top tabs, an overview of tiles with Ctrl+K; first screen:
+  the first module (now) or a new overview.
+- **Visual style** — blueprint (now), Windows 11, instrument panel, soft tiles; numbers in a mono font (now) or the text
+  font with tabular figures.
+- **Density** — comfortable (now, 44 px rows), compact (36 px), dense (28 px, under the 32 px target of the window
+  canon, so its check is red).
+- **Palette** — Catppuccin (now), Windows neutral, Nord, graphite and amber; each a dark and a light set with the WCAG
+  ratios computed in the check panel; the first-start theme: dark (now) or the Windows theme.
+
+The pick feeds the UI-1 plan; nothing changes in the code before it.
 
 ## Sections left out
 

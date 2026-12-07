@@ -378,11 +378,17 @@
       },
       "empty": "The canon changes by an edit of its files with the owner's yes, not by a setting."
     },
-    "frame": {
-      "lead": "sidebar 240 px, content 960 px."
+    "structure": {
+      "lead": "Сейчас: боковое меню из восьми модулей, окно открывается на «Ошибки и падения»; обзорной страницы нет."
     },
-    "readouts": {
-      "lead": "cards with 12 px corners, readings at 32 px."
+    "style": {
+      "lead": "Сейчас: «blueprint» — карточки с рамкой, углы 12 px, Unbounded в заголовках, Maple Mono в числах."
+    },
+    "wdensity": {
+      "lead": "Сейчас: свободно — строки 44 px, показания 32 px; таблица ошибок на 1280×800 уходит в прокрутку."
+    },
+    "palette": {
+      "lead": "Сейчас: Catppuccin Mocha по умолчанию, Latte на светлой теме. Каждая палитра здесь — пара тёмная + светлая, контраст проверен справа."
     }
   },
   "controls": {
@@ -535,33 +541,54 @@
       "src": ".mcp.json; docs/known-issues.md",
       "file": "kit.json"
     },
-    "sidebar": {
-      "now": "regular",
-      "star": "regular",
-      "why": "Every navigation label fits on one line at 240 px.",
-      "src": "crates/vitals-ui/tokens/base.tokens.json, sidebar-width",
+    "nav": {
+      "now": "sidebar",
+      "star": "sidebar",
+      "why": "Девять разделов на настольном окне: подписи видны всегда, как в «Параметрах» Windows 11; значки без подписей и вкладки не проходят проверку на 720 px.",
+      "src": "https://learn.microsoft.com/en-us/windows/apps/design/controls/navigationview; src-tauri/tauri.conf.json (minWidth 720)",
+      "file": "crates/vitals-ui/src/ui/layout.rs"
+    },
+    "home": {
+      "now": "first",
+      "star": "overview",
+      "why": "Панель открывают, чтобы за секунду понять, всё ли в порядке: обзор со статусом каждого раздела отвечает на это без кликов.",
+      "src": "docs/blueprint.md; https://learn.microsoft.com/en-us/windows/apps/design/",
+      "file": "crates/vitals-ui/src/ui/layout.rs"
+    },
+    "style": {
+      "now": "blueprint",
+      "star": "fluent",
+      "why": "Владельцу не нравится текущий вид; окно живёт рядом с Windows 11 — родной стиль не спорит с системой и читается без привыкания.",
+      "src": "https://learn.microsoft.com/en-us/windows/apps/design/style/; запрос владельца 2026-12-07",
       "file": "crates/vitals-ui/tokens/base.tokens.json"
     },
-    "content": {
-      "now": "reading",
-      "star": "wide",
-      "why": "The errors and updates tables lose columns at 960 px in a 1280 px window.",
-      "src": "crates/vitals-ui/tokens/base.tokens.json, content-width",
+    "numbers": {
+      "now": "mono",
+      "star": "tabular",
+      "why": "Табличные цифры основного шрифта держат колонки ровными без «терминального» вида; моноширинный остаётся для кодов событий.",
+      "src": "https://developer.mozilla.org/docs/Web/CSS/font-variant-numeric",
       "file": "crates/vitals-ui/tokens/base.tokens.json"
     },
-    "radius": {
-      "now": "md",
-      "star": "md",
-      "why": "Matches the Windows 11 cards the panel sits next to.",
-      "src": "https://learn.microsoft.com/en-us/windows/apps/design/",
+    "wdensity": {
+      "now": "comfortable",
+      "star": "compact",
+      "why": "При 36 px таблица ошибок помещается в 1280×800 без прокрутки, показания 24 px остаются крупным текстом; 28 px ниже цели 32 px канона окна.",
+      "src": ".claude/rules/ui.md (цель 32 px); https://www.hwinfo.com/",
       "file": "crates/vitals-ui/tokens/base.tokens.json"
     },
-    "stat": {
-      "now": "display",
-      "star": "display",
-      "why": "A reading is glanced at from across the desk.",
-      "src": "https://www.hwinfo.com/ (dense, small numbers read poorly at a glance)",
+    "palette": {
+      "now": "catppuccin",
+      "star": "fluent",
+      "why": "Нейтральные поверхности Windows и системный синий: цвет остаётся у состояний (как в Process Explorer), окно выглядит частью системы. Все четыре палитры проходят AA.",
+      "src": "https://learn.microsoft.com/en-us/windows/apps/design/style/color; https://learn.microsoft.com/en-us/sysinternals/downloads/process-explorer",
       "file": "crates/vitals-ui/tokens/base.tokens.json"
+    },
+    "wtheme": {
+      "now": "dark",
+      "star": "system",
+      "why": "Окно следует теме Windows, как остальные системные окна; ручной переключатель остаётся.",
+      "src": "crates/vitals-ui/src/preferences.rs; https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-windows-themes",
+      "file": "crates/vitals-ui/src/preferences.rs"
     }
   },
   "extras": [
