@@ -130,7 +130,7 @@ flyout, deleting the now unused Unbounded font files.
   - Size: small
   - Check: `cargo test -p vitals-ipc`
   - Commit: `feat(ipc): list the window sections and the navigate event`
-- [ ] **2 Duration, shadow and translucent colour tokens in xtask** (D2)
+- [x] **2 Duration, shadow and translucent colour tokens in xtask** (D2)
   - Files: `xtask/src/tokens.rs` — css_value: duration ({"value":150,"unit":"ms"} → 150ms), shadow (one
     DTCG shadow object or an array of them: offsetX offsetY blur spread color, joined by , ), a color with
     alpha below 1 → #rrggbbaa; a shadow and a duration have no role, so the rules skip them; tests for the three
