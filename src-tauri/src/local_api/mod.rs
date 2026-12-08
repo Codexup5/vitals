@@ -7,7 +7,8 @@
 
 pub mod server;
 
-use vitals_ipc::local_api::{HEALTH, SNAPSHOT};
+use vitals_ipc::SensorsLive;
+use vitals_ipc::local_api::{HEALTH, LIVE, LIVE_EVENT, SNAPSHOT};
 
 /// The longest request head read: a longer one is refused as a bad request.
 pub const MAX_HEAD: usize = 8 * 1024;
@@ -17,6 +18,7 @@ pub const MAX_HEAD: usize = 8 * 1024;
 pub enum Route {
     Health,
     Snapshot,
+    Live,
 }
 
 /// Why a request is not served, with the status it gets.
@@ -89,6 +91,7 @@ pub fn route(head: &[u8], port: u16) -> Result<Route, Refusal> {
     match target.split('?').next().unwrap_or_default() {
         HEALTH => Ok(Route::Health),
         SNAPSHOT => Ok(Route::Snapshot),
+        LIVE => Ok(Route::Live),
         _ => Err(Refusal::NotFound),
     }
 }
@@ -108,6 +111,20 @@ fn answer(status: &str, extra: &[(&str, &str)], body: &str) -> Vec<u8> {
 /// A `200` with a JSON body.
 pub fn json_answer(body: &str) -> Vec<u8> {
     answer("200 OK", &[("Content-Type", "application/json")], body)
+}
+
+/// The head of the live stream: a `200` of `text/event-stream` with no length, its body ends when the connection does.
+pub fn sse_head() -> Vec<u8> {
+    "HTTP/1.1 200 OK\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: text/event-stream\r\n\r\n"
+        .as_bytes()
+    .to_vec()
+}
+
+/// One frame of the live stream: the event, one `data:` line with the `SensorsLive` JSON, a blank line.
+pub fn sse_frame(sensors: &SensorsLive) -> String {
+    // A `SensorsLive` is numbers, strings and lists: it always serializes; an empty `data:` is the unreachable fallback
+    let data = serde_json::to_string(sensors).unwrap_or_default();
+    format!("event: {LIVE_EVENT}\ndata: {data}\n\n")
 }
 
 /// The answer to a refused request: the status and no body; `405` says what is allowed.
@@ -130,7 +147,7 @@ mod tests {
     }
 
     #[test]
-    fn the_health_and_snapshot_paths_are_routes() {
+    fn the_health_snapshot_and_live_paths_are_routes() {
         assert_eq!(
             route(&get("/api/v1/health", "127.0.0.1:8087"), PORT),
             Ok(Route::Health)
@@ -138,6 +155,10 @@ mod tests {
         assert_eq!(
             route(&get("/api/v1/snapshot", "127.0.0.1:8087"), PORT),
             Ok(Route::Snapshot)
+        );
+        assert_eq!(
+            route(&get("/api/v1/live", "127.0.0.1:8087"), PORT),
+            Ok(Route::Live)
         );
     }
 
@@ -169,7 +190,7 @@ mod tests {
 
     #[test]
     fn an_unknown_path_is_not_found() {
-        for path in ["/api/v1/nope", "/api/v1/health/", "/", "/api/v1/live"] {
+        for path in ["/api/v1/nope", "/api/v1/health/", "/", "/api/v1/live/"] {
             assert_eq!(
                 route(&get(path, "127.0.0.1:8087"), PORT),
                 Err(Refusal::NotFound),
@@ -239,6 +260,30 @@ mod tests {
         assert!(head.contains("Connection: close"));
         assert!(head.contains("Cache-Control: no-store"));
         assert!(!head.contains("Access-Control"));
+    }
+
+    #[test]
+    fn the_live_head_has_no_length_and_closes() {
+        let head = text(&sse_head());
+        assert!(head.starts_with("HTTP/1.1 200 OK\r\n"), "{head}");
+        assert!(head.ends_with("\r\n\r\n"), "{head}");
+        assert!(head.contains("Content-Type: text/event-stream\r\n"));
+        assert!(head.contains("Connection: close\r\n"));
+        assert!(head.contains("Cache-Control: no-store\r\n"));
+        assert!(!head.contains("Content-Length"));
+        assert!(!head.contains("Access-Control"));
+    }
+
+    #[test]
+    fn the_frame_of_no_sensors_is_the_event_and_one_data_line() {
+        let frame = sse_frame(&SensorsLive {
+            reading: None,
+            points: Vec::new(),
+        });
+        assert_eq!(
+            frame,
+            "event: live\ndata: {\"reading\":null,\"points\":[]}\n\n"
+        );
     }
 
     #[test]

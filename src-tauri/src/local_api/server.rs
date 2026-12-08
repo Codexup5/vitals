@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use vitals_ipc::local_api::PORT;
 use vitals_ipc::{ApiHealth, ApiSnapshot, ApiStatus, Volume};
 
-use super::{MAX_HEAD, Refusal, Route, json_answer, refusal_answer, route};
-use crate::sensors::LiveSensors;
+use super::{MAX_HEAD, Refusal, Route, json_answer, refusal_answer, route, sse_frame, sse_head};
+use crate::sensors::{LIVE_STEP, LiveSensors};
 
 /// The clients served at once: a ninth gets `503`
 const MAX_CLIENTS: usize = 8;
@@ -110,6 +110,21 @@ fn snapshot_answer(sources: &Sources) -> io::Result<Vec<u8>> {
     Ok(json_answer(&serde_json::to_string(&snapshot)?))
 }
 
+/// The live stream: a frame of the sensors every step until a write fails, which is the client gone. The stream is a
+/// subscriber for as long as it lives, so the sampler runs for it and stops some time after the last one is gone.
+fn stream_live(stream: &mut TcpStream, sources: &Sources) -> io::Result<()> {
+    let _subscription = sources.sensors.subscribe();
+    (sources.start_sampler)(&sources.sensors);
+    sources.sensors.wait_reading();
+    stream.write_all(&sse_head())?;
+    loop {
+        let sensors = sources.sensors.snapshot(chrono::Utc::now().timestamp());
+        stream.write_all(sse_frame(&sensors).as_bytes())?;
+        stream.flush()?;
+        std::thread::sleep(LIVE_STEP);
+    }
+}
+
 /// Reads a request and answers it.
 fn handle(mut stream: TcpStream, port: u16, sources: &Sources) -> io::Result<()> {
     stream.set_write_timeout(Some(TIMEOUT))?;
@@ -118,6 +133,7 @@ fn handle(mut stream: TcpStream, port: u16, sources: &Sources) -> io::Result<()>
         match route(&head, port) {
             Ok(Route::Health) => health_answer(sources)?,
             Ok(Route::Snapshot) => snapshot_answer(sources)?,
+            Ok(Route::Live) => return stream_live(&mut stream, sources),
             Err(refusal) => refusal_answer(refusal),
         }
     } else {

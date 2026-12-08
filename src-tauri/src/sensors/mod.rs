@@ -3,14 +3,15 @@
 //! and the fans need a driver: they come from `LibreHardwareMonitor` when the user runs it (the brief, §1 p.8).
 //!
 //! The live chart reads every two seconds, but only while the screen asks: with the window closed only the
-//! five-minute sample of the history runs (the brief, §1 p.12).
+//! five-minute sample of the history runs (the brief, §1 p.12). A client of the local API that holds the live stream
+//! open is a screen too: it counts as a subscriber while its connection lives.
 
 pub mod lhm;
 #[cfg(windows)]
 pub mod windows;
 
 use std::collections::VecDeque;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use lhm::LhmReading;
@@ -19,7 +20,8 @@ pub use vitals_ipc::{CpuReading, GpuReading, SensorPoint, SensorReading, Sensors
 
 pub const LIVE_STEP: Duration = Duration::from_secs(2);
 pub const LIVE_SPAN_SECONDS: i64 = 10 * 60;
-/// The live sampler stops when the screen has not asked for this long: the window closed or another screen opened
+/// The live sampler stops when nobody has asked for this long and no stream is open: the window closed or another
+/// screen opened
 const IDLE: Duration = Duration::from_secs(15);
 /// The history keeps a month of five-minute samples
 pub const KEEP_DAYS: i64 = 30;
@@ -120,6 +122,8 @@ fn trim(points: &mut VecDeque<SensorPoint>, from: i64) {
 struct LiveState {
     is_running: bool,
     asked_at: Option<Instant>,
+    /// The open live streams of the local API: each keeps the sampler running while it lives
+    subscribers: usize,
     reading: Option<SensorReading>,
     points: VecDeque<SensorPoint>,
 }
@@ -155,13 +159,26 @@ impl LiveSensors {
         state.reading = Some(reading);
     }
 
-    /// Whether the sampler goes on at `now`: the screen asked within the idle time. The stop is marked under the same
-    /// lock, so a screen that asks right after it starts a new sampler.
+    /// Counts one more open live stream until the returned subscription is dropped. The sampler is started apart, with
+    /// `claim_start`, as the screen's ask is.
+    pub fn subscribe(self: &Arc<Self>) -> LiveSubscription {
+        {
+            let mut state = self.lock();
+            state.subscribers = state.subscribers.saturating_add(1);
+        }
+        LiveSubscription {
+            live: Arc::clone(self),
+        }
+    }
+
+    /// Whether the sampler goes on at `now`: a stream is open, or the screen asked within the idle time. The stop is
+    /// marked under the same lock, so a screen that asks right after it starts a new sampler.
     pub fn should_continue(&self, now: Instant) -> bool {
         let mut state = self.lock();
-        let is_wanted = state
-            .asked_at
-            .is_some_and(|at| now.saturating_duration_since(at) < IDLE);
+        let is_wanted = state.subscribers > 0
+            || state
+                .asked_at
+                .is_some_and(|at| now.saturating_duration_since(at) < IDLE);
         if !is_wanted {
             state.is_running = false;
         }
@@ -172,6 +189,12 @@ impl LiveSensors {
         self.lock().reading.is_some()
     }
 
+    /// The open live streams, for the tests.
+    #[cfg(test)]
+    fn subscribers(&self) -> usize {
+        self.lock().subscribers
+    }
+
     /// The latest reading and the points of the last ten minutes before `now` (Unix seconds).
     pub fn snapshot(&self, now: i64) -> SensorsLive {
         let mut state = self.lock();
@@ -180,6 +203,19 @@ impl LiveSensors {
             reading: state.reading.clone(),
             points: state.points.iter().copied().collect(),
         }
+    }
+}
+
+/// One open live stream; the sampler is wanted while it lives, and its place is given back when it is dropped.
+#[derive(Debug)]
+pub struct LiveSubscription {
+    live: Arc<LiveSensors>,
+}
+
+impl Drop for LiveSubscription {
+    fn drop(&mut self) {
+        let mut state = self.live.lock();
+        state.subscribers = state.subscribers.saturating_sub(1);
     }
 }
 
@@ -200,11 +236,11 @@ impl LiveSensors {
 
 /// Starts the live sampler on a thread of its own unless one runs; it ends when the screen stops asking.
 #[cfg(windows)]
-pub fn start_live(live: &std::sync::Arc<LiveSensors>) {
+pub fn start_live(live: &Arc<LiveSensors>) {
     if !live.claim_start() {
         return;
     }
-    let job = std::sync::Arc::clone(live);
+    let job = Arc::clone(live);
     let spawned = std::thread::Builder::new()
         .name("sensors-live".to_owned())
         .spawn(move || {
@@ -228,6 +264,7 @@ pub fn run_live(
     mut read: impl FnMut() -> SensorReading,
     sleep: impl Fn(Duration),
 ) {
+    tracing::info!("the live sensors started");
     loop {
         live.keep(read());
         if !live.should_continue(Instant::now()) {
@@ -235,11 +272,12 @@ pub fn run_live(
         }
         sleep(LIVE_STEP);
     }
+    tracing::info!("the live sensors stopped");
 }
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
 
     use super::*;
 
@@ -365,6 +403,58 @@ mod tests {
         assert!(live.should_continue(Instant::now()));
         assert!(!live.should_continue(Instant::now() + IDLE * 2));
         // Stopped: the next ask starts a sampler again
+        assert!(live.claim_start());
+    }
+
+    #[test]
+    fn a_subscription_keeps_the_sampler_past_the_idle_time() {
+        let live = Arc::new(LiveSensors::default());
+        assert!(live.claim_start());
+        let subscription = live.subscribe();
+        assert_eq!(live.subscribers(), 1);
+        assert!(live.should_continue(Instant::now() + IDLE * 2));
+        drop(subscription);
+        assert_eq!(live.subscribers(), 0);
+    }
+
+    #[test]
+    fn the_sampler_stops_with_the_last_subscription() {
+        let live = Arc::new(LiveSensors::default());
+        assert!(live.claim_start());
+        let first = live.subscribe();
+        let second = live.subscribe();
+        drop(first);
+        assert_eq!(live.subscribers(), 1);
+        assert!(live.should_continue(Instant::now() + IDLE * 2));
+        drop(second);
+        assert_eq!(live.subscribers(), 0);
+        assert!(!live.should_continue(Instant::now() + IDLE * 2));
+        // Stopped: the next ask starts a sampler again
+        assert!(live.claim_start());
+    }
+
+    #[test]
+    fn the_sampler_ends_after_the_last_subscription_is_dropped() {
+        let live = Arc::new(LiveSensors::default());
+        live.claim_start();
+        let subscription = RefCell::new(Some(live.subscribe()));
+        let reads = Cell::new(0);
+        run_live(
+            &live,
+            || {
+                reads.set(reads.get() + 1);
+                reading(reads.get())
+            },
+            // The window has not asked for long, and the stream closes after the third step
+            |_| {
+                live.lock().asked_at = None;
+                if reads.get() == 3 {
+                    subscription.take();
+                }
+            },
+        );
+        assert_eq!(reads.get(), 4);
+        assert_eq!(live.subscribers(), 0);
         assert!(live.claim_start());
     }
 
