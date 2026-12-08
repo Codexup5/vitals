@@ -50,6 +50,9 @@ Nothing about you, and only what a feature in use needs:
 - GitHub's API through your `gh`, only when a runner folder is on the PC;
 - winget's sources, when you check or install updates.
 
+A read-only API on `127.0.0.1:8087` gives programs on this PC the vitals; nothing is sent out. See
+[docs/local-api.md](docs/local-api.md).
+
 ## Claude Code
 
 - Settings → Claude Code → "Connect to Claude Code" adds the MCP server `pc-health`. Its tools only read:
