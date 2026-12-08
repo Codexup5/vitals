@@ -203,3 +203,269 @@ pub fn start(sources: Sources) -> io::Result<()> {
     tracing::info!("the local API listens on 127.0.0.1:{PORT}");
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vitals_ipc::{CpuReading, SensorReading, SensorsLive};
+
+    /// Every socket read of the tests gives up after this, so a server that hangs fails a test rather than stalls it
+    const READ_TIMEOUT: Duration = Duration::from_secs(10);
+    /// The time of the reading the sources keep: far from now, so that the points of the live span are trimmed away
+    const KEPT_TIME: i64 = 1_700_000_000;
+
+    fn no_sampler(_: &Arc<LiveSensors>) {}
+
+    fn one_volume() -> Vec<Volume> {
+        vec![Volume {
+            letter: "C".to_owned(),
+            label: "System".to_owned(),
+            total_bytes: 1000,
+            free_bytes: 250,
+        }]
+    }
+
+    fn kept_reading() -> SensorReading {
+        SensorReading {
+            time: KEPT_TIME,
+            cpu: CpuReading {
+                name: Some("Test CPU".to_owned()),
+                load_pct: Some(12.5),
+                mhz: Some(4000.0),
+                base_mhz: Some(3600.0),
+                temp_c: Some(55.0),
+                power_w: Some(65.0),
+            },
+            ram_used_bytes: Some(16),
+            ram_total_bytes: Some(64),
+            gpus: Vec::new(),
+            fans: Vec::new(),
+            has_lhm: true,
+        }
+    }
+
+    fn sources() -> Arc<Sources> {
+        let sensors = Arc::<LiveSensors>::default();
+        sensors.keep(kept_reading());
+        Arc::new(Sources {
+            sensors,
+            start_sampler: no_sampler,
+            volumes: one_volume,
+            version: env!("CARGO_PKG_VERSION"),
+        })
+    }
+
+    /// Serves `sources` on a free loopback port from a thread of its own, and gives the port.
+    fn start_server(sources: &Arc<Sources>) -> u16 {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let sources = Arc::clone(sources);
+        std::thread::spawn(move || serve(&listener, &sources));
+        port
+    }
+
+    fn connect(port: u16) -> TcpStream {
+        let stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+        stream.set_read_timeout(Some(READ_TIMEOUT)).unwrap();
+        stream.set_write_timeout(Some(READ_TIMEOUT)).unwrap();
+        stream
+    }
+
+    fn request(method: &str, path: &str, host: &str) -> String {
+        format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nAccept: */*\r\n\r\n")
+    }
+
+    fn own_host(port: u16) -> String {
+        format!("127.0.0.1:{port}")
+    }
+
+    /// An answer cut into its status, headers and body.
+    struct Reply {
+        status: u16,
+        headers: Vec<(String, String)>,
+        body: String,
+    }
+
+    impl Reply {
+        fn header(&self, name: &str) -> Option<&str> {
+            self.headers
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.as_str())
+        }
+    }
+
+    fn parse_head(head: &str) -> (u16, Vec<(String, String)>) {
+        let mut lines = head.split("\r\n");
+        let status = lines
+            .next()
+            .and_then(|line| line.split(' ').nth(1))
+            .and_then(|code| code.parse().ok())
+            .unwrap();
+        let headers = lines
+            .filter_map(|line| line.split_once(':'))
+            .map(|(name, value)| (name.to_owned(), value.trim().to_owned()))
+            .collect();
+        (status, headers)
+    }
+
+    /// Reads an answer to the end of the connection, which every answer but the live stream closes.
+    fn read_reply(stream: &mut TcpStream) -> Reply {
+        let mut bytes = Vec::new();
+        stream.read_to_end(&mut bytes).unwrap();
+        let text = String::from_utf8(bytes).unwrap();
+        let (head, body) = text.split_once("\r\n\r\n").unwrap();
+        let (status, headers) = parse_head(head);
+        Reply {
+            status,
+            headers,
+            body: body.to_owned(),
+        }
+    }
+
+    fn exchange(port: u16, raw: &str) -> Reply {
+        let mut stream = connect(port);
+        stream.write_all(raw.as_bytes()).unwrap();
+        read_reply(&mut stream)
+    }
+
+    fn get(port: u16, path: &str) -> Reply {
+        exchange(port, &request("GET", path, &own_host(port)))
+    }
+
+    /// The head of a live stream and its first frame, read as far as the frame's blank line.
+    fn read_first_frame(stream: &mut TcpStream) -> (Reply, String) {
+        let mut text = String::new();
+        let mut chunk = [0_u8; 4096];
+        loop {
+            if let Some((head, rest)) = text.split_once("\r\n\r\n")
+                && let Some((frame, _)) = rest.split_once("\n\n")
+            {
+                let (status, headers) = parse_head(head);
+                let reply = Reply {
+                    status,
+                    headers,
+                    body: String::new(),
+                };
+                return (reply, frame.to_owned());
+            }
+            let count = stream.read(&mut chunk).unwrap();
+            assert_ne!(
+                count, 0,
+                "the stream ended before its first frame: {text:?}"
+            );
+            text.push_str(std::str::from_utf8(&chunk[..count]).unwrap());
+        }
+    }
+
+    fn open_live(port: u16) -> (TcpStream, Reply, String) {
+        let mut stream = connect(port);
+        stream
+            .write_all(request("GET", "/api/v1/live", &own_host(port)).as_bytes())
+            .unwrap();
+        let (reply, frame) = read_first_frame(&mut stream);
+        (stream, reply, frame)
+    }
+
+    /// The open live streams: each holds a `LiveSubscription`, which holds a handle of the sensors beside the one of
+    /// the sources.
+    fn subscribers(sources: &Sources) -> usize {
+        Arc::strong_count(&sources.sensors) - 1
+    }
+
+    /// Waits until the open streams are `count`, up to the read timeout; says how many there were in the end.
+    fn wait_subscribers(sources: &Sources, count: usize) -> usize {
+        let deadline = Instant::now() + READ_TIMEOUT;
+        while subscribers(sources) != count && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        subscribers(sources)
+    }
+
+    #[test]
+    fn health_answers_ok_with_the_version() {
+        let port = start_server(&sources());
+        let reply = get(port, "/api/v1/health");
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.header("Content-Type"), Some("application/json"));
+        assert_eq!(reply.header("Connection"), Some("close"));
+        assert_eq!(reply.header("Cache-Control"), Some("no-store"));
+        let health: ApiHealth = serde_json::from_str(&reply.body).unwrap();
+        assert_eq!(
+            health,
+            ApiHealth {
+                status: ApiStatus::Ok,
+                version: env!("CARGO_PKG_VERSION").to_owned(),
+            }
+        );
+    }
+
+    #[test]
+    fn snapshot_holds_the_kept_reading_and_the_volume() {
+        let port = start_server(&sources());
+        let reply = get(port, "/api/v1/snapshot");
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.header("Content-Type"), Some("application/json"));
+        let snapshot: ApiSnapshot = serde_json::from_str(&reply.body).unwrap();
+        assert_eq!(snapshot.version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(
+            snapshot.sensors.reading.map(|reading| reading.time),
+            Some(KEPT_TIME)
+        );
+        assert_eq!(snapshot.volumes, one_volume());
+    }
+
+    #[test]
+    fn live_streams_the_sensors_and_counts_its_client_while_it_is_open() {
+        let sources = sources();
+        let port = start_server(&sources);
+        let (stream, reply, frame) = open_live(port);
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.header("Content-Type"), Some("text/event-stream"));
+        let (event, data) = frame.split_once('\n').unwrap();
+        assert_eq!(event, "event: live");
+        let live: SensorsLive = serde_json::from_str(data.strip_prefix("data: ").unwrap()).unwrap();
+        assert_eq!(
+            live,
+            sources.sensors.snapshot(chrono::Utc::now().timestamp())
+        );
+        assert_eq!(live.reading, Some(kept_reading()));
+        assert_eq!(wait_subscribers(&sources, 1), 1);
+        drop(stream);
+        assert_eq!(wait_subscribers(&sources, 0), 0);
+    }
+
+    #[test]
+    fn a_post_is_not_allowed() {
+        let port = start_server(&sources());
+        let reply = exchange(port, &request("POST", "/api/v1/health", &own_host(port)));
+        assert_eq!(reply.status, 405);
+        assert_eq!(reply.header("Allow"), Some("GET"));
+    }
+
+    #[test]
+    fn a_foreign_host_is_forbidden() {
+        let port = start_server(&sources());
+        let reply = exchange(port, &request("GET", "/api/v1/health", "evil.example"));
+        assert_eq!(reply.status, 403);
+        assert_eq!(reply.body, "");
+    }
+
+    #[test]
+    fn a_ninth_client_is_turned_away_while_eight_are_live() {
+        let sources = sources();
+        let port = start_server(&sources);
+        let live: Vec<TcpStream> = (0..MAX_CLIENTS)
+            .map(|_| {
+                let (stream, reply, _) = open_live(port);
+                assert_eq!(reply.status, 200);
+                stream
+            })
+            .collect();
+        assert_eq!(wait_subscribers(&sources, MAX_CLIENTS), MAX_CLIENTS);
+        // It sends nothing: the answer is written at the accept, and closing on unread bytes would reset the connection
+        let mut ninth = connect(port);
+        assert_eq!(read_reply(&mut ninth).status, 503);
+        drop(live);
+    }
+}
