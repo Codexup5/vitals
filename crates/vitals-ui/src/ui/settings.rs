@@ -1,8 +1,10 @@
-//! The settings screen: the language and the theme, the start at sign-in, the Telegram bot (saved sealed by the core, never shown back), a test
-//! message, sending on or off, the records of the recent checks for the week next to the old alerts, and Claude Code.
+//! The settings screen in four tabs (the tab is in the address, `?tab=`): the language and the theme; the Telegram bot
+//! (saved sealed by the core, never shown back), a test message, sending on or off and the records of the recent
+//! checks; the start at sign-in; Claude Code. Each tab has its own call, so one that failed leaves the others working.
 
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use leptos_router::hooks::use_query_map;
 use vitals_ipc::{
     AlertsSaveBotArgs, AlertsSetSendingArgs, AlertsStatus, AutostartSetArgs, AutostartStatus,
     ClaudeStatus, ConnectOutcome, TestOutcome, command,
@@ -15,7 +17,8 @@ use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
 use crate::views::disks::Tone;
 use crate::views::settings::{
-    AlertsReady, AlertsView, alerts_view, autostart_view, claude_view, connect_line, test_line,
+    AlertsReady, AlertsView, SettingsTab, alerts_view, autostart_view, claude_view, connect_line,
+    test_line,
 };
 
 type Answer<T> = LocalResource<Result<T, IpcError>>;
@@ -30,6 +33,17 @@ struct TestArgs {
 pub fn SettingsPage() -> impl IntoView {
     let store = PreferencesStore::get();
     let locale = move || store.locale();
+    // The tab lives in the address: `?tab=alerts`; no tab or an unknown one is Appearance
+    let query = use_query_map();
+    let tab = Memo::new(move |_| {
+        query.with(|query| {
+            query
+                .get("tab")
+                .as_deref()
+                .and_then(SettingsTab::parse)
+                .unwrap_or_default()
+        })
+    });
     let status = LocalResource::new(|| async {
         ipc::call::<AlertsStatus, _>(command::ALERTS_STATUS, &()).await
     });
@@ -51,22 +65,45 @@ pub fn SettingsPage() -> impl IntoView {
                     <h1>{move || locale().texts().settings.title}</h1>
                 </div>
             </header>
-            <Appearance />
-            <Autostart locale=Signal::derive(locale) />
-            <section class="section" aria-labelledby="alerts-title">
-                <h2 id="alerts-title">{move || locale().texts().settings.alerts_title}</h2>
-                {move || match view_model() {
-                    AlertsView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
-                    AlertsView::Error(message) => {
-                        view! { <Failure message retry=locale().texts().common.retry on_retry=move || status.refetch() /> }
-                            .into_any()
+            <nav class="tabs" aria-label=move || locale().texts().settings.tabs_label>
+                {SettingsTab::ALL
+                    .into_iter()
+                    .map(|candidate| {
+                        view! {
+                            <a
+                                class="tab"
+                                href=candidate.path()
+                                aria-current=move || (tab.get() == candidate).then_some("page")
+                            >
+                                {move || candidate.label(locale())}
+                            </a>
+                        }
+                    })
+                    .collect_view()}
+            </nav>
+            {move || match tab.get() {
+                SettingsTab::Appearance => view! { <Appearance /> }.into_any(),
+                SettingsTab::Launch => view! { <Autostart locale=Signal::derive(locale) /> }.into_any(),
+                SettingsTab::Claude => view! { <Claude locale=Signal::derive(locale) /> }.into_any(),
+                SettingsTab::Alerts => {
+                    view! {
+                        <section class="section" aria-labelledby="alerts-title">
+                            <h2 id="alerts-title">{move || locale().texts().settings.alerts_title}</h2>
+                            {move || match view_model() {
+                                AlertsView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                                AlertsView::Error(message) => {
+                                    view! { <Failure message retry=locale().texts().common.retry on_retry=move || status.refetch() /> }
+                                        .into_any()
+                                }
+                                AlertsView::Ready(ready) => {
+                                    view! { <Alerts ready status said is_busy locale=Signal::derive(locale) /> }.into_any()
+                                }
+                            }}
+                        </section>
                     }
-                    AlertsView::Ready(ready) => {
-                        view! { <Alerts ready status said is_busy locale=Signal::derive(locale) /> }.into_any()
-                    }
-                }}
-            </section>
-            <Claude locale=Signal::derive(locale) />
+                        .into_any()
+                }
+            }}
         </main>
     }
 }

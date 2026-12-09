@@ -450,7 +450,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Risk: critical — the screen wires apply and revert under UAC to the confirm dialog
   - Check: `cargo test -p vitals-ui --locked views::optimize`
   - Commit: `feat(ui): the optimizer as a profile, check, apply wizard`
-- [ ] **16 Settings in tabs** (D3, D8)
+- [x] **16 Settings in tabs** (D3, D8)
   - Files: `crates/vitals-ui/src/views/settings.rs` — SettingsTab with code, parse and label, the cases of D8;
     `crates/vitals-ui/src/ui/settings.rs` — the tab links over one group each, Appearance moved from the top of the
     page into its tab, the five states per tab; `crates/vitals-ui/styles/_settings.scss` — the tabs;

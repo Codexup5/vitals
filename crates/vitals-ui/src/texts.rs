@@ -693,6 +693,11 @@ pub struct OptimizePage {
 pub struct SettingsPage {
     pub eyebrow: &'static str,
     pub title: &'static str,
+    pub tabs_label: &'static str,
+    pub tab_appearance: &'static str,
+    pub tab_alerts: &'static str,
+    pub tab_launch: &'static str,
+    pub tab_claude: &'static str,
     pub alerts_title: &'static str,
     pub alerts_hint: fn(u32, u32) -> String,
     pub bot_saved: fn(&str) -> String,
@@ -1519,6 +1524,11 @@ pub static RU: Texts = Texts {
     settings: SettingsPage {
         eyebrow: "Настройки · хранятся только на этом ПК",
         title: "Настройки",
+        tabs_label: "Разделы настроек",
+        tab_appearance: "Оформление",
+        tab_alerts: "Оповещения",
+        tab_launch: "Запуск",
+        tab_claude: "Claude Code",
         alerts_title: "Оповещения в Telegram",
         alerts_hint: |disk, minutes| {
             format!(
@@ -2355,6 +2365,11 @@ pub static EN: Texts = Texts {
     settings: SettingsPage {
         eyebrow: "Settings · kept on this PC only",
         title: "Settings",
+        tabs_label: "Settings sections",
+        tab_appearance: "Appearance",
+        tab_alerts: "Alerts",
+        tab_launch: "Launch",
+        tab_claude: "Claude Code",
         alerts_title: "Telegram alerts",
         alerts_hint: |disk, minutes| {
             format!(
