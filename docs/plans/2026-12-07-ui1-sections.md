@@ -414,7 +414,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::updates`
   - Commit: `feat(ui): updates in development, programs and games`
-- [ ] **12 Runners and Docker as cards** (D3, D13)
+- [x] **12 Runners and Docker as cards** (D3, D13)
   - Files: `crates/vitals-ui/src/views/runners.rs` — the runner card model (pills, labels, busy) and the Docker card
     model with its empty case; `crates/vitals-ui/src/ui/runners.rs` — the runner cards, the Docker card with the
     containers by project in a table and the mode buttons, the gaming confirm in ConfirmDialog, the five states;

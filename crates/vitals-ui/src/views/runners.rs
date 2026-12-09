@@ -1,5 +1,5 @@
-//! The runners screen: the runners with GitHub's status and this PC's, the containers by compose project, and what
-//! the last switch between the modes did.
+//! The runners screen: a card per runner with GitHub's status and this PC's, the Docker card with the containers by
+//! compose project, and what the last switch between the modes did.
 
 use vitals_ipc::{
     Container, DockerState, GithubAccess, Mode, ModeStatus, Runner, RunnerStatus, RunnersOverview,
@@ -20,6 +20,8 @@ pub struct RunnerRow {
     pub labels: String,
     pub github: Badge,
     pub local: Option<Badge>,
+    /// The word of a runner that is working a job now
+    pub busy: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,15 +38,26 @@ pub struct ProjectGroup {
     pub rows: Vec<ContainerRow>,
 }
 
+/// The one Docker card: the containers by project and how many run (the gaming mode asks with it)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DockerCard {
+    pub projects: Vec<ProjectGroup>,
+    /// No container to list: the card says so in place of the table
+    pub is_empty: bool,
+    pub running: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunnersReady {
     pub runners: Vec<RunnerRow>,
+    /// The information banner: `gh` is missing or GitHub answered for some repositories only
     pub github_note: Option<&'static str>,
+    /// The state pill of the Docker card: its word and its tone
     pub docker_label: String,
     pub docker_tone: Tone,
-    pub projects: Vec<ProjectGroup>,
-    pub running: usize,
-    pub is_docker_running: bool,
+    pub docker: DockerCard,
+    /// No runner, no Docker and nothing to say about GitHub: the screen shows its empty state
+    pub is_empty: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,11 +72,10 @@ const PLAIN_LABELS: &[&str] = &["self-hosted", "x64", "arm64", "linux", "windows
 
 fn runner_row(runner: &Runner, locale: Locale) -> RunnerRow {
     let texts = &locale.texts().runners;
-    let github = match (runner.status, runner.is_busy) {
-        (Some(RunnerStatus::Online), true) => (texts.busy, Tone::Accent),
-        (Some(RunnerStatus::Online), false) => (texts.online, Tone::Ok),
-        (Some(RunnerStatus::Offline), _) => (texts.offline, Tone::Danger),
-        (None, _) => (texts.no_status, Tone::Warn),
+    let github = match runner.status {
+        Some(RunnerStatus::Online) => (texts.online, Tone::Ok),
+        Some(RunnerStatus::Offline) => (texts.offline, Tone::Danger),
+        None => (texts.no_status, Tone::Warn),
     };
     let local = runner.is_listening.map(|is_listening| {
         if is_listening {
@@ -85,6 +97,7 @@ fn runner_row(runner: &Runner, locale: Locale) -> RunnerRow {
             .join(" · "),
         github,
         local,
+        busy: (runner.status == Some(RunnerStatus::Online) && runner.is_busy).then_some(texts.busy),
     }
 }
 
@@ -154,22 +167,30 @@ pub fn runners_view(
         DockerState::Stopped => (texts.docker_stopped.to_owned(), Tone::Warn),
         DockerState::Missing => (texts.docker_missing.to_owned(), Tone::Accent),
     };
+    let github_note = match overview.github {
+        GithubAccess::Ok => None,
+        GithubAccess::NoGh => Some(texts.no_gh),
+        GithubAccess::Partial => Some(texts.partial),
+    };
+    let is_empty = overview.runners.is_empty()
+        && overview.docker == DockerState::Missing
+        && github_note.is_none();
+    let projects = projects_of(&overview.containers, locale);
     RunnersView::Ready(RunnersReady {
         runners: overview
             .runners
             .iter()
             .map(|runner| runner_row(runner, locale))
             .collect(),
-        github_note: match overview.github {
-            GithubAccess::Ok => None,
-            GithubAccess::NoGh => Some(texts.no_gh),
-            GithubAccess::Partial => Some(texts.partial),
-        },
+        github_note,
         docker_label,
         docker_tone,
-        projects: projects_of(&overview.containers, locale),
-        running,
-        is_docker_running: overview.docker == DockerState::Running,
+        is_empty,
+        docker: DockerCard {
+            is_empty: projects.is_empty(),
+            projects,
+            running,
+        },
     })
 }
 
@@ -251,17 +272,17 @@ mod tests {
         let RunnersView::Ready(ready) = runners_view(Some(Ok(&overview())), Locale::En) else {
             panic!("ready");
         };
-        let badges: Vec<(&str, Option<&str>)> = ready
+        let badges: Vec<(&str, Option<&str>, Option<&str>)> = ready
             .runners
             .iter()
-            .map(|row| (row.github.0, row.local.map(|local| local.0)))
+            .map(|row| (row.github.0, row.local.map(|local| local.0), row.busy))
             .collect();
         assert_eq!(
             badges,
             [
-                ("Running a job", None),
-                ("Offline", Some("Not running on this PC")),
-                ("Status unknown", Some("Running on this PC")),
+                ("Online", None, Some("Running a job")),
+                ("Offline", Some("Not running on this PC"), None),
+                ("Status unknown", Some("Running on this PC"), None),
             ]
         );
         assert_eq!(ready.runners[0].labels, "kit-linux");
@@ -274,13 +295,49 @@ mod tests {
             panic!("ready");
         };
         let groups: Vec<(&str, usize)> = ready
+            .docker
             .projects
             .iter()
             .map(|group| (group.title.as_str(), group.rows.len()))
             .collect();
         assert_eq!(groups, [("kit-search", 2), ("No project", 1)]);
         assert_eq!(ready.docker_label, "Docker runs · 2 of 3 containers up");
-        assert_eq!(ready.projects[1].rows[0].state.0, "Stopped");
+        assert_eq!(ready.docker.running, 2);
+        assert!(!ready.docker.is_empty);
+        assert_eq!(ready.docker.projects[1].rows[0].state.0, "Stopped");
+    }
+
+    #[test]
+    fn docker_without_containers_is_an_empty_card() {
+        let mut stopped = overview();
+        stopped.docker = DockerState::Stopped;
+        stopped.containers.clear();
+        let RunnersView::Ready(ready) = runners_view(Some(Ok(&stopped)), Locale::En) else {
+            panic!("ready");
+        };
+        assert!(ready.docker.is_empty);
+        assert_eq!(ready.docker_tone, Tone::Warn);
+    }
+
+    #[test]
+    fn nothing_to_show_is_empty_unless_github_has_a_note() {
+        let nothing = RunnersOverview {
+            runners: Vec::new(),
+            github: GithubAccess::Ok,
+            docker: DockerState::Missing,
+            containers: Vec::new(),
+        };
+        let is_empty =
+            |overview: &RunnersOverview| match runners_view(Some(Ok(overview)), Locale::En) {
+                RunnersView::Ready(ready) => ready.is_empty,
+                other => panic!("ready, got {other:?}"),
+            };
+        assert!(is_empty(&nothing));
+        let no_gh = RunnersOverview {
+            github: GithubAccess::NoGh,
+            ..nothing
+        };
+        assert!(!is_empty(&no_gh));
     }
 
     #[test]

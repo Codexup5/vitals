@@ -1,6 +1,6 @@
-//! The runners screen: runners, containers, and the gaming and coding modes. Stopping Docker and WSL stops other
-//! work, so the gaming mode asks once more, in place of its button; while a switch runs the screen asks how far it
-//! got once a second.
+//! The runners screen: a card per runner and one Docker card with its containers and the gaming and coding modes.
+//! Stopping Docker and WSL stops other work, so the gaming mode asks once more in a dialog; while a switch runs the
+//! screen asks how far it got once a second.
 
 use std::time::Duration;
 
@@ -8,11 +8,13 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use vitals_ipc::{Mode, ModeStartArgs, ModeStatus, RunnersOverview, command};
 
-use super::widgets::{Eyebrow, Failure, Tag};
+use super::icons::Icon;
+use super::widgets::{ConfirmDialog, Empty, Eyebrow, Failure, Skeleton, SkeletonKind, Tag};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
-use crate::views::runners::{ProjectGroup, RunnerRow, RunnersView, mode_line, runners_view};
+use crate::views::disks::Tone;
+use crate::views::runners::{DockerCard, RunnerRow, RunnersView, mode_line, runners_view};
 
 const STATUS_POLL: Duration = Duration::from_secs(1);
 
@@ -81,21 +83,126 @@ pub fn RunnersPage() -> impl IntoView {
                 </div>
             </header>
             {move || match view_model() {
-                RunnersView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                RunnersView::Loading => view! { <Skeleton kind=SkeletonKind::Tiles(3) /> }.into_any(),
                 RunnersView::Error(message) => {
                     view! { <Failure message retry=locale().texts().common.retry on_retry=move || overview.refetch() /> }
                         .into_any()
                 }
+                RunnersView::Ready(ready) if ready.is_empty => {
+                    view! { <Empty text=locale().texts().runners.no_runners icon=Icon::Runners /> }.into_any()
+                }
                 RunnersView::Ready(ready) => {
                     view! {
-                        <Modes status running=ready.running locale=Signal::derive(locale) />
                         <Runners rows=ready.runners note=ready.github_note locale=locale() />
-                        <Docker label=ready.docker_label tone=ready.docker_tone projects=ready.projects locale=locale() />
+                        <Docker card=ready.docker label=ready.docker_label tone=ready.docker_tone status locale=Signal::derive(locale) />
                     }
                         .into_any()
                 }
             }}
         </main>
+    }
+}
+
+#[component]
+fn Runners(rows: Vec<RunnerRow>, note: Option<&'static str>, locale: Locale) -> impl IntoView {
+    let texts = &locale.texts().runners;
+    let is_empty = rows.is_empty();
+    view! {
+        <section class="section" aria-labelledby="runners-title">
+            <h2 id="runners-title">{texts.runners_title}</h2>
+            <p class="muted">{texts.runners_hint}</p>
+            {note.map(|note| view! { <p role="status" class="notice">{note}</p> })}
+            {is_empty.then(|| view! { <p class="muted">{texts.no_runners}</p> })}
+            <ul class="runner-grid">
+                {rows
+                    .into_iter()
+                    .map(|row| {
+                        view! {
+                            <li class="card runner-card">
+                                <div class="runner-head">
+                                    <h3>{row.name}</h3>
+                                    <Tag tone=row.github.1>{row.github.0}</Tag>
+                                </div>
+                                <span class="mono muted wrap">{row.repo}</span>
+                                <div class="row-tags">
+                                    {row.busy.map(|word| view! { <Tag tone=Tone::Accent>{word}</Tag> })}
+                                    {row.local.map(|(word, tone)| view! { <Tag tone>{word}</Tag> })}
+                                    {(!row.labels.is_empty()).then(|| view! { <span class="mono muted">{row.labels}</span> })}
+                                </div>
+                            </li>
+                        }
+                    })
+                    .collect_view()}
+            </ul>
+        </section>
+    }
+}
+
+#[component]
+fn Docker(
+    card: DockerCard,
+    label: String,
+    tone: Tone,
+    status: Answer<ModeStatus>,
+    locale: Signal<Locale>,
+) -> impl IntoView {
+    let texts = &locale.get().texts().runners;
+    view! {
+        <section class="card docker-card" aria-labelledby="docker-title">
+            <header class="section-header">
+                <h2 id="docker-title">{texts.docker_title}</h2>
+                <Tag tone>{label}</Tag>
+            </header>
+            {if card.is_empty {
+                view! { <p class="muted">{texts.no_containers}</p> }.into_any()
+            } else {
+                view! {
+                    <div class="table-card">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">{texts.col_container}</th>
+                                    <th scope="col">{texts.col_image}</th>
+                                    <th scope="col">{texts.col_status}</th>
+                                    <th scope="col">{texts.col_state}</th>
+                                </tr>
+                            </thead>
+                            {card
+                                .projects
+                                .into_iter()
+                                .map(|group| {
+                                    view! {
+                                        <tbody>
+                                            <tr class="project-row">
+                                                <th scope="rowgroup" colspan="4">{group.title}</th>
+                                            </tr>
+                                            {group
+                                                .rows
+                                                .into_iter()
+                                                .map(|row| {
+                                                    view! {
+                                                        <tr>
+                                                            <td>{row.name}</td>
+                                                            <td class="mono muted">{row.image}</td>
+                                                            <td class="muted">{row.status}</td>
+                                                            <td>
+                                                                <Tag tone=row.state.1>{row.state.0}</Tag>
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                })
+                                                .collect_view()}
+                                        </tbody>
+                                    }
+                                })
+                                .collect_view()}
+                        </table>
+                    </div>
+                }
+                    .into_any()
+            }}
+            <Modes status running=card.running locale />
+        </section>
     }
 }
 
@@ -123,144 +230,45 @@ fn Modes(status: Answer<ModeStatus>, running: usize, locale: Signal<Locale>) -> 
             .and_then(|status| mode_line(&status, locale.get()))
     };
     view! {
-        <section class="section" aria-labelledby="modes-title">
-            <h2 id="modes-title">{move || texts().modes_title}</h2>
+        <div class="modes">
+            <h3>{move || texts().modes_title}</h3>
             <p class="muted">{move || texts().modes_hint}</p>
-            <div class="card modes">
-                {move || {
-                    if is_confirming.get() {
-                        view! {
-                            <div class="confirm" role="alertdialog" aria-labelledby="gaming-confirm-title">
-                                <h3 id="gaming-confirm-title">{texts().gaming_confirm_title}</h3>
-                                <p>{(texts().gaming_confirm)(running)}</p>
-                                <div class="toggles">
-                                    <button type="button" class="danger" on:click=move |_| start(Mode::Gaming)>
-                                        {texts().stop}
-                                    </button>
-                                    <button type="button" on:click=move |_| is_confirming.set(false)>
-                                        {texts().cancel}
-                                    </button>
-                                </div>
-                            </div>
-                        }
-                            .into_any()
-                    } else {
-                        let busy = is_switching(status);
-                        view! {
-                            <div class="mode-choices">
-                                <div class="mode-choice">
-                                    <button type="button" disabled=busy aria-busy=busy.to_string() on:click=move |_| is_confirming.set(true)>
-                                        {texts().gaming}
-                                    </button>
-                                    <span class="muted">{texts().gaming_hint}</span>
-                                </div>
-                                <div class="mode-choice">
-                                    <button type="button" disabled=busy aria-busy=busy.to_string() on:click=move |_| start(Mode::Coding)>
-                                        {texts().coding}
-                                    </button>
-                                    <span class="muted">{texts().coding_hint}</span>
-                                </div>
-                            </div>
-                        }
-                            .into_any()
-                    }
-                }}
-                {move || line().map(|(text, tone)| view! { <p role="status" class="mode-line" data-tone=tone.code()>{text}</p> })}
-                {move || failed.get().then(|| view! { <p role="alert">{texts().mode_failed}</p> })}
+            <div class="mode-choices">
+                <div class="mode-choice">
+                    <button
+                        type="button"
+                        disabled=move || is_switching(status)
+                        aria-busy=move || is_switching(status).to_string()
+                        on:click=move |_| is_confirming.set(true)
+                    >
+                        {move || texts().gaming}
+                    </button>
+                    <span class="muted">{move || texts().gaming_hint}</span>
+                </div>
+                <div class="mode-choice">
+                    <button
+                        type="button"
+                        disabled=move || is_switching(status)
+                        aria-busy=move || is_switching(status).to_string()
+                        on:click=move |_| start(Mode::Coding)
+                    >
+                        {move || texts().coding}
+                    </button>
+                    <span class="muted">{move || texts().coding_hint}</span>
+                </div>
             </div>
-        </section>
-    }
-}
-
-#[component]
-fn Runners(rows: Vec<RunnerRow>, note: Option<&'static str>, locale: Locale) -> impl IntoView {
-    let texts = &locale.texts().runners;
-    let is_empty = rows.is_empty();
-    view! {
-        <section class="section" aria-labelledby="runners-title">
-            <h2 id="runners-title">{texts.runners_title}</h2>
-            <p class="muted">{texts.runners_hint}</p>
-            {note.map(|note| view! { <p role="alert" class="muted">{note}</p> })}
-            {if is_empty {
-                view! { <p class="muted">{texts.no_runners}</p> }.into_any()
-            } else {
-                view! {
-                    <div class="card">
-                        <ul class="rows">
-                            {rows
-                                .into_iter()
-                                .map(|row| {
-                                    view! {
-                                        <li class="row">
-                                            <div class="row-main">
-                                                <span class="row-title">{row.name}</span>
-                                                <Tag tone=row.github.1>{row.github.0}</Tag>
-                                            </div>
-                                            <span class="mono muted wrap">{row.repo}</span>
-                                            <div class="row-tags">
-                                                {row.local.map(|(word, tone)| view! { <Tag tone>{word}</Tag> })}
-                                                {(!row.labels.is_empty()).then(|| view! { <span class="mono muted">{row.labels}</span> })}
-                                            </div>
-                                        </li>
-                                    }
-                                })
-                                .collect_view()}
-                        </ul>
-                    </div>
-                }
-                    .into_any()
-            }}
-        </section>
-    }
-}
-
-#[component]
-fn Docker(
-    label: String,
-    tone: crate::views::disks::Tone,
-    projects: Vec<ProjectGroup>,
-    locale: Locale,
-) -> impl IntoView {
-    let texts = &locale.texts().runners;
-    let is_empty = projects.is_empty();
-    view! {
-        <section class="section" aria-labelledby="docker-title">
-            <header class="section-header">
-                <h2 id="docker-title">{texts.docker_title}</h2>
-                <Tag tone>{label}</Tag>
-            </header>
-            {is_empty.then(|| view! { <p class="muted">{texts.no_containers}</p> })}
-            <div class="groups">
-                {projects
-                    .into_iter()
-                    .map(|group| {
-                        let label = group.title.clone();
-                        view! {
-                            <section class="card" aria-label=label>
-                                <h3>{group.title}</h3>
-                                <ul class="rows">
-                                    {group
-                                        .rows
-                                        .into_iter()
-                                        .map(|row| {
-                                            view! {
-                                                <li class="row">
-                                                    <div class="row-main">
-                                                        <span class="row-title">{row.name}</span>
-                                                        <Tag tone=row.state.1>{row.state.0}</Tag>
-                                                    </div>
-                                                    <span class="mono muted wrap">{row.image}</span>
-                                                    <span class="muted">{row.status}</span>
-                                                </li>
-                                            }
-                                        })
-                                        .collect_view()}
-                                </ul>
-                            </section>
-                        }
-                    })
-                    .collect_view()}
-            </div>
-        </section>
+            {move || line().map(|(text, tone)| view! { <p role="status" class="mode-line" data-tone=tone.code()>{text}</p> })}
+            {move || failed.get().then(|| view! { <p role="alert">{texts().mode_failed}</p> })}
+            <ConfirmDialog
+                open=is_confirming.into()
+                title=texts().gaming_confirm_title
+                confirm=texts().stop
+                cancel=texts().cancel
+                on_confirm=move || start(Mode::Gaming)
+                on_cancel=move || is_confirming.set(false)
+            >
+                <p>{(texts().gaming_confirm)(running)}</p>
+            </ConfirmDialog>
+        </div>
     }
 }
