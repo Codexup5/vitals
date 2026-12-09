@@ -1,10 +1,9 @@
 //! The area chart: the grid, the ticks and the times, per series the translucent area under its line, and a hover
-//! title over each measurement.
+//! title over each measurement. A chart with no ticks and no times is a tile's: it fills its box and stretches.
 
 use leptos::prelude::*;
 
 use crate::views::chart::{AreaChart, Series, area_path, line_path};
-use crate::views::network::{BOTTOM, CHART_HEIGHT, CHART_WIDTH, LEFT};
 
 /// A measurement that stands alone has no line to show: it is a dot this big
 const DOT_RADIUS: f64 = 2.5;
@@ -36,19 +35,28 @@ fn series_view(series: Series, baseline: f64) -> impl IntoView {
         .collect_view()
 }
 
+/// The chart in the frame it was scaled into. `class` names the plot's look; `stretch` lets it fill a box of another
+/// shape (a tile's) instead of keeping its proportions.
 #[component]
-pub fn AreaChartFigure(chart: AreaChart, label: &'static str) -> impl IntoView {
-    let baseline = CHART_HEIGHT - BOTTOM;
+pub fn AreaChartFigure(
+    chart: AreaChart,
+    label: &'static str,
+    #[prop(default = "plot")] class: &'static str,
+    #[prop(optional)] stretch: bool,
+) -> impl IntoView {
     let AreaChart {
+        plot,
         ticks,
         times,
         series,
         hits,
     } = chart;
+    let baseline = plot.baseline();
     view! {
         <svg
-            class="plot"
-            viewBox=format!("0 0 {CHART_WIDTH} {CHART_HEIGHT}")
+            class=class
+            viewBox=format!("0 0 {} {}", plot.width, plot.height)
+            preserveAspectRatio=stretch.then_some("none")
             role="img"
             aria-label=label
         >
@@ -56,8 +64,8 @@ pub fn AreaChartFigure(chart: AreaChart, label: &'static str) -> impl IntoView {
                 .into_iter()
                 .map(|tick| {
                     view! {
-                        <line class="chart-grid" x1=LEFT x2=CHART_WIDTH y1=tick.y y2=tick.y />
-                        <text class="chart-tick" x=LEFT - 8.0 y=tick.y + 4.0 text-anchor="end">{tick.label}</text>
+                        <line class="chart-grid" x1=plot.left x2=plot.width y1=tick.y y2=tick.y />
+                        <text class="chart-tick" x=plot.left - 8.0 y=tick.y + 4.0 text-anchor="end">{tick.label}</text>
                     }
                 })
                 .collect_view()}
@@ -65,7 +73,7 @@ pub fn AreaChartFigure(chart: AreaChart, label: &'static str) -> impl IntoView {
                 .into_iter()
                 .map(|time| {
                     view! {
-                        <text class="chart-tick" x=time.x y=CHART_HEIGHT - 4.0 text-anchor="middle">{time.label}</text>
+                        <text class="chart-tick" x=time.x y=plot.height - 4.0 text-anchor="middle">{time.label}</text>
                     }
                 })
                 .collect_view()}

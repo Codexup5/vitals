@@ -58,8 +58,13 @@ fn ask_plan(
         if step.try_set(next).is_none()
             && let Ok(plan) = answer
         {
-            preview.set(Some(plan));
-            stage.set(next_stage(WizardStage::Check, to_apply, true));
+            // The checks or the stage moved on while the machine was read: the plan is for the old ones, drop it
+            let is_current = checked.try_with_untracked(|now| *now == args.checked) == Some(true)
+                && stage.try_get_untracked() == Some(WizardStage::Check);
+            if is_current {
+                preview.set(Some(plan));
+                stage.set(next_stage(WizardStage::Check, to_apply, true));
+            }
         }
     });
 }
@@ -746,7 +751,7 @@ fn Journal(
             {ask_revert}
             {move || result.get().map(|view| view! { <p role="status"><Tag tone=view.tone>{view.headline}</Tag></p> })}
             {move || match lines() {
-                None => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                None => view! { <Skeleton kind=SkeletonKind::Rows(2) /> }.into_any(),
                 Some(Err(message)) => {
                     view! { <Failure message retry=locale.get().texts().common.retry on_retry=move || journal.refetch() /> }
                         .into_any()

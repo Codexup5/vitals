@@ -7,8 +7,9 @@ use vitals_ipc::{DayRow, Dump, EVENT_PAGE_SIZE, EventPage, FeedKind, HealthOverv
 use crate::format;
 use crate::i18n::Locale;
 use crate::ipc::IpcError;
-use crate::views::chart::{AreaChart, ChartInput, Plot, SeriesInput, area_chart, nice_ceiling};
-use crate::views::network::{BOTTOM, CHART_HEIGHT, CHART_WIDTH, LEFT, TOP};
+use crate::views::chart::{
+    AreaChart, ChartInput, DEFAULT_PLOT, SeriesInput, area_chart, nice_ceiling,
+};
 
 /// The kinds the crash chart sums: the ones that mean the PC or a program fell over. The feed marks them in colour.
 pub const CHART_KINDS: [FeedKind; 5] = [
@@ -113,13 +114,7 @@ pub fn crash_chart(
     // A half tick only when it is a whole number of events
     let half = top.is_multiple_of(2).then_some(top / 2);
     let chart = area_chart(ChartInput {
-        plot: Plot {
-            width: CHART_WIDTH,
-            height: CHART_HEIGHT,
-            left: LEFT,
-            top: TOP,
-            bottom: BOTTOM,
-        },
+        plot: DEFAULT_PLOT,
         x_from: 0.0,
         x_to: rows.len().saturating_sub(1).max(1) as f64,
         y_max: f64::from(top),
@@ -446,8 +441,9 @@ mod tests {
             panic!("not one point");
         };
         // 3 of 5 on the plot between TOP and the baseline
-        let expected = (CHART_HEIGHT - BOTTOM - TOP).mul_add(1.0 - 3.0 / 5.0, TOP);
-        assert!((x - LEFT).abs() < 1e-9 && (y - expected).abs() < 1e-9);
+        let plot = DEFAULT_PLOT;
+        let expected = (plot.baseline() - plot.top).mul_add(1.0 - 3.0 / 5.0, plot.top);
+        assert!((x - plot.left).abs() < 1e-9 && (y - expected).abs() < 1e-9);
     }
 
     #[test]
@@ -466,8 +462,14 @@ mod tests {
         let chart = crash_chart(&rows, "crashes", str::to_owned).chart;
         for stretch in &chart.series[0].stretches {
             for (x, y) in stretch {
-                assert!((LEFT..=CHART_WIDTH).contains(x), "x {x}");
-                assert!((TOP..=CHART_HEIGHT - BOTTOM).contains(y), "y {y}");
+                assert!(
+                    (DEFAULT_PLOT.left..=DEFAULT_PLOT.width).contains(x),
+                    "x {x}"
+                );
+                assert!(
+                    (DEFAULT_PLOT.top..=DEFAULT_PLOT.baseline()).contains(y),
+                    "y {y}"
+                );
             }
         }
         assert_eq!(chart.hits.len(), rows.len());
