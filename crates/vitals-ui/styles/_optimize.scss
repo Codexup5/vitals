@@ -31,3 +31,61 @@
   cursor: pointer;
   color: var(--color-text-muted);
 }
+
+// The stage header of the wizard: three stages in a row, each with its number or check and its word
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--color-text-muted);
+
+  &[data-mark='current'] {
+    color: var(--color-text);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &[data-mark='done'] {
+    color: var(--color-ok);
+  }
+}
+
+.stage-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-label);
+  font-variant-numeric: tabular-nums;
+
+  [data-mark='current'] > & {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+
+  [data-mark='done'] > & {
+    background: var(--color-ok-soft);
+  }
+}
+
+// The panel of a stage: the stages that are not at hand stay in the page, hidden
+.stage-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  &[hidden] {
+    display: none;
+  }
+}

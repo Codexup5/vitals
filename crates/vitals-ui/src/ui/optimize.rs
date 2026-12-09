@@ -8,15 +8,17 @@ use vitals_ipc::{
     TweakId, command,
 };
 
-use super::widgets::{Eyebrow, Failure, Tag};
+use super::icons::Icon;
+use super::widgets::{ConfirmDialog, Empty, Eyebrow, Failure, Skeleton, SkeletonKind, Tag};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
 use crate::views::disks::Tone;
 use crate::views::optimize::{
-    FocusGroup, HiddenLine, JournalLine, OptimizeView, OutcomeView, PreviewView, ValueLine,
-    default_checks, focus_chips, journal_view, maximum_checks, optimize_view, outcome_view,
-    preview_view,
+    FocusGroup, HiddenLine, JournalLine, OptimizeReady, OptimizeView, OutcomeView, PreviewView,
+    StepMark, ValueLine, WizardStage, WizardView, default_checks, focus_chips, journal_view,
+    maximum_checks, next_stage, optimize_view, outcome_view, preview_view, previous_stage,
+    wizard_view,
 };
 
 type Answer<T> = LocalResource<Result<T, IpcError>>;
@@ -28,6 +30,38 @@ enum Step {
     Busy,
     /// What to say: the kind of the failure
     Failed(&'static str),
+}
+
+/// Next on the check asks the plan; its answer moves the wizard on
+fn ask_plan(
+    to_apply: usize,
+    checked: RwSignal<Vec<TweakId>>,
+    stage: RwSignal<WizardStage>,
+    preview: RwSignal<Option<OptimizePlan>>,
+    outcome: RwSignal<Option<ApplyOutcome>>,
+    step: RwSignal<Step>,
+    locale: Signal<Locale>,
+) {
+    step.set(Step::Busy);
+    outcome.set(None);
+    let args = PreviewArgs {
+        checked: checked.get_untracked(),
+        enable_protection: false,
+    };
+    spawn_local(async move {
+        let answer: Result<OptimizePlan, IpcError> =
+            ipc::call(command::OPTIMIZE_PREVIEW, &args).await;
+        let next = match &answer {
+            Ok(_) => Step::Idle,
+            Err(error) => Step::Failed(error.text(locale.get_untracked())),
+        };
+        if step.try_set(next).is_none()
+            && let Ok(plan) = answer
+        {
+            preview.set(Some(plan));
+            stage.set(next_stage(WizardStage::Check, to_apply, true));
+        }
+    });
 }
 
 #[component]
@@ -42,6 +76,8 @@ pub fn OptimizePage() -> impl IntoView {
     });
     let focuses = RwSignal::new(Vec::<Focus>::new());
     let checked = RwSignal::new(Vec::<TweakId>::new());
+    // A reload starts at the profile: the plan must be read from the machine again
+    let stage = RwSignal::new(WizardStage::Profile);
     let preview = RwSignal::new(None::<OptimizePlan>);
     let outcome = RwSignal::new(None::<ApplyOutcome>);
     let step = RwSignal::new(Step::Idle);
@@ -58,11 +94,15 @@ pub fn OptimizePage() -> impl IntoView {
     });
 
     let view_model = move || {
-        let answer = overview.get();
-        let answer = answer
-            .as_ref()
-            .map(|answer| answer.as_ref().map_err(|error| error.text(locale.get())));
-        optimize_view(answer, &focuses.get(), &checked.get(), locale.get())
+        optimize_view(
+            overview
+                .get()
+                .as_ref()
+                .map(|answer| answer.as_ref().map_err(|error| error.text(locale.get()))),
+            &focuses.get(),
+            &checked.get(),
+            locale.get(),
+        )
     };
     let set_checks = move |pick: fn(&OptimizeOverview, &[Focus]) -> Vec<TweakId>| {
         if let Some(Ok(read)) = overview.get_untracked().as_ref() {
@@ -70,24 +110,18 @@ pub fn OptimizePage() -> impl IntoView {
             preview.set(None);
         }
     };
-    let ask_preview = move || {
-        step.set(Step::Busy);
+    let ask_preview = move |to_apply: usize| {
+        ask_plan(to_apply, checked, stage, preview, outcome, step, locale);
+    };
+    let start_over = move || {
         outcome.set(None);
-        let args = PreviewArgs {
-            checked: checked.get_untracked(),
-            enable_protection: false,
-        };
-        spawn_local(async move {
-            let answer: Result<OptimizePlan, IpcError> =
-                ipc::call(command::OPTIMIZE_PREVIEW, &args).await;
-            let next = match &answer {
-                Ok(_) => Step::Idle,
-                Err(error) => Step::Failed(error.text(locale.get_untracked())),
-            };
-            if step.try_set(next).is_none() {
-                preview.set(answer.ok());
-            }
-        });
+        preview.set(None);
+        step.set(Step::Idle);
+        focuses.set(Vec::new());
+        if let Some(Ok(read)) = overview.get_untracked().as_ref() {
+            checked.set(default_checks(read, &[]));
+        }
+        stage.set(WizardStage::Profile);
     };
 
     view! {
@@ -95,22 +129,28 @@ pub fn OptimizePage() -> impl IntoView {
             <Heading overview journal locale />
             <p class="muted">{move || locale.get().texts().optimize.hint}</p>
             {move || match view_model() {
-                OptimizeView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                OptimizeView::Loading => view! { <Skeleton kind=SkeletonKind::Rows(4) /> }.into_any(),
                 OptimizeView::Error(message) => {
                     view! { <Failure message retry=locale.get().texts().common.retry on_retry=move || overview.refetch() /> }
                         .into_any()
                 }
                 OptimizeView::Ready(ready) => {
-                    let has_checks = ready.to_apply > 0;
                     view! {
-                        <Focuses machine=ready.machine summary=ready.summary focuses set_checks locale />
-                        {ready
-                            .groups
-                            .into_iter()
-                            .map(|group| view! { <Group group checked preview locale /> })
-                            .collect_view()}
-                        <Hidden lines=ready.hidden locale />
-                        <PreviewButton has_checks step ask_preview locale />
+                        <Wizard
+                            ready
+                            focuses
+                            checked
+                            stage
+                            preview
+                            outcome
+                            step
+                            reverting
+                            overview
+                            journal
+                            set_checks
+                            ask_preview
+                            locale
+                        />
                     }
                         .into_any()
                 }
@@ -119,14 +159,7 @@ pub fn OptimizePage() -> impl IntoView {
                 Step::Failed(text) => Some(view! { <p role="alert">{text}</p> }),
                 Step::Idle | Step::Busy => None,
             }}
-            {move || {
-                preview
-                    .get()
-                    .map(|plan| {
-                        view! { <Preview view=preview_view(&plan, locale.get()) checked preview outcome step reverting overview journal locale /> }
-                    })
-            }}
-            {move || outcome.get().map(|done| view! { <Outcome view=outcome_view(&done, false, locale.get()) locale /> })}
+            {move || outcome.get().map(|done| view! { <Outcome view=outcome_view(&done, false, locale.get()) start_over locale /> })}
             <Journal journal overview step busy=reverting locale />
         </main>
     }
@@ -159,34 +192,157 @@ fn Heading(
     }
 }
 
+const fn mark_code(mark: StepMark) -> &'static str {
+    match mark {
+        StepMark::Done => "done",
+        StepMark::Current => "current",
+        StepMark::Ahead => "ahead",
+    }
+}
+
+/// The three stages with their marks: the number or the check, the word, and `aria-current` on the stage at hand
 #[component]
-fn PreviewButton(
-    has_checks: bool,
+fn StageHeader(marks: Signal<[StepMark; 3]>, locale: Signal<Locale>) -> impl IntoView {
+    let label = move |at: usize| {
+        let texts = &locale.get().texts().optimize;
+        [texts.stage_profile, texts.stage_check, texts.stage_apply][at]
+    };
+    view! {
+        <ol class="stages">
+            {(0..3)
+                .map(|at| {
+                    view! {
+                        <li
+                            class="stage"
+                            data-mark=move || mark_code(marks.get()[at])
+                            aria-current=move || (marks.get()[at] == StepMark::Current).then_some("step")
+                        >
+                            <span class="stage-number" aria-hidden="true">
+                                {move || if marks.get()[at] == StepMark::Done { "✓".to_owned() } else { (at + 1).to_string() }}
+                            </span>
+                            <span>{move || label(at)}</span>
+                        </li>
+                    }
+                })
+                .collect_view()}
+        </ol>
+    }
+}
+
+/// The stage header and the panel of the stage at hand: the others stay hidden, so the choices survive a step back
+#[component]
+fn Wizard(
+    ready: OptimizeReady,
+    focuses: RwSignal<Vec<Focus>>,
+    checked: RwSignal<Vec<TweakId>>,
+    stage: RwSignal<WizardStage>,
+    preview: RwSignal<Option<OptimizePlan>>,
+    outcome: RwSignal<Option<ApplyOutcome>>,
     step: RwSignal<Step>,
-    ask_preview: impl Fn() + Copy + Send + Sync + 'static,
+    reverting: RwSignal<Option<i64>>,
+    overview: Answer<OptimizeOverview>,
+    journal: Answer<Vec<JournalRun>>,
+    set_checks: impl Fn(fn(&OptimizeOverview, &[Focus]) -> Vec<TweakId>) + Copy + Send + Sync + 'static,
+    ask_preview: impl Fn(usize) + Copy + Send + Sync + 'static,
     locale: Signal<Locale>,
 ) -> impl IntoView {
     let texts = &locale.get().texts().optimize;
+    let to_apply = ready.to_apply;
+    let wizard = Signal::derive(move || {
+        preview.with(|plan| {
+            wizard_view(
+                stage.get(),
+                to_apply,
+                plan.as_ref(),
+                step.get() == Step::Busy,
+                reverting.get().is_some(),
+            )
+        })
+    });
+    // After a run the wizard is done: the outcome stands where the panels were
+    let is_finished = move || outcome.get().is_some();
+    let marks = Signal::derive(move || {
+        if is_finished() {
+            [StepMark::Done; 3]
+        } else {
+            wizard.get().marks
+        }
+    });
+    let is_shown = move |at: WizardStage| !is_finished() && wizard.get().stage == at;
+    let next = move || match wizard.get_untracked().stage {
+        WizardStage::Check => ask_preview(to_apply),
+        at => stage.set(next_stage(at, to_apply, false)),
+    };
+    let back = move || stage.set(previous_stage(wizard.get_untracked().stage));
+    let is_busy = move || step.get() == Step::Busy;
     view! {
-        <div class="optimize-actions">
-            <button
-                type="button"
-                disabled=move || !has_checks || step.get() == Step::Busy
-                on:click=move |_| ask_preview()
-            >
-                {texts.preview}
-            </button>
-            {(!has_checks).then(|| view! { <span class="muted">{texts.nothing_checked}</span> })}
-        </div>
+        <StageHeader marks locale />
+        <section class="stage-panel" aria-labelledby="focuses-title" hidden=move || !is_shown(WizardStage::Profile)>
+            <Focuses machine=ready.machine focuses locale />
+            <div class="optimize-actions">
+                <button type="button" disabled=move || !wizard.get().can_next on:click=move |_| next()>
+                    {texts.next}
+                </button>
+            </div>
+        </section>
+        <section class="stage-panel" hidden=move || !is_shown(WizardStage::Check)>
+            <div class="toggles">
+                <span class="muted">{ready.summary}</span>
+                <button type="button" on:click=move |_| set_checks(default_checks)>
+                    {texts.defaults}
+                </button>
+                <button type="button" on:click=move |_| set_checks(maximum_checks)>
+                    {texts.maximum}
+                </button>
+            </div>
+            {if ready.groups.is_empty() {
+                view! { <Empty text=texts.nothing_offered icon=Icon::Optimize /> }.into_any()
+            } else {
+                ready
+                    .groups
+                    .into_iter()
+                    .map(|group| view! { <Group group checked preview locale /> })
+                    .collect_view()
+                    .into_any()
+            }}
+            <Hidden lines=ready.hidden locale />
+            {(to_apply == 0).then(|| view! { <p class="muted">{texts.nothing_checked}</p> })}
+            <div class="optimize-actions">
+                <button type="button" on:click=move |_| back()>
+                    {texts.back}
+                </button>
+                <button
+                    type="button"
+                    disabled=move || !wizard.get().can_next
+                    aria-busy=move || is_busy().to_string()
+                    on:click=move |_| next()
+                >
+                    {texts.next}
+                </button>
+            </div>
+        </section>
+        <section class="stage-panel" aria-labelledby="preview-title" hidden=move || !is_shown(WizardStage::Apply)>
+            <h2 id="preview-title">{texts.preview_title}</h2>
+            {move || {
+                preview
+                    .get()
+                    .map(|plan| {
+                        view! { <Plan view=preview_view(&plan, locale.get()) wizard checked preview outcome step overview journal locale /> }
+                    })
+            }}
+            <div class="optimize-actions">
+                <button type="button" on:click=move |_| back()>
+                    {texts.back}
+                </button>
+            </div>
+        </section>
     }
 }
 
 #[component]
 fn Focuses(
     machine: String,
-    summary: String,
     focuses: RwSignal<Vec<Focus>>,
-    set_checks: impl Fn(fn(&OptimizeOverview, &[Focus]) -> Vec<TweakId>) + Copy + Send + Sync + 'static,
     locale: Signal<Locale>,
 ) -> impl IntoView {
     let texts = &locale.get().texts().optimize;
@@ -200,7 +356,7 @@ fn Focuses(
         });
     };
     view! {
-        <section class="section" aria-labelledby="focuses-title">
+        <div class="section">
             <h2 id="focuses-title">{texts.focuses}</h2>
             <p class="muted">{machine}</p>
             <div class="toggles">
@@ -219,16 +375,7 @@ fn Focuses(
                     })
                     .collect_view()}
             </div>
-            <div class="toggles">
-                <span class="muted">{summary}</span>
-                <button type="button" on:click=move |_| set_checks(default_checks)>
-                    {texts.defaults}
-                </button>
-                <button type="button" on:click=move |_| set_checks(maximum_checks)>
-                    {texts.maximum}
-                </button>
-            </div>
-        </section>
+        </div>
     }
 }
 
@@ -340,20 +487,22 @@ fn Group(
 }
 
 #[component]
-fn Preview(
+fn Plan(
     view: PreviewView,
+    wizard: Signal<WizardView>,
     checked: RwSignal<Vec<TweakId>>,
     preview: RwSignal<Option<OptimizePlan>>,
     outcome: RwSignal<Option<ApplyOutcome>>,
     step: RwSignal<Step>,
-    reverting: RwSignal<Option<i64>>,
     overview: Answer<OptimizeOverview>,
     journal: Answer<Vec<JournalRun>>,
     locale: Signal<Locale>,
 ) -> impl IntoView {
     let texts = &locale.get().texts().optimize;
     let protection = RwSignal::new(false);
+    let is_confirming = RwSignal::new(false);
     let apply = move || {
+        is_confirming.set(false);
         step.set(Step::Busy);
         let args = PreviewArgs {
             checked: checked.get_untracked(),
@@ -377,71 +526,86 @@ fn Preview(
         });
     };
     view! {
-        <section class="section" aria-labelledby="preview-title">
-            <h2 id="preview-title">{texts.preview_title}</h2>
-            {view
-                .groups
-                .into_iter()
-                .map(|group| {
-                    view! {
-                        <h3>{group.title}</h3>
-                        <div class="card">
-                            <ul class="rows">
-                                {group
-                                    .lines
-                                    .into_iter()
-                                    .map(|line| {
-                                        view! {
-                                            <li class="row">
-                                                <div class="row-main">
-                                                    <span class="row-title">{line.title}</span>
-                                                    <span class="muted">{line.effect}</span>
-                                                </div>
-                                                <Values values=line.values />
-                                            </li>
-                                        }
-                                    })
-                                    .collect_view()}
-                            </ul>
-                        </div>
-                    }
-                })
-                .collect_view()}
-            {view.already.map(|already| view! { <p class="muted">{already}</p> })}
-            <p>{view.rights_line}</p>
-            {view
-                .needs_uac
+        {view
+            .groups
+            .into_iter()
+            .map(|group| {
+                view! {
+                    <h3>{group.title}</h3>
+                    <div class="card">
+                        <ul class="rows">
+                            {group
+                                .lines
+                                .into_iter()
+                                .map(|line| {
+                                    view! {
+                                        <li class="row">
+                                            <div class="row-main">
+                                                <span class="row-title">{line.title}</span>
+                                                <span class="muted">{line.effect}</span>
+                                            </div>
+                                            <Values values=line.values />
+                                        </li>
+                                    }
+                                })
+                                .collect_view()}
+                        </ul>
+                    </div>
+                }
+            })
+            .collect_view()}
+        {view.already.map(|already| view! { <p class="muted">{already}</p> })}
+        {view
+            .needs_uac
+            .then(|| {
+                view! {
+                    <label class="row-check">
+                        <input
+                            type="checkbox"
+                            prop:checked=move || protection.get()
+                            on:change=move |_| protection.update(|on| *on = !*on)
+                        />
+                        <span>{texts.protection}</span>
+                    </label>
+                }
+            })}
+        <div class="optimize-actions">
+            <button
+                type="button"
+                disabled=move || !wizard.get().can_apply
+                aria-busy=move || (step.get() == Step::Busy).to_string()
+                on:click=move |_| is_confirming.set(true)
+            >
+                {move || if step.get() == Step::Busy { texts.applying.to_owned() } else { view.apply_label.clone() }}
+            </button>
+        </div>
+        {move || {
+            is_confirming
+                .get()
                 .then(|| {
                     view! {
-                        <label class="row-check">
-                            <input
-                                type="checkbox"
-                                prop:checked=move || protection.get()
-                                on:change=move |_| protection.update(|on| *on = !*on)
-                            />
-                            <span>{texts.protection}</span>
-                        </label>
+                        <ConfirmDialog
+                            open=is_confirming.into()
+                            title=texts.apply_title
+                            confirm=texts.apply_title
+                            cancel=texts.cancel
+                            on_confirm=apply
+                            on_cancel=move || is_confirming.set(false)
+                        >
+                            <p>{view.rights_line}</p>
+                        </ConfirmDialog>
                     }
-                })}
-            <div class="optimize-actions">
-                <button
-                    type="button"
-                    disabled=move || view.is_empty || step.get() == Step::Busy || reverting.get().is_some()
-                    aria-busy=move || (step.get() == Step::Busy).to_string()
-                    on:click=move |_| apply()
-                >
-                    {move || if step.get() == Step::Busy { texts.applying.to_owned() } else { view.apply_label.clone() }}
-                </button>
-                <button type="button" on:click=move |_| preview.set(None)>
-                    {texts.cancel}
-                </button>
-            </div>
-        </section>
+                })
+        }}
     }
 }
 
 #[component]
-fn Outcome(view: OutcomeView, locale: Signal<Locale>) -> impl IntoView {
+fn Outcome(
+    view: OutcomeView,
+    start_over: impl Fn() + Copy + Send + Sync + 'static,
+    locale: Signal<Locale>,
+) -> impl IntoView {
     let texts = &locale.get().texts().optimize;
     let explorer = RwSignal::new(None::<Result<(), ()>>);
     let is_restarting = RwSignal::new(false);
@@ -483,11 +647,11 @@ fn Outcome(view: OutcomeView, locale: Signal<Locale>) -> impl IntoView {
                 })}
             {view.restore.map(|restore| view! { <p class="muted">{restore}</p> })}
             {view.then.into_iter().map(|line| view! { <p>{line}</p> }).collect_view()}
-            {view
-                .offers_explorer
-                .then(|| {
-                    view! {
-                        <div class="optimize-actions">
+            <div class="optimize-actions">
+                {view
+                    .offers_explorer
+                    .then(|| {
+                        view! {
                             <button
                                 type="button"
                                 disabled=move || is_restarting.get()
@@ -501,9 +665,12 @@ fn Outcome(view: OutcomeView, locale: Signal<Locale>) -> impl IntoView {
                                 Some(Err(())) => Some(view! { <span role="alert">{texts.failed}</span> }.into_any()),
                                 None => None,
                             }}
-                        </div>
-                    }
-                })}
+                        }
+                    })}
+                <button type="button" on:click=move |_| start_over()>
+                    {texts.start_over}
+                </button>
+            </div>
         </section>
     }
 }
@@ -517,6 +684,8 @@ fn Journal(
     locale: Signal<Locale>,
 ) -> impl IntoView {
     let result = RwSignal::new(None::<OutcomeView>);
+    // The run a revert waits to be confirmed for, with its label
+    let pending = RwSignal::new(None::<(i64, String)>);
     let revert = move |run: i64| {
         busy.set(Some(run));
         result.set(None);
@@ -547,10 +716,34 @@ fn Journal(
                 .map_err(|error| error.text(locale.get()))
         })
     };
+    let ask_revert = move || {
+        pending.get().map(|(run, label)| {
+            let texts = &locale.get().texts().optimize;
+            let cancel = move || pending.set(None);
+            let confirm = move || {
+                pending.set(None);
+                revert(run);
+            };
+            view! {
+                <ConfirmDialog
+                    open=Signal::derive(|| true)
+                    title=texts.revert
+                    confirm=texts.revert
+                    cancel=texts.cancel
+                    on_confirm=confirm
+                    on_cancel=cancel
+                >
+                    <p>{label}</p>
+                    <p>{texts.uac_line}</p>
+                </ConfirmDialog>
+            }
+        })
+    };
     view! {
         <section class="section" aria-labelledby="journal-title">
             <h2 id="journal-title">{move || locale.get().texts().optimize.journal_title}</h2>
             <p class="muted">{move || locale.get().texts().optimize.journal_hint}</p>
+            {ask_revert}
             {move || result.get().map(|view| view! { <p role="status"><Tag tone=view.tone>{view.headline}</Tag></p> })}
             {move || match lines() {
                 None => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
@@ -565,7 +758,7 @@ fn Journal(
                     view! {
                         <div class="card">
                             <ul class="rows">
-                                {lines.into_iter().map(|line| view! { <JournalItem line busy step revert locale /> }).collect_view()}
+                                {lines.into_iter().map(|line| view! { <JournalItem line busy step pending locale /> }).collect_view()}
                             </ul>
                         </div>
                     }
@@ -581,11 +774,12 @@ fn JournalItem(
     line: JournalLine,
     busy: RwSignal<Option<i64>>,
     step: RwSignal<Step>,
-    revert: impl Fn(i64) + Copy + Send + Sync + 'static,
+    pending: RwSignal<Option<(i64, String)>>,
     locale: Signal<Locale>,
 ) -> impl IntoView {
     let texts = &locale.get().texts().optimize;
     let run = line.run;
+    let label = line.label.clone();
     let is_busy = move || busy.get() == Some(run);
     view! {
         <li class="row">
@@ -618,7 +812,7 @@ fn JournalItem(
                             class="row-action"
                             disabled=move || busy.get().is_some() || step.get() == Step::Busy
                             aria-busy=move || is_busy().to_string()
-                            on:click=move |_| revert(run)
+                            on:click=move |_| pending.set(Some((run, label.clone())))
                         >
                             {move || if is_busy() { texts.reverting } else { texts.revert }}
                         </button>

@@ -439,7 +439,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Risk: critical — the wizard decides when an apply under UAC can be asked for
   - Check: `cargo test -p vitals-ui --locked views::optimize`
   - Commit: `feat(ui): the optimizer wizard view model`
-- [ ] **15 The optimizer screen as a wizard** (D3, D7)
+- [x] **15 The optimizer screen as a wizard** (D3, D7)
   - Files: `crates/vitals-ui/src/ui/optimize.rs` — the stage header with the marks; Profile (focus chips, machine
     line), Check (the groups and the hidden lines, Next asks the preview), Apply (the plan, the protection check, the
     apply button opening ConfirmDialog, the outcome with Restart Explorer and Start over); Back; the journal under every
