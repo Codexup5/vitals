@@ -405,7 +405,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::startup`, `cargo test -p vitals-ui --locked views::services`
   - Commit: `feat(ui): startup programs in groups`
-- [ ] **11 Updates in groups** (D3, D6)
+- [x] **11 Updates in groups** (D3, D6)
   - Files: `crates/vitals-ui/src/views/updates.rs` — UpdateGroup and group_of by the rule of D6, the Ready rows split
     into the groups in their order, the cases of D6; `crates/vitals-ui/src/ui/updates.rs` — a card per non-empty
     group, the selection across groups, the tools card, the results, the five states;

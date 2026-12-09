@@ -22,6 +22,100 @@ pub struct PackageRow {
     pub is_current: bool,
 }
 
+/// What a package is for: the core gives no category, so `group_of` guesses it from the id and the name
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateGroup {
+    Development,
+    Programs,
+    Games,
+}
+
+impl UpdateGroup {
+    /// In the order the groups are drawn
+    pub const ALL: [Self; 3] = [Self::Development, Self::Programs, Self::Games];
+
+    const fn index(self) -> usize {
+        match self {
+            Self::Development => 0,
+            Self::Programs => 1,
+            Self::Games => 2,
+        }
+    }
+}
+
+const DEVELOPMENT_IDS: [&str; 25] = [
+    "git.",
+    "github.",
+    "microsoft.visualstudio",
+    "microsoft.dotnet",
+    "microsoft.powershell",
+    "microsoft.windowsterminal",
+    "microsoft.wsl",
+    "openjs.",
+    "python.",
+    "rustlang.",
+    "jetbrains.",
+    "docker.",
+    "golang.",
+    "eclipseadoptium.",
+    "oracle.jdk",
+    "postman.",
+    "kitware.",
+    "llvm.",
+    "anthropic.",
+    "pnpm.",
+    "yarn.",
+    "neovim.",
+    "notepad++.",
+    "hashicorp.",
+    "coreybutler.",
+];
+
+const DEVELOPMENT_NAMES: [&str; 6] = ["visual studio", "python", "node.js", "docker", "sdk", "jdk"];
+
+const GAMES_IDS: [&str; 10] = [
+    "valve.",
+    "epicgames.",
+    "blizzard.",
+    "electronicarts.",
+    "ubisoft.",
+    "gog.",
+    "riotgames.",
+    "playnite.",
+    "mojang.",
+    "overwolf.",
+];
+
+const GAMES_NAMES: [&str; 3] = ["steam", "epic games", "battle.net"];
+
+/// The group of a package: the winget id's prefix first, then the name's keywords; the first match wins and
+/// nothing matched is "programs".
+pub fn group_of(id: &str, name: &str) -> UpdateGroup {
+    let id = id.to_lowercase();
+    let name = name.to_lowercase();
+    let has_prefix = |prefixes: &[&str]| prefixes.iter().any(|prefix| id.starts_with(prefix));
+    let has_keyword = |keywords: &[&str]| keywords.iter().any(|word| name.contains(word));
+    if has_prefix(&DEVELOPMENT_IDS) {
+        UpdateGroup::Development
+    } else if has_prefix(&GAMES_IDS) {
+        UpdateGroup::Games
+    } else if has_keyword(&DEVELOPMENT_NAMES) {
+        UpdateGroup::Development
+    } else if has_keyword(&GAMES_NAMES) {
+        UpdateGroup::Games
+    } else {
+        UpdateGroup::Programs
+    }
+}
+
+/// A card of the screen: a group that has packages, with its rows in the order of the core
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpdateGroupRows {
+    pub group: UpdateGroup,
+    pub title: &'static str,
+    pub rows: Vec<PackageRow>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultLine {
     pub text: String,
@@ -38,7 +132,8 @@ pub enum UpdatesView {
         status_label: String,
         is_busy: bool,
         check_failed: bool,
-        rows: Vec<PackageRow>,
+        /// In the order of `UpdateGroup::ALL`, without the empty ones
+        groups: Vec<UpdateGroupRows>,
         results: Vec<ResultLine>,
     },
 }
@@ -118,23 +213,33 @@ pub fn updates_view(
         return UpdatesView::NoWinget;
     }
     let texts = &locale.texts().updates;
-    let rows = status
-        .packages
-        .iter()
-        .map(|package| PackageRow {
+    let mut buckets: [Vec<PackageRow>; 3] = Default::default();
+    for package in &status.packages {
+        let group = group_of(&package.id, &package.name);
+        buckets[group.index()].push(PackageRow {
             id: package.id.clone(),
             name: package.name.clone(),
             versions: (texts.versions)(&package.installed, &package.available),
             is_open: package.is_open,
             can_upgrade: package.can_upgrade,
             is_current: status.current.as_deref() == Some(package.id.as_str()),
+        });
+    }
+    let groups = UpdateGroup::ALL
+        .into_iter()
+        .zip(buckets)
+        .filter(|(_, rows)| !rows.is_empty())
+        .map(|(group, rows)| UpdateGroupRows {
+            group,
+            title: texts.groups[group.index()],
+            rows,
         })
         .collect();
     UpdatesView::Ready {
         status_label: status_label(status, locale),
         is_busy: status.phase != UpdatesPhase::Idle,
         check_failed: status.check_failed,
-        rows,
+        groups,
         results: status
             .results
             .iter()
@@ -203,7 +308,7 @@ mod tests {
         let UpdatesView::Ready {
             status_label,
             is_busy,
-            rows,
+            groups,
             ..
         } = updates_view(Some(Ok(&upgrading)), Locale::En)
         else {
@@ -211,6 +316,7 @@ mod tests {
         };
         assert_eq!(status_label, "Updating: A app");
         assert!(is_busy);
+        let rows = &groups[0].rows;
         assert!(rows[0].is_current);
         assert_eq!(rows[0].versions, "1.0 → 2.0");
 
@@ -231,6 +337,81 @@ mod tests {
             UpdatesView::NoWinget
         );
         assert_eq!(updates_view(None, Locale::En), UpdatesView::Loading);
+    }
+
+    #[test]
+    fn a_package_goes_to_the_group_of_its_id_then_its_name() {
+        let cases = [
+            ("Git.Git", "Git", UpdateGroup::Development),
+            (
+                "Microsoft.VisualStudioCode",
+                "Visual Studio Code",
+                UpdateGroup::Development,
+            ),
+            (
+                "Microsoft.DotNet.SDK.8",
+                ".NET SDK 8",
+                UpdateGroup::Development,
+            ),
+            ("Valve.Steam", "Steam", UpdateGroup::Games),
+            ("Mozilla.Firefox", "Firefox", UpdateGroup::Programs),
+            ("Microsoft.Edge", "Microsoft Edge", UpdateGroup::Programs),
+            ("Python.Python.3…", "Python 3", UpdateGroup::Development),
+            ("SomeVendor.Tool…", "Steam Link", UpdateGroup::Games),
+            (
+                "Canon.DigitalPhotoProfessional",
+                "Digital Photo Professional",
+                UpdateGroup::Programs,
+            ),
+            ("git.git", "x", UpdateGroup::Development),
+        ];
+        for (id, name, group) in cases {
+            assert_eq!(group_of(id, name), group, "{id}");
+        }
+    }
+
+    #[test]
+    fn the_rows_split_into_groups_in_their_order_and_an_empty_group_is_not_drawn() {
+        let mut listed = status(UpdatesPhase::Idle);
+        listed.packages = vec![
+            package("Valve.Steam", true),
+            package("Mozilla.Firefox", true),
+            package("Git.Git", true),
+            package("Vendor.Other", false),
+        ];
+        let UpdatesView::Ready { groups, .. } = updates_view(Some(Ok(&listed)), Locale::En) else {
+            panic!("ready");
+        };
+        let shown: Vec<_> = groups
+            .iter()
+            .map(|group| {
+                let ids: Vec<_> = group.rows.iter().map(|row| row.id.as_str()).collect();
+                (group.group, group.title, ids)
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (UpdateGroup::Development, "Development", vec!["Git.Git"]),
+                (
+                    UpdateGroup::Programs,
+                    "Programs",
+                    vec!["Mozilla.Firefox", "Vendor.Other"]
+                ),
+                (UpdateGroup::Games, "Games", vec!["Valve.Steam"]),
+            ]
+        );
+
+        listed.packages = vec![package("Git.Git", true)];
+        let UpdatesView::Ready { groups, .. } = updates_view(Some(Ok(&listed)), Locale::En) else {
+            panic!("ready");
+        };
+        assert_eq!(groups.len(), 1);
+        listed.packages.clear();
+        let UpdatesView::Ready { groups, .. } = updates_view(Some(Ok(&listed)), Locale::En) else {
+            panic!("ready");
+        };
+        assert_eq!(groups.len(), 0);
     }
 
     fn result(outcome: UpgradeOutcome, after: Option<&str>, code: Option<i32>) -> UpgradeResult {

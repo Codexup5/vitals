@@ -1,4 +1,31 @@
-// The updates screen: the bar of the checked packages, the tags of a row, the result of a run
+// The updates screen: the bar of the checked packages, a card per group, the tags of a row, the result of a run
+
+.updates-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.updates-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+
+  // The title opens the card: no line above the first row
+  .rows > .row:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.updates-group-title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin: 0;
+}
 
 .updates-bar {
   display: flex;
