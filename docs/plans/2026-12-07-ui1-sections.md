@@ -394,7 +394,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::network`
   - Commit: `feat(ui): network figures and devices as cards`
-- [ ] **10 Startup in groups** (D3, D5)
+- [x] **10 Startup in groups** (D3, D5)
   - Files: `crates/vitals-ui/src/views/startup.rs` — StartupGroup and group_of by the rule of D5, StartupReady
     carries the groups in their order, the cases of D5; `crates/vitals-ui/src/ui/startup.rs` — a card per non-empty
     group with its rows and pills, the services section in a table, the five states;
