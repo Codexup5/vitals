@@ -423,7 +423,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::runners`
   - Commit: `feat(ui): runners and Docker as cards`
-- [ ] **13 Wizard cases** (D7)
+- [x] **13 Wizard cases** (D7)
   - Files: `crates/vitals-ui/src/views/optimize.rs` — WizardStage, StepMark, WizardView with their final shapes;
     next_stage, previous_stage and wizard_view as stubs with their final signatures whose body is unimplemented! naming
     every parameter; the cases of the D7 table

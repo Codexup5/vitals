@@ -428,6 +428,49 @@ pub fn journal_view(runs: &[JournalRun], locale: Locale) -> Vec<JournalLine> {
         .collect()
 }
 
+/// The stages of the optimizer wizard; a reload starts at `Profile`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WizardStage {
+    Profile,
+    Check,
+    Apply,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepMark {
+    Done,
+    Current,
+    Ahead,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WizardView {
+    /// The stage shown: `Check` whenever there is no plan
+    pub stage: WizardStage,
+    pub marks: [StepMark; 3],
+    pub can_next: bool,
+    pub can_apply: bool,
+}
+
+/// The stage "Next" leads to: `Apply` only from `Check` with settings checked and a plan at hand.
+pub fn next_stage(stage: WizardStage, to_apply: usize, has_plan: bool) -> WizardStage {
+    unimplemented!("next_stage({stage:?}, {to_apply}, {has_plan})")
+}
+
+pub fn previous_stage(stage: WizardStage) -> WizardStage {
+    unimplemented!("previous_stage({stage:?})")
+}
+
+pub fn wizard_view(
+    stage: WizardStage,
+    to_apply: usize,
+    plan: Option<&OptimizePlan>,
+    is_busy: bool,
+    is_reverting: bool,
+) -> WizardView {
+    unimplemented!("wizard_view({stage:?}, {to_apply}, {plan:?}, {is_busy}, {is_reverting})")
+}
+
 #[cfg(test)]
 mod tests {
     use vitals_ipc::{HardwareFacts, ItemOutcome, JournalChange};
@@ -641,5 +684,92 @@ mod tests {
                 assert!(!text.title.is_empty() && !text.hint.is_empty(), "{id:?}");
             }
         }
+    }
+
+    fn plan_item(id: TweakId) -> PlanItem {
+        PlanItem {
+            id,
+            effect: Effect::Now,
+            changes: Vec::new(),
+        }
+    }
+
+    fn plan_of(admin: &[TweakId], user: &[TweakId], already_done: &[TweakId]) -> OptimizePlan {
+        OptimizePlan {
+            admin: admin.iter().copied().map(plan_item).collect(),
+            user: user.iter().copied().map(plan_item).collect(),
+            already_done: already_done.to_vec(),
+        }
+    }
+
+    #[test]
+    fn next_moves_on_only_from_check_with_a_plan() {
+        use WizardStage::{Apply, Check, Profile};
+        assert_eq!(next_stage(Profile, 0, false), Check);
+        assert_eq!(next_stage(Check, 0, false), Check);
+        assert_eq!(next_stage(Check, 3, false), Check);
+        assert_eq!(next_stage(Check, 3, true), Apply);
+        assert_eq!(next_stage(Apply, 3, true), Apply);
+    }
+
+    #[test]
+    fn previous_steps_back_and_stops_at_the_profile() {
+        use WizardStage::{Apply, Check, Profile};
+        assert_eq!(previous_stage(Apply), Check);
+        assert_eq!(previous_stage(Check), Profile);
+        assert_eq!(previous_stage(Profile), Profile);
+    }
+
+    #[test]
+    fn the_profile_stage_can_always_go_next_but_not_apply() {
+        let view = wizard_view(WizardStage::Profile, 0, None, false, false);
+        assert_eq!(view.stage, WizardStage::Profile);
+        assert_eq!(
+            view.marks,
+            [StepMark::Current, StepMark::Ahead, StepMark::Ahead]
+        );
+        assert!(view.can_next);
+        assert!(!view.can_apply);
+    }
+
+    #[test]
+    fn the_check_stage_goes_next_only_with_checks_and_no_preview_on_its_way() {
+        let empty = wizard_view(WizardStage::Check, 0, None, false, false);
+        assert_eq!(empty.stage, WizardStage::Check);
+        assert_eq!(
+            empty.marks,
+            [StepMark::Done, StepMark::Current, StepMark::Ahead]
+        );
+        assert!(!empty.can_next);
+        assert!(wizard_view(WizardStage::Check, 2, None, false, false).can_next);
+        assert!(!wizard_view(WizardStage::Check, 2, None, true, false).can_next);
+    }
+
+    #[test]
+    fn without_a_plan_the_wizard_shows_check_never_apply() {
+        let view = wizard_view(WizardStage::Apply, 2, None, false, false);
+        assert_eq!(view.stage, WizardStage::Check);
+        assert!(!view.can_apply);
+    }
+
+    #[test]
+    fn apply_is_allowed_with_a_plan_that_writes_something_and_nothing_else_runs() {
+        let admin = plan_of(&[TweakId::Hags], &[], &[]);
+        let view = wizard_view(WizardStage::Apply, 2, Some(&admin), false, false);
+        assert_eq!(view.stage, WizardStage::Apply);
+        assert_eq!(
+            view.marks,
+            [StepMark::Done, StepMark::Done, StepMark::Current]
+        );
+        assert!(!view.can_next);
+        assert!(view.can_apply);
+
+        let done_only = plan_of(&[], &[], &[TweakId::GameMode]);
+        assert!(!wizard_view(WizardStage::Apply, 0, Some(&done_only), false, false).can_apply);
+
+        let user = plan_of(&[], &[TweakId::GameMode], &[]);
+        assert!(!wizard_view(WizardStage::Apply, 2, Some(&user), true, false).can_apply);
+        assert!(!wizard_view(WizardStage::Apply, 2, Some(&user), false, true).can_apply);
+        assert!(wizard_view(WizardStage::Apply, 2, Some(&user), false, false).can_apply);
     }
 }
