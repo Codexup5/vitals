@@ -679,6 +679,12 @@ pub struct OptimizePage {
     pub reverted: &'static str,
     pub revert: &'static str,
     pub reverting: &'static str,
+    pub stage_profile: &'static str,
+    pub stage_check: &'static str,
+    pub stage_apply: &'static str,
+    pub next: &'static str,
+    pub back: &'static str,
+    pub start_over: &'static str,
     pub tweaks: TweakTexts,
 }
 
@@ -1423,6 +1429,12 @@ pub static RU: Texts = Texts {
         reverted: "возвращено",
         revert: "Вернуть",
         reverting: "Возвращаю…",
+        stage_profile: "Профиль",
+        stage_check: "Проверка",
+        stage_apply: "Применение",
+        next: "Далее",
+        back: "Назад",
+        start_over: "Начать заново",
         tweaks: TweakTexts {
             advertising_id: TweakText {
                 title: "Рекламный идентификатор выключен",
@@ -2252,6 +2264,12 @@ pub static EN: Texts = Texts {
         reverted: "reverted",
         revert: "Revert",
         reverting: "Reverting…",
+        stage_profile: "Profile",
+        stage_check: "Check",
+        stage_apply: "Apply",
+        next: "Next",
+        back: "Back",
+        start_over: "Start over",
         tweaks: TweakTexts {
             advertising_id: TweakText {
                 title: "Advertising ID off",

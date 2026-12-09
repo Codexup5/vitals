@@ -431,7 +431,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Risk: critical — the wizard decides when an apply under UAC can be asked for
   - Check: `cargo test -p vitals-ui --locked views::optimize`
   - Commit: `test(ui): the optimizer wizard cases`
-- [ ] **14 The wizard as data** (D7)
+- [x] **14 The wizard as data** (D7)
   - Files: `crates/vitals-ui/src/views/optimize.rs` — the bodies of next_stage, previous_stage and wizard_view;
     `crates/vitals-ui/src/texts.rs` — the stage titles (Profile, Check, Apply), Next, Back, Start over, the confirm
     dialog's titles and bodies for apply and revert, RU and EN

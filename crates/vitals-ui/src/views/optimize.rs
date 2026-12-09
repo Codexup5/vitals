@@ -454,13 +454,21 @@ pub struct WizardView {
 
 /// The stage "Next" leads to: `Apply` only from `Check` with settings checked and a plan at hand.
 pub fn next_stage(stage: WizardStage, to_apply: usize, has_plan: bool) -> WizardStage {
-    unimplemented!("next_stage({stage:?}, {to_apply}, {has_plan})")
+    match stage {
+        WizardStage::Check if to_apply > 0 && has_plan => WizardStage::Apply,
+        WizardStage::Profile | WizardStage::Check => WizardStage::Check,
+        WizardStage::Apply => WizardStage::Apply,
+    }
 }
 
 pub fn previous_stage(stage: WizardStage) -> WizardStage {
-    unimplemented!("previous_stage({stage:?})")
+    match stage {
+        WizardStage::Apply => WizardStage::Check,
+        WizardStage::Check | WizardStage::Profile => WizardStage::Profile,
+    }
 }
 
+/// What the wizard shows and allows. A plan is empty when its `admin` and `user` lists both are.
 pub fn wizard_view(
     stage: WizardStage,
     to_apply: usize,
@@ -468,7 +476,26 @@ pub fn wizard_view(
     is_busy: bool,
     is_reverting: bool,
 ) -> WizardView {
-    unimplemented!("wizard_view({stage:?}, {to_apply}, {plan:?}, {is_busy}, {is_reverting})")
+    let stage = match (stage, plan) {
+        (WizardStage::Apply, None) => WizardStage::Check,
+        _ => stage,
+    };
+    let marks = match stage {
+        WizardStage::Profile => [StepMark::Current, StepMark::Ahead, StepMark::Ahead],
+        WizardStage::Check => [StepMark::Done, StepMark::Current, StepMark::Ahead],
+        WizardStage::Apply => [StepMark::Done, StepMark::Done, StepMark::Current],
+    };
+    let writes = plan.is_some_and(|plan| !plan.admin.is_empty() || !plan.user.is_empty());
+    WizardView {
+        stage,
+        marks,
+        can_next: match stage {
+            WizardStage::Profile => true,
+            WizardStage::Check => to_apply > 0 && !is_busy,
+            WizardStage::Apply => false,
+        },
+        can_apply: stage == WizardStage::Apply && writes && !is_busy && !is_reverting,
+    }
 }
 
 #[cfg(test)]
