@@ -11,6 +11,47 @@ use crate::i18n::Locale;
 use crate::views::disks::Tone;
 use crate::views::runners::Badge;
 
+/// The four groups of the screen; the tab lives in the address as `?tab=`
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SettingsTab {
+    #[default]
+    Appearance,
+    Alerts,
+    Launch,
+    Claude,
+}
+
+impl SettingsTab {
+    pub const ALL: [Self; 4] = [Self::Appearance, Self::Alerts, Self::Launch, Self::Claude];
+
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Appearance => "appearance",
+            Self::Alerts => "alerts",
+            Self::Launch => "launch",
+            Self::Claude => "claude",
+        }
+    }
+
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tab| tab.code() == code)
+    }
+
+    pub const fn label(self, locale: Locale) -> &'static str {
+        let texts = &locale.texts().settings;
+        match self {
+            Self::Appearance => texts.tab_appearance,
+            Self::Alerts => texts.tab_alerts,
+            Self::Launch => texts.tab_launch,
+            Self::Claude => texts.tab_claude,
+        }
+    }
+
+    pub fn path(self) -> String {
+        format!("/settings?tab={}", self.code())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordRow {
     pub key: String,
@@ -315,6 +356,27 @@ mod tests {
                 .other_copy
                 .is_some_and(|line| line.ends_with(r"C:\Old\vitals.exe"))
         );
+    }
+
+    #[test]
+    fn every_tab_code_reads_back() {
+        for tab in SettingsTab::ALL {
+            assert_eq!(SettingsTab::parse(tab.code()), Some(tab));
+        }
+        assert_eq!(SettingsTab::Launch.path(), "/settings?tab=launch");
+    }
+
+    #[test]
+    fn an_unknown_or_missing_tab_is_appearance() {
+        assert_eq!(
+            SettingsTab::parse("nope").unwrap_or_default(),
+            SettingsTab::Appearance
+        );
+        assert_eq!(
+            SettingsTab::parse("").unwrap_or_default(),
+            SettingsTab::Appearance
+        );
+        assert_eq!(SettingsTab::Alerts.label(Locale::En), "Alerts");
     }
 
     #[test]

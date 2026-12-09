@@ -8,14 +8,11 @@ use vitals_ipc::{
 
 use crate::format;
 use crate::i18n::Locale;
-use crate::views::chart::{AreaChart, ChartInput, Plot, SeriesInput, area_chart, nice_ceiling};
+use crate::views::chart::{
+    AreaChart, ChartInput, DEFAULT_PLOT, SeriesInput, area_chart, nice_ceiling,
+};
 use crate::views::disks::Tone;
 
-pub const CHART_WIDTH: f64 = 720.0;
-pub const CHART_HEIGHT: f64 = 200.0;
-pub const LEFT: f64 = 48.0;
-pub const BOTTOM: f64 = 24.0;
-pub const TOP: f64 = 8.0;
 const DAY_SECONDS: i64 = 24 * 60 * 60;
 /// Two missed rounds of five minutes break a line: the panel was off or the PC slept
 const BREAK_SECONDS: i64 = 15 * 60;
@@ -38,26 +35,6 @@ pub struct AdapterRow {
     pub kind: &'static str,
     pub link: Option<String>,
     pub addresses: String,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Tick {
-    pub y: f64,
-    pub label: String,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct TimeLabel {
-    pub x: f64,
-    pub label: String,
-}
-
-/// A hover target over one measurement: its column of the plot and what it says
-#[derive(Debug, Clone, PartialEq)]
-pub struct Point {
-    pub x: f64,
-    pub width: f64,
-    pub title: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -286,13 +263,7 @@ fn probe_chart(
     let y_max = f64::from(nice_ceiling((peak.ceil() as u32).max(MIN_SCALE_MS)));
     let texts = &locale.texts().network;
     Some(area_chart(ChartInput {
-        plot: Plot {
-            width: CHART_WIDTH,
-            height: CHART_HEIGHT,
-            left: LEFT,
-            top: TOP,
-            bottom: BOTTOM,
-        },
+        plot: DEFAULT_PLOT,
         x_from: from as f64,
         x_to: now as f64,
         y_max,

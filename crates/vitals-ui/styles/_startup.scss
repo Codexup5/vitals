@@ -1,0 +1,37 @@
+// The startup screen: a card per group of programs, the name column of the services table
+
+.startup-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.startup-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+
+  // The title opens the card: no line above the first row
+  .rows > .row:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.startup-group-title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin: 0;
+}
+
+// A cell of the services table that says several things, one under another
+.service-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+  min-width: 0;
+}

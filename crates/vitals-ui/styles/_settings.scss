@@ -36,6 +36,34 @@
   }
 }
 
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  &[aria-current='page'] {
+    background: var(--color-accent-soft);
+    color: var(--color-text);
+    font-weight: var(--font-weight-semibold);
+  }
+}
+
 .nav-settings {
   margin-top: var(--space-3);
   padding-top: var(--space-3);

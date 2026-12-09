@@ -1,4 +1,47 @@
-// The runners screen: the two modes side by side, the line of the last switch
+// The runners screen: a card per runner, the Docker card with its table and the two modes side by side
+
+.runner-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.runner-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.runner-head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.docker-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+// A project opens its rows in the table: its name takes the whole line
+table tbody tr.project-row {
+  background: transparent;
+
+  th {
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-semibold);
+  }
+}
 
 .modes {
   display: flex;

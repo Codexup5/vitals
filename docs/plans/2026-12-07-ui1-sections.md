@@ -394,7 +394,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::network`
   - Commit: `feat(ui): network figures and devices as cards`
-- [ ] **10 Startup in groups** (D3, D5)
+- [x] **10 Startup in groups** (D3, D5)
   - Files: `crates/vitals-ui/src/views/startup.rs` — StartupGroup and group_of by the rule of D5, StartupReady
     carries the groups in their order, the cases of D5; `crates/vitals-ui/src/ui/startup.rs` — a card per non-empty
     group with its rows and pills, the services section in a table, the five states;
@@ -405,7 +405,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::startup`, `cargo test -p vitals-ui --locked views::services`
   - Commit: `feat(ui): startup programs in groups`
-- [ ] **11 Updates in groups** (D3, D6)
+- [x] **11 Updates in groups** (D3, D6)
   - Files: `crates/vitals-ui/src/views/updates.rs` — UpdateGroup and group_of by the rule of D6, the Ready rows split
     into the groups in their order, the cases of D6; `crates/vitals-ui/src/ui/updates.rs` — a card per non-empty
     group, the selection across groups, the tools card, the results, the five states;
@@ -414,7 +414,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::updates`
   - Commit: `feat(ui): updates in development, programs and games`
-- [ ] **12 Runners and Docker as cards** (D3, D13)
+- [x] **12 Runners and Docker as cards** (D3, D13)
   - Files: `crates/vitals-ui/src/views/runners.rs` — the runner card model (pills, labels, busy) and the Docker card
     model with its empty case; `crates/vitals-ui/src/ui/runners.rs` — the runner cards, the Docker card with the
     containers by project in a table and the mode buttons, the gaming confirm in ConfirmDialog, the five states;
@@ -423,7 +423,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::runners`
   - Commit: `feat(ui): runners and Docker as cards`
-- [ ] **13 Wizard cases** (D7)
+- [x] **13 Wizard cases** (D7)
   - Files: `crates/vitals-ui/src/views/optimize.rs` — WizardStage, StepMark, WizardView with their final shapes;
     next_stage, previous_stage and wizard_view as stubs with their final signatures whose body is unimplemented! naming
     every parameter; the cases of the D7 table
@@ -431,7 +431,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Risk: critical — the wizard decides when an apply under UAC can be asked for
   - Check: `cargo test -p vitals-ui --locked views::optimize`
   - Commit: `test(ui): the optimizer wizard cases`
-- [ ] **14 The wizard as data** (D7)
+- [x] **14 The wizard as data** (D7)
   - Files: `crates/vitals-ui/src/views/optimize.rs` — the bodies of next_stage, previous_stage and wizard_view;
     `crates/vitals-ui/src/texts.rs` — the stage titles (Profile, Check, Apply), Next, Back, Start over, the confirm
     dialog's titles and bodies for apply and revert, RU and EN
@@ -439,7 +439,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Risk: critical — the wizard decides when an apply under UAC can be asked for
   - Check: `cargo test -p vitals-ui --locked views::optimize`
   - Commit: `feat(ui): the optimizer wizard view model`
-- [ ] **15 The optimizer screen as a wizard** (D3, D7)
+- [x] **15 The optimizer screen as a wizard** (D3, D7)
   - Files: `crates/vitals-ui/src/ui/optimize.rs` — the stage header with the marks; Profile (focus chips, machine
     line), Check (the groups and the hidden lines, Next asks the preview), Apply (the plan, the protection check, the
     apply button opening ConfirmDialog, the outcome with Restart Explorer and Start over); Back; the journal under every
@@ -450,7 +450,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Risk: critical — the screen wires apply and revert under UAC to the confirm dialog
   - Check: `cargo test -p vitals-ui --locked views::optimize`
   - Commit: `feat(ui): the optimizer as a profile, check, apply wizard`
-- [ ] **16 Settings in tabs** (D3, D8)
+- [x] **16 Settings in tabs** (D3, D8)
   - Files: `crates/vitals-ui/src/views/settings.rs` — SettingsTab with code, parse and label, the cases of D8;
     `crates/vitals-ui/src/ui/settings.rs` — the tab links over one group each, Appearance moved from the top of the
     page into its tab, the five states per tab; `crates/vitals-ui/styles/_settings.scss` — the tabs;

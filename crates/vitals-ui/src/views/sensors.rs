@@ -306,8 +306,8 @@ fn gpu_table(gpu: &GpuReading, locale: Locale) -> ReadingTable {
 type ValueOf = fn(&SensorPoint) -> Option<f64>;
 
 /// The drawing of a tile's chart: the height of `--size-tile-chart`, with no room for ticks or labels
-pub const TILE_WIDTH: f64 = 240.0;
-pub const TILE_HEIGHT: f64 = 64.0;
+const TILE_WIDTH: f64 = 240.0;
+const TILE_HEIGHT: f64 = 64.0;
 
 /// A metric of the sensors as a tile: its title, the current value, and its history over the span
 #[derive(Debug, Clone, PartialEq)]

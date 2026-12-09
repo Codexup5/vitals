@@ -3,7 +3,25 @@
 
 use std::fmt::Write;
 
-use crate::views::network::{Point, Tick, TimeLabel};
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tick {
+    pub y: f64,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeLabel {
+    pub x: f64,
+    pub label: String,
+}
+
+/// A hover target over one measurement: its column of the plot and what it says
+#[derive(Debug, Clone, PartialEq)]
+pub struct Point {
+    pub x: f64,
+    pub width: f64,
+    pub title: String,
+}
 
 /// One series: its kind names the colour (`area-<kind>`, `line-<kind>`), its label the legend word, and each stretch
 /// is an unbroken run of `(x, y)` points, oldest first
@@ -16,6 +34,8 @@ pub struct Series {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AreaChart {
+    /// The frame it was scaled into: the figure draws the same one
+    pub plot: Plot,
     pub ticks: Vec<Tick>,
     pub times: Vec<TimeLabel>,
     pub series: Vec<Series>,
@@ -31,6 +51,22 @@ pub struct Plot {
     pub left: f64,
     pub top: f64,
     pub bottom: f64,
+}
+
+/// The plot of a full chart: 720 by 200 with room for the tick labels (left) and the time labels (bottom)
+pub const DEFAULT_PLOT: Plot = Plot {
+    width: 720.0,
+    height: 200.0,
+    left: 48.0,
+    top: 8.0,
+    bottom: 24.0,
+};
+
+impl Plot {
+    /// Where the plot ends and the time labels begin
+    pub const fn baseline(&self) -> f64 {
+        self.height - self.bottom
+    }
 }
 
 /// One series as measured: `(x, value)` points, oldest first, a missing value breaks the line
@@ -109,6 +145,7 @@ pub fn area_chart(input: ChartInput) -> AreaChart {
     let column = (plot.width - plot.left) / hits.len().max(1) as f64;
 
     AreaChart {
+        plot,
         ticks: ticks
             .into_iter()
             .map(|(value, label)| Tick {

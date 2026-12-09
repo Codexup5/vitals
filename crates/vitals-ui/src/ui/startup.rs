@@ -8,12 +8,13 @@ use vitals_ipc::{
     ChangeOutcome, ServiceSetArgs, ServicesOverview, StartupOverview, StartupSetArgs, command,
 };
 
-use super::widgets::{Eyebrow, Failure, Stats, Tag};
+use super::icons::Icon;
+use super::widgets::{Empty, Eyebrow, Failure, Skeleton, SkeletonKind, Stats, Tag};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
 use crate::views::services::{ServiceAction, ServiceRow, ServicesView, services_view};
-use crate::views::startup::{RowAction, StartupRow, StartupView, startup_view};
+use crate::views::startup::{RowAction, StartupGroupRows, StartupRow, StartupView, startup_view};
 
 type Answer<T> = LocalResource<Result<T, IpcError>>;
 
@@ -62,16 +63,18 @@ pub fn StartupPage() -> impl IntoView {
                 </div>
             </header>
             {move || match view_model() {
-                StartupView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                StartupView::Loading => view! { <Skeleton kind=SkeletonKind::Rows(6) /> }.into_any(),
                 StartupView::Error(message) => {
                     view! { <Failure message retry=locale().texts().common.retry on_retry=move || overview.refetch() /> }
                         .into_any()
                 }
-                StartupView::Empty => view! { <p class="muted">{locale().texts().startup.empty}</p> }.into_any(),
+                StartupView::Empty => {
+                    view! { <Empty text=locale().texts().startup.empty icon=Icon::Startup /> }.into_any()
+                }
                 StartupView::Ready(ready) => {
                     view! {
                         <Stats stats=ready.stats />
-                        <Programs rows=ready.rows note=ready.boots_note overview locale=Signal::derive(locale) />
+                        <Programs groups=ready.groups note=ready.boots_note overview locale=Signal::derive(locale) />
                     }
                         .into_any()
                 }
@@ -129,7 +132,7 @@ fn Services(overview: Answer<ServicesOverview>, locale: Signal<Locale>) -> impl 
                     })
             }}
             {move || match view_model() {
-                ServicesView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                ServicesView::Loading => view! { <Skeleton kind=SkeletonKind::Rows(5) /> }.into_any(),
                 ServicesView::Error(message) => {
                     view! { <Failure message retry=locale.get().texts().common.retry on_retry=move || overview.refetch() /> }
                         .into_any()
@@ -147,17 +150,28 @@ fn Services(overview: Answer<ServicesOverview>, locale: Signal<Locale>) -> impl 
                             </button>
                         </div>
                         {if ready.is_empty {
-                            view! { <p class="muted">{texts().services_empty}</p> }.into_any()
+                            view! { <Empty text=texts().services_empty icon=Icon::Startup /> }.into_any()
                         } else {
                             view! {
-                                <div class="card">
-                                    <ul class="rows">
-                                        {ready
-                                            .rows
-                                            .into_iter()
-                                            .map(|row| view! { <ServiceItem row busy change /> })
-                                            .collect_view()}
-                                    </ul>
+                                <div class="table-card">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">{move || texts().col_service}</th>
+                                                <th scope="col">{move || texts().col_state}</th>
+                                                <th scope="col">{move || texts().col_start}</th>
+                                                <th scope="col">{move || texts().col_publisher}</th>
+                                                <th scope="col">{move || texts().col_action}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {ready
+                                                .rows
+                                                .into_iter()
+                                                .map(|row| view! { <ServiceItem row busy change /> })
+                                                .collect_view()}
+                                        </tbody>
+                                    </table>
                                 </div>
                             }
                                 .into_any()
@@ -198,28 +212,38 @@ fn ServiceItem(
         ServiceAction::Restore(label) => button(label, true, row.name.clone()),
     };
     view! {
-        <li class="row">
-            <div class="row-main">
-                <span class="row-title">{row.title}</span>
+        <tr>
+            <td>
+                <div class="service-name">
+                    <span class="row-title">{row.title}</span>
+                    {row.description.map(|text| view! { <span class="muted">{text}</span> })}
+                    {row.image.map(|image| view! { <span class="mono muted wrap">{image}</span> })}
+                    <span class="mono muted">{row.name}</span>
+                </div>
+            </td>
+            <td>
                 <Tag tone=row.state.1>{row.state.0}</Tag>
-            </div>
-            <span>{row.publisher}</span>
-            {row.description.map(|text| view! { <span class="muted">{text}</span> })}
-            {row.image.map(|image| view! { <span class="mono muted wrap">{image}</span> })}
-            <div class="row-tags">
-                <Tag tone=row.start.1>{row.start.0}</Tag>
-                <Tag tone=row.signature.1>{row.signature.0}</Tag>
-                <span class="mono muted">{row.name}</span>
-            </div>
-            {row.changed_note.map(|note| view! { <span class="muted">{note}</span> })}
-            {action}
-        </li>
+            </td>
+            <td>
+                <div class="service-name">
+                    <Tag tone=row.start.1>{row.start.0}</Tag>
+                    {row.changed_note.map(|note| view! { <span class="muted">{note}</span> })}
+                </div>
+            </td>
+            <td>
+                <div class="service-name">
+                    <span>{row.publisher}</span>
+                    <Tag tone=row.signature.1>{row.signature.0}</Tag>
+                </div>
+            </td>
+            <td>{action}</td>
+        </tr>
     }
 }
 
 #[component]
 fn Programs(
-    rows: Vec<StartupRow>,
+    groups: Vec<StartupGroupRows>,
     note: String,
     overview: Answer<StartupOverview>,
     locale: Signal<Locale>,
@@ -267,55 +291,79 @@ fn Programs(
                         view! { <p role="alert">{text}</p> }
                     })
             }}
-            <div class="card">
-                <ul class="rows">
-                    {rows
-                        .into_iter()
-                        .map(|row| {
-                            let action = match row.action.clone() {
-                                RowAction::Protected(reason) => view! { <span class="muted">{reason}</span> }.into_any(),
-                                RowAction::Toggle { enable, label, admin_note } => {
-                                    let key = row.key.clone();
-                                    let target = row.clone();
-                                    let is_busy = move || busy.get().is_some_and(|busy| busy == key);
-                                    view! {
-                                        <div class="row-tags">
-                                            <button
-                                                type="button"
-                                                disabled=move || busy.get().is_some()
-                                                aria-busy=move || is_busy().to_string()
-                                                on:click=move |_| change(&target, enable)
-                                            >
-                                                {label}
-                                            </button>
-                                            {admin_note.map(|note| view! { <span class="muted">{note}</span> })}
-                                        </div>
-                                    }
-                                        .into_any()
-                                }
-                            };
-                            view! {
-                                <li class="row">
-                                    <div class="row-main">
-                                        <span class="row-title">{row.title}</span>
-                                        <Tag tone=row.state.1>{row.state.0}</Tag>
-                                    </div>
-                                    <span>{row.publisher}</span>
-                                    <span class="mono muted wrap">{row.command}</span>
-                                    <div class="row-tags">
-                                        {row.impact.map(|(word, tone)| view! { <Tag tone>{word}</Tag> })}
-                                        <Tag tone=row.signature.1>{row.signature.0}</Tag>
-                                        <span class="muted">{row.place}</span>
-                                    </div>
-                                    {row.impact_detail.map(|detail| view! { <span class="mono muted">{detail}</span> })}
-                                    {row.off_since.map(|since| view! { <span class="muted">{since}</span> })}
-                                    {action}
-                                </li>
-                            }
-                        })
-                        .collect_view()}
-                </ul>
+            <div class="startup-groups">
+                {groups
+                    .into_iter()
+                    .map(|group| {
+                        let count = group.rows.len();
+                        view! {
+                            <section class="card startup-group" aria-label=group.title>
+                                <h3 class="startup-group-title">
+                                    {group.title} <span class="muted">{count}</span>
+                                </h3>
+                                <ul class="rows">
+                                    {group
+                                        .rows
+                                        .into_iter()
+                                        .map(|row| program_item(row, busy, change))
+                                        .collect_view()}
+                                </ul>
+                            </section>
+                        }
+                    })
+                    .collect_view()}
             </div>
         </section>
+    }
+}
+
+fn program_item(
+    row: StartupRow,
+    busy: RwSignal<Option<String>>,
+    change: impl Fn(&StartupRow, bool) + Copy + 'static,
+) -> impl IntoView {
+    let action = match row.action.clone() {
+        RowAction::Protected(reason) => view! { <span class="muted">{reason}</span> }.into_any(),
+        RowAction::Toggle {
+            enable,
+            label,
+            admin_note,
+        } => {
+            let key = row.key.clone();
+            let target = row.clone();
+            let is_busy = move || busy.get().is_some_and(|busy| busy == key);
+            view! {
+                <div class="row-tags">
+                    <button
+                        type="button"
+                        disabled=move || busy.get().is_some()
+                        aria-busy=move || is_busy().to_string()
+                        on:click=move |_| change(&target, enable)
+                    >
+                        {label}
+                    </button>
+                    {admin_note.map(|note| view! { <span class="muted">{note}</span> })}
+                </div>
+            }
+            .into_any()
+        }
+    };
+    view! {
+        <li class="row">
+            <div class="row-main">
+                <span class="row-title">{row.title}</span>
+                <Tag tone=row.state.1>{row.state.0}</Tag>
+            </div>
+            <span>{row.publisher}</span>
+            <span class="mono muted wrap">{row.command}</span>
+            <div class="row-tags">
+                {row.impact.map(|(word, tone)| view! { <Tag tone>{word}</Tag> })}
+                <Tag tone=row.signature.1>{row.signature.0}</Tag>
+                <span class="muted">{row.place}</span>
+            </div>
+            {row.impact_detail.map(|detail| view! { <span class="mono muted">{detail}</span> })}
+            {row.off_since.map(|since| view! { <span class="muted">{since}</span> })}
+            {action}
+        </li>
     }
 }

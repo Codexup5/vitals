@@ -12,13 +12,16 @@ use vitals_ipc::{
     command,
 };
 
-use super::widgets::{Eyebrow, Failure, Tag};
+use super::icons::Icon;
+use super::widgets::{Empty, Eyebrow, Failure, Skeleton, SkeletonKind, Tag};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
+use crate::texts::UpdatesPage;
 use crate::views::disks::Tone;
 use crate::views::updates::{
-    PackageRow, ResultLine, UpdatesView, firmware_line, selectable_ids, updates_view,
+    PackageRow, ResultLine, UpdateGroupRows, UpdatesView, firmware_line, selectable_ids,
+    updates_view,
 };
 
 const STATUS_POLL: Duration = Duration::from_secs(1);
@@ -156,7 +159,7 @@ pub fn UpdatesPage() -> impl IntoView {
             {move || failed.get().map(|message| view! { <p role="alert">{message}</p> })}
 
             {move || match view_model() {
-                UpdatesView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                UpdatesView::Loading => view! { <Skeleton kind=SkeletonKind::Rows(6) /> }.into_any(),
                 UpdatesView::Error(message) => {
                     view! { <Failure message retry=locale().texts().common.retry on_retry=move || status.refetch() /> }
                         .into_any()
@@ -164,10 +167,19 @@ pub fn UpdatesPage() -> impl IntoView {
                 UpdatesView::NoWinget => {
                     view! { <p role="alert" class="notice">{locale().texts().updates.no_winget}</p> }.into_any()
                 }
-                UpdatesView::Ready { is_busy, check_failed, rows, results, .. } => {
+                UpdatesView::Ready { is_busy, check_failed, groups, results, .. } => {
                     view! {
-                        {check_failed.then(|| view! { <p role="alert">{locale().texts().updates.check_failed}</p> })}
-                        <Programs rows is_busy selected status run locale=Signal::derive(locale) />
+                        {check_failed
+                            .then(|| {
+                                view! {
+                                    <Failure
+                                        message=locale().texts().updates.check_failed
+                                        retry=locale().texts().common.retry
+                                        on_retry=check
+                                    />
+                                }
+                            })}
+                        <Programs groups is_busy selected status run locale=Signal::derive(locale) />
                         <Results results locale=locale() />
                     }
                         .into_any()
@@ -181,7 +193,7 @@ pub fn UpdatesPage() -> impl IntoView {
 
 #[component]
 fn Programs(
-    rows: Vec<PackageRow>,
+    groups: Vec<UpdateGroupRows>,
     is_busy: bool,
     selected: RwSignal<BTreeSet<String>>,
     status: Answer<UpdatesStatus>,
@@ -201,13 +213,13 @@ fn Programs(
             selected.set(selectable_ids(&current.packages));
         }
     };
-    let is_empty = rows.is_empty();
+    let is_empty = groups.is_empty();
     view! {
         <section class="section" aria-labelledby="programs-title">
             <h2 id="programs-title">{texts.programs_title}</h2>
             <p class="muted">{texts.programs_hint}</p>
             {if is_empty {
-                view! { <p class="muted">{texts.nothing}</p> }.into_any()
+                view! { <Empty text=texts.nothing icon=Icon::Updates /> }.into_any()
             } else {
                 view! {
                     <div class="card updates-bar">
@@ -240,44 +252,66 @@ fn Programs(
                             </p>
                         </div>
                     </div>
-                    <div class="card">
-                    <ul class="rows">
-                        {rows
+                    <div class="updates-groups">
+                        {groups
                             .into_iter()
-                            .map(|row| {
-                                let id = row.id.clone();
-                                let checked_id = row.id.clone();
+                            .map(|group| {
+                                let count = group.rows.len();
                                 view! {
-                                    <li class="row">
-                                        <div class="row-main">
-                                            <label class="row-check">
-                                                <input
-                                                    type="checkbox"
-                                                    disabled=is_busy || !row.can_upgrade
-                                                    aria-label=(texts.choose)(&row.name)
-                                                    prop:checked=move || selected.with(|selected| selected.contains(&checked_id))
-                                                    on:change=move |_| toggle(&id)
-                                                />
-                                                <span class="row-title">{row.name.clone()}</span>
-                                            </label>
-                                            <span class="mono nowrap">{row.versions}</span>
-                                        </div>
-                                        <span class="mono muted wrap">{row.id}</span>
-                                        <div class="row-tags">
-                                            {row.is_current.then(|| view! { <Tag tone=Tone::Accent>{(texts.upgrading)(&row.name)}</Tag> })}
-                                            {row.is_open.then(|| view! { <Tag tone=Tone::Warn>{texts.open}</Tag> })}
-                                            {(!row.can_upgrade).then(|| view! { <Tag tone=Tone::Accent>{texts.cut}</Tag> })}
-                                        </div>
-                                    </li>
+                                    <section class="card updates-group" aria-label=group.title>
+                                        <h3 class="updates-group-title">
+                                            {group.title} <span class="muted">{count}</span>
+                                        </h3>
+                                        <ul class="rows">
+                                            {group
+                                                .rows
+                                                .into_iter()
+                                                .map(|row| package_item(row, is_busy, selected, toggle, texts))
+                                                .collect_view()}
+                                        </ul>
+                                    </section>
                                 }
                             })
                             .collect_view()}
-                    </ul>
                     </div>
                 }
                     .into_any()
             }}
         </section>
+    }
+}
+
+fn package_item(
+    row: PackageRow,
+    is_busy: bool,
+    selected: RwSignal<BTreeSet<String>>,
+    toggle: impl Fn(&str) + Copy + 'static,
+    texts: &'static UpdatesPage,
+) -> impl IntoView {
+    let id = row.id.clone();
+    let checked_id = row.id.clone();
+    view! {
+        <li class="row">
+            <div class="row-main">
+                <label class="row-check">
+                    <input
+                        type="checkbox"
+                        disabled=is_busy || !row.can_upgrade
+                        aria-label=(texts.choose)(&row.name)
+                        prop:checked=move || selected.with(|selected| selected.contains(&checked_id))
+                        on:change=move |_| toggle(&id)
+                    />
+                    <span class="row-title">{row.name.clone()}</span>
+                </label>
+                <span class="mono nowrap">{row.versions}</span>
+            </div>
+            <span class="mono muted wrap">{row.id}</span>
+            <div class="row-tags">
+                {row.is_current.then(|| view! { <Tag tone=Tone::Accent>{(texts.upgrading)(&row.name)}</Tag> })}
+                {row.is_open.then(|| view! { <Tag tone=Tone::Warn>{texts.open}</Tag> })}
+                {(!row.can_upgrade).then(|| view! { <Tag tone=Tone::Accent>{texts.cut}</Tag> })}
+            </div>
+        </li>
     }
 }
 
@@ -326,6 +360,19 @@ fn Tools(locale: Signal<Locale>) -> impl IntoView {
             <p class="muted">{move || texts().no_reboot}</p>
             {move || open_failed.get().then(|| view! { <p role="alert">{texts().open_failed}</p> })}
             {move || {
+                let is_failed = matches!(tools.get(), Some(Err(_)));
+                is_failed
+                    .then(|| {
+                        view! {
+                            <Failure
+                                message=texts().tools_failed
+                                retry=locale.get().texts().common.retry
+                                on_retry=move || tools.refetch()
+                            />
+                        }
+                    })
+            }}
+            {move || {
                 let texts = texts();
                 let answer = tools.get();
                 let details = answer.as_ref().map(|answer| answer.as_ref().ok());
@@ -350,7 +397,7 @@ fn Tools(locale: Signal<Locale>) -> impl IntoView {
                         <li class="row">
                             <span class="row-title">{texts.firmware}</span>
                             {match (details, firmware) {
-                                (Some(None), _) => view! { <span role="alert">{texts.tools_failed}</span> }.into_any(),
+                                (Some(None), _) => view! { <span class="muted">{locale.get().texts().common.missing}</span> }.into_any(),
                                 (_, Some(line)) => view! { <span class="mono">{line}</span> }.into_any(),
                                 _ => view! { <span class="muted">{locale.get().texts().common.missing}</span> }.into_any(),
                             }}

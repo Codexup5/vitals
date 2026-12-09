@@ -7,16 +7,15 @@ use std::time::Duration;
 use leptos::prelude::*;
 use vitals_ipc::{SensorPoint, SensorsHistoryArgs, SensorsLive, command};
 
+use super::chart::AreaChartFigure;
 use super::icons::Icon;
 use super::widgets::{Empty, Eyebrow, Failure, Skeleton, SkeletonKind};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
-use crate::views::chart::{AreaChart, Series, area_path, line_path};
 use crate::views::disks::Tone;
 use crate::views::sensors::{
-    History, ReadingTable, SensorTile, SensorsReady, SensorsView, Span, TILE_HEIGHT, TILE_WIDTH,
-    sensors_view,
+    History, ReadingTable, SensorTile, SensorsReady, SensorsView, Span, sensors_view,
 };
 
 const LIVE_POLL: Duration = Duration::from_secs(2);
@@ -194,7 +193,10 @@ fn Tile(tile: SensorTile, history: History, none: &'static str) -> impl IntoView
         chart,
     } = tile;
     let figure = match (history, chart) {
-        (_, Some(chart)) => view! { <TileChart chart label=title /> }.into_any(),
+        (_, Some(chart)) => {
+            view! { <AreaChartFigure chart label=title class="plot tile-plot" stretch=true /> }
+                .into_any()
+        }
         (History::Loading, None) => {
             view! { <div class="tile-chart-wait" aria-busy="true"></div> }.into_any()
         }
@@ -207,63 +209,6 @@ fn Tile(tile: SensorTile, history: History, none: &'static str) -> impl IntoView
             <span class="sensor-value">{value}</span>
             {figure}
         </div>
-    }
-}
-
-/// A lone measurement has no line to show: it is a dot this big
-const DOT_RADIUS: f64 = 2.5;
-
-/// A series: for each unbroken stretch the area first, so the line stands over it
-fn series_view(series: Series) -> impl IntoView {
-    let Series {
-        kind, stretches, ..
-    } = series;
-    stretches
-        .into_iter()
-        .filter_map(|stretch| {
-            if let [(x, y)] = stretch.as_slice() {
-                return Some(
-                    view! { <circle class=format!("dot-{kind}") cx=*x cy=*y r=DOT_RADIUS /> }
-                        .into_any(),
-                );
-            }
-            let line = line_path(&stretch);
-            (!line.is_empty()).then(|| {
-                let area = area_path(&stretch, TILE_HEIGHT);
-                view! {
-                    <path class=format!("area-{kind}") d=area />
-                    <path class=format!("line-{kind}") d=line />
-                }
-                .into_any()
-            })
-        })
-        .collect_view()
-}
-
-/// The history of a tile: the area chart on the tile's own small plot, no ticks, a title over each measurement
-#[component]
-fn TileChart(chart: AreaChart, label: &'static str) -> impl IntoView {
-    let AreaChart { series, hits, .. } = chart;
-    view! {
-        <svg
-            class="plot tile-plot"
-            viewBox=format!("0 0 {TILE_WIDTH} {TILE_HEIGHT}")
-            preserveAspectRatio="none"
-            role="img"
-            aria-label=label
-        >
-            {series.into_iter().map(series_view).collect_view()}
-            {hits
-                .into_iter()
-                .map(|point| {
-                    view! {
-                        <rect class="chart-hit" x=point.x y="0" width=point.width height=TILE_HEIGHT>
-                            <title>{point.title}</title>
-                        </rect>
-                    }
-                })
-                .collect_view()}
-        </svg>
     }
 }
 
