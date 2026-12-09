@@ -6,6 +6,9 @@ use leptos::prelude::*;
 use crate::views::chart::{AreaChart, Series, area_path, line_path};
 use crate::views::network::{BOTTOM, CHART_HEIGHT, CHART_WIDTH, LEFT};
 
+/// A measurement that stands alone has no line to show: it is a dot this big
+const DOT_RADIUS: f64 = 2.5;
+
 /// A series: for each unbroken stretch the area first, so the line stands over it
 fn series_view(series: Series, baseline: f64) -> impl IntoView {
     let Series {
@@ -14,6 +17,12 @@ fn series_view(series: Series, baseline: f64) -> impl IntoView {
     stretches
         .into_iter()
         .filter_map(|stretch| {
+            if let [(x, y)] = stretch.as_slice() {
+                return Some(
+                    view! { <circle class=format!("dot-{kind}") cx=*x cy=*y r=DOT_RADIUS /> }
+                        .into_any(),
+                );
+            }
             let line = line_path(&stretch);
             (!line.is_empty()).then(|| {
                 let area = area_path(&stretch, baseline);
@@ -21,6 +30,7 @@ fn series_view(series: Series, baseline: f64) -> impl IntoView {
                     <path class=format!("area-{kind}") d=area />
                     <path class=format!("line-{kind}") d=line />
                 }
+                .into_any()
             })
         })
         .collect_view()

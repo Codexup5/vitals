@@ -9,13 +9,14 @@ use leptos::task::spawn_local;
 use vitals_ipc::{Candidate, Category, DisksOverview, RevealPathArgs, ScanStatus, command};
 
 use super::cleanup::{CleanupBar, Stage};
-use super::widgets::{Eyebrow, Failure, Tag};
+use super::icons::Icon;
+use super::widgets::{Empty, Eyebrow, Failure, Skeleton, SkeletonKind, Tag};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
 use crate::views::disks::{
-    DisksView, DriveRow, Kpi, LegendEntry, RecommendationGroup, TREEMAP_HEIGHT, TREEMAP_WIDTH,
-    TileFill, Tone, TreemapMode, TreemapTile, VolumeRow, disks_view, treemap,
+    DisksView, DriveRow, Kpi, LegendEntry, RING_RADIUS, RecommendationGroup, TREEMAP_HEIGHT,
+    TREEMAP_WIDTH, TileFill, Tone, TreemapMode, TreemapTile, VolumeRow, disks_view, treemap,
 };
 
 const SYSTEM_DRIVE: &str = "C";
@@ -67,6 +68,19 @@ fn watch_scan(overview: Answer<DisksOverview>) -> Answer<ScanStatus> {
     status
 }
 
+/// Asks the core to scan the home; the status is read again so the poll sees the scan run
+fn start_scan(is_starting: RwSignal<bool>, failed: RwSignal<bool>, status: Answer<ScanStatus>) {
+    is_starting.set(true);
+    spawn_local(async move {
+        let answer: Result<bool, IpcError> = ipc::call(command::SCAN_START, &()).await;
+        // The page may be gone by the time the core answers: then there is nothing to update
+        if failed.try_set(answer.is_err()).is_none() {
+            is_starting.set(false);
+            status.refetch();
+        }
+    });
+}
+
 /// Opens Explorer on a path of the last scan; a failure is shown by the recommendations
 fn reveal_path(path: String, failed: RwSignal<bool>) {
     spawn_local(async move {
@@ -85,8 +99,8 @@ pub fn DisksPage() -> impl IntoView {
         ipc::call::<DisksOverview, _>(command::DISKS_OVERVIEW, &()).await
     });
     let status = watch_scan(overview);
-    let is_running = move || is_running(status);
     let is_starting = RwSignal::new(false);
+    let scan_busy = Signal::derive(move || is_running(status) || is_starting.get());
     let scan_failed = RwSignal::new(false);
     let reveal_failed = RwSignal::new(false);
     let mode = RwSignal::new(TreemapMode::Category);
@@ -94,17 +108,7 @@ pub fn DisksPage() -> impl IntoView {
     let stage = RwSignal::new(Stage::Idle);
     let candidates = Signal::derive(move || candidates_of(overview));
 
-    let start_scan = move || {
-        is_starting.set(true);
-        spawn_local(async move {
-            let answer: Result<bool, IpcError> = ipc::call(command::SCAN_START, &()).await;
-            // The page may be gone by the time the core answers: then there is nothing to update
-            if scan_failed.try_set(answer.is_err()).is_none() {
-                is_starting.set(false);
-                status.refetch();
-            }
-        });
-    };
+    let start_scan = move || start_scan(is_starting, scan_failed, status);
     let reveal = move |path: String| reveal_path(path, reveal_failed);
     let view_model = move || {
         let answer = overview.get();
@@ -121,8 +125,8 @@ pub fn DisksPage() -> impl IntoView {
                     <div class="scan">
                         <button
                             type="button"
-                            disabled=move || is_running() || is_starting.get()
-                            aria-busy=move || (is_running() || is_starting.get()).to_string()
+                            disabled=move || scan_busy.get()
+                            aria-busy=move || scan_busy.get().to_string()
                             on:click=move |_| start_scan()
                         >
                             {move || locale().texts().disks.scan_start}
@@ -139,27 +143,25 @@ pub fn DisksPage() -> impl IntoView {
             {move || scan_failed.get().then(|| view! { <p role="alert">{locale().texts().disks.scan_failed}</p> })}
 
             {move || match view_model() {
-                DisksView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                DisksView::Loading => {
+                    view! {
+                        <Skeleton kind=SkeletonKind::Tiles(4) />
+                        <Skeleton kind=SkeletonKind::Rows(3) />
+                    }
+                        .into_any()
+                }
+                DisksView::Empty => view! { <Empty text=locale().texts().disks.empty icon=Icon::Disks /> }.into_any(),
                 DisksView::Error(message) => {
                     view! { <Failure message retry=locale().texts().common.retry on_retry=move || overview.refetch() /> }
                         .into_any()
                 }
-                DisksView::Ready { kpis, volumes, drives, has_scan, recommendations, .. } => {
+                DisksView::Ready { kpis, volumes, drives, has_scan, recommendations, scan_label } => {
                     view! {
                         <Stats kpis />
 
                         <Hardware volumes drives locale=locale() />
 
-                        {move || {
-                            let answer = overview.get();
-                            let scan = answer.as_ref().and_then(|answer| answer.as_ref().ok()).and_then(|answer| answer.scan.as_ref())?;
-                            let map = treemap(&scan.tiles, &scan.candidates, mode.get(), locale());
-                            let description = match view_model() {
-                                DisksView::Ready { scan_label, .. } => scan_label,
-                                _ => String::new(),
-                            };
-                            Some(view! { <TreemapSection map_tiles=map.tiles legend=map.legend description mode locale=locale() /> })
-                        }}
+                        <HomeScan overview mode description=scan_label scan_busy on_scan=start_scan locale=locale() />
 
                         {has_scan
                             .then(|| {
@@ -181,6 +183,44 @@ pub fn DisksPage() -> impl IntoView {
                 }
             }}
         </main>
+    }
+}
+
+/// The treemap of the home; before the first scan the rings still stand and the empty treemap offers the scan
+#[component]
+fn HomeScan(
+    overview: Answer<DisksOverview>,
+    mode: RwSignal<TreemapMode>,
+    description: String,
+    scan_busy: Signal<bool>,
+    on_scan: impl Fn() + Copy + Send + Sync + 'static,
+    locale: Locale,
+) -> impl IntoView {
+    let texts = &locale.texts().disks;
+    move || {
+        let answer = overview.get();
+        let scan = answer
+            .as_ref()
+            .and_then(|answer| answer.as_ref().ok())
+            .and_then(|answer| answer.scan.as_ref());
+        let Some(scan) = scan else {
+            return view! {
+                <section class="section" aria-labelledby="treemap-title">
+                    <h2 id="treemap-title">{texts.treemap_title}</h2>
+                    <div class="card scan-empty">
+                        <Empty text=texts.scan_never icon=Icon::Disks />
+                        <button type="button" disabled=move || scan_busy.get() on:click=move |_| on_scan()>
+                            {texts.scan_start}
+                        </button>
+                    </div>
+                </section>
+            }
+            .into_any();
+        };
+        let map = treemap(&scan.tiles, &scan.candidates, mode.get(), locale);
+        let description = description.clone();
+        view! { <TreemapSection map_tiles=map.tiles legend=map.legend description mode locale /> }
+            .into_any()
     }
 }
 
@@ -210,29 +250,7 @@ fn Hardware(volumes: Vec<VolumeRow>, drives: Vec<DriveRow>, locale: Locale) -> i
     view! {
         <section class="section" aria-labelledby="volumes-title">
             <h2 id="volumes-title">{texts.volumes_title}</h2>
-            <ul class="card volumes">
-                {volumes
-                    .into_iter()
-                    .map(|volume| {
-                        view! {
-                            <li class="volume">
-                                <span class="volume-name">{volume.name.clone()}</span>
-                                <span
-                                    class="meter"
-                                    role="meter"
-                                    aria-valuemin="0"
-                                    aria-valuemax="100"
-                                    aria-valuenow=volume.used_percent
-                                    aria-label=volume.name
-                                    style=("--used", format!("{}%", volume.used_percent))
-                                ></span>
-                                <span class="mono">{volume.used}</span>
-                                <span class="muted">{volume.free}</span>
-                            </li>
-                        }
-                    })
-                    .collect_view()}
-            </ul>
+            <ul class="rings">{volumes.into_iter().map(|volume| view! { <VolumeRing volume /> }).collect_view()}</ul>
         </section>
 
         <section class="section" aria-labelledby="drives-title">
@@ -269,7 +287,35 @@ fn Hardware(volumes: Vec<VolumeRow>, drives: Vec<DriveRow>, locale: Locale) -> i
                 </table>
             </div>
         </section>
+    }
+}
 
+/// A volume as a ring: the arc is the used share, and the centre says it in words so it is never colour alone
+#[component]
+fn VolumeRing(volume: VolumeRow) -> impl IntoView {
+    let ring = volume.ring;
+    view! {
+        <li class="card ring-card">
+            <figure class="ring" role="img" aria-label=volume.label>
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="ring-track" cx="50" cy="50" r=RING_RADIUS stroke-width="10" fill="none"></circle>
+                    <circle
+                        class="ring-arc"
+                        cx="50"
+                        cy="50"
+                        r=RING_RADIUS
+                        stroke-width="10"
+                        fill="none"
+                        stroke-dasharray=format!("{:.3} {:.3}", ring.arc, ring.circumference)
+                        transform="rotate(-90 50 50)"
+                    ></circle>
+                </svg>
+                <figcaption class="ring-share">{volume.share}</figcaption>
+            </figure>
+            <span class="ring-name">{volume.name}</span>
+            <span class="mono">{volume.used}</span>
+            <span class="muted">{volume.free}</span>
+        </li>
     }
 }
 

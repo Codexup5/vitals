@@ -1,4 +1,4 @@
-//! The errors screen: the counters and the crash chart of a range, the event feed, the crash dumps. The range, the
+//! The errors screen: the counters and the crash chart of a range, the week's events, the crash dumps. The range, the
 //! feed filter and the feed page live in the address, so they survive a reload.
 
 use leptos::prelude::*;
@@ -10,13 +10,14 @@ use vitals_ipc::{
     RevealMinidumpArgs, command,
 };
 
-use super::widgets::{Eyebrow, Failure};
+use super::chart::AreaChartFigure;
+use super::widgets::{Empty, Eyebrow, Failure, Skeleton, SkeletonKind};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
 use crate::views::errors::{
-    CHART_HEIGHT, CHART_KINDS, CHART_WIDTH, CrashChart, DumpView, FeedView, OverviewView, Range,
-    TableRow, dump_view, feed_view, overview_view,
+    CHART_KINDS, CrashChart, DumpView, FeedView, OverviewView, Range, TableRow, dump_view,
+    feed_view, overview_view, week_from,
 };
 
 /// What the address holds: `?range=90d&kinds=crash,bsod&page=2`
@@ -88,7 +89,7 @@ pub fn ErrorsPage() -> impl IntoView {
         async move {
             let args = HealthEventsArgs {
                 kinds: kinds.iter().map(|kind| kind.as_str().to_owned()).collect(),
-                from: None,
+                from: Some(week_from(chrono::Local::now().date_naive())),
                 to: None,
                 page: page - 1,
             };
@@ -143,7 +144,13 @@ fn Overview(search: Memo<Search>, locale: Signal<Locale>) -> impl IntoView {
         {move || {
             let range = search.get().range;
             match overview_view(overview.get().as_ref(), range, locale.get()) {
-                OverviewView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                OverviewView::Loading => {
+                    view! {
+                        <Skeleton kind=SkeletonKind::Tiles(5) />
+                        <Skeleton kind=SkeletonKind::Block />
+                    }
+                        .into_any()
+                }
                 OverviewView::Error(message) => {
                     view! {
                         <Failure
@@ -154,16 +161,7 @@ fn Overview(search: Memo<Search>, locale: Signal<Locale>) -> impl IntoView {
                     }
                         .into_any()
                 }
-                OverviewView::Empty => {
-                    let texts = &locale.get().texts().errors;
-                    view! {
-                        <div class="notice">
-                            <h2>{texts.empty_title}</h2>
-                            <p>{texts.empty_hint}</p>
-                        </div>
-                    }
-                        .into_any()
-                }
+                OverviewView::Empty => view! { <Empty text=locale.get().texts().errors.empty_hint /> }.into_any(),
                 OverviewView::Ready { kpis, chart_title, chart, table } => {
                     view! {
                         <ul class="stats">
@@ -214,14 +212,14 @@ fn Minidumps(locale: Signal<Locale>) -> impl IntoView {
             {move || {
                 let texts = &locale.get().texts().errors;
                 match dump_view(dumps.get().as_ref(), locale.get()) {
-                    DumpView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                    DumpView::Loading => view! { <Skeleton kind=SkeletonKind::Rows(3) /> }.into_any(),
                     DumpView::Error(message) => {
                         view! {
                             <Failure message retry=locale.get().texts().common.retry on_retry=move || dumps.refetch() />
                         }
                             .into_any()
                     }
-                    DumpView::Empty(message) => view! { <p class="muted">{message}</p> }.into_any(),
+                    DumpView::Empty(message) => view! { <Empty text=message /> }.into_any(),
                     DumpView::Ready(rows) => {
                         view! {
                             <div class="table-card">
@@ -280,6 +278,7 @@ fn EventFeed(
     view! {
         <section class="section" aria-labelledby="event-feed-title">
             <h2 id="event-feed-title">{move || texts().feed_title}</h2>
+            <p class="muted">{move || texts().feed_hint}</p>
             <div class="toggles" role="group" aria-label=move || texts().feed_filter>
                 <button
                     type="button"
@@ -331,11 +330,11 @@ fn EventFeed(
                 let texts = &locale.texts().errors;
                 let common = &locale.texts().common;
                 match feed_view(events.get().as_ref(), !current.kinds.is_empty(), current.page, locale) {
-                    FeedView::Loading => view! { <div class="skeleton" aria-busy="true"></div> }.into_any(),
+                    FeedView::Loading => view! { <Skeleton kind=SkeletonKind::Rows(8) /> }.into_any(),
                     FeedView::Error(message) => {
                         view! { <Failure message retry=common.retry on_retry=move || events.refetch() /> }.into_any()
                     }
-                    FeedView::Empty(message) => view! { <p class="muted">{message}</p> }.into_any(),
+                    FeedView::Empty(message) => view! { <Empty text=message /> }.into_any(),
                     FeedView::Ready { rows, found, page, page_count, position } => {
                         view! {
                             <p class="muted">{found}</p>
@@ -399,17 +398,6 @@ fn EventFeed(
     }
 }
 
-/// Colour and texture together: a kind never reads by colour alone (the brief, §1 p.4).
-fn fill_of(kind: FeedKind) -> &'static str {
-    match kind {
-        FeedKind::Bsod => "url(#vitals-texture-bsod)",
-        FeedKind::Whea => "url(#vitals-texture-whea)",
-        FeedKind::GpuReset => "url(#vitals-texture-gpu-reset)",
-        FeedKind::AppCrash => "url(#vitals-texture-app-crash)",
-        _ => "url(#vitals-texture-crash)",
-    }
-}
-
 #[component]
 fn ChartFigure(
     title: &'static str,
@@ -419,10 +407,10 @@ fn ChartFigure(
 ) -> impl IntoView {
     let texts = &locale.texts().errors;
     let kinds = &locale.texts().kinds;
-    let has_any_crash = chart.has_any_crash;
-    let plot_left = chart.plot_left;
-    let plot_right = chart.plot_right;
-    let baseline_y = chart.baseline_y;
+    let CrashChart {
+        chart,
+        has_any_crash,
+    } = chart;
 
     view! {
         <figure class="card chart">
@@ -431,88 +419,7 @@ fn ChartFigure(
                 {(!has_any_crash).then(|| view! { <p class="muted">{texts.chart_calm}</p> })}
             </figcaption>
             <p class="muted">{texts.chart_axis}</p>
-            <ul class="legend" aria-label=texts.chart_legend>
-                {CHART_KINDS
-                    .iter()
-                    .map(|kind| {
-                        view! {
-                            <li>
-                                <svg class="swatch" viewBox="0 0 12 12" aria-hidden="true">
-                                    <rect width="12" height="12" rx="2" fill=fill_of(*kind)></rect>
-                                </svg>
-                                {kinds.of(*kind)}
-                            </li>
-                        }
-                    })
-                    .collect_view()}
-            </ul>
-            <svg class="plot" viewBox=format!("0 0 {CHART_WIDTH} {CHART_HEIGHT}") role="img" aria-label=title>
-                <ChartTextures />
-                {chart
-                    .ticks
-                    .into_iter()
-                    .map(|tick| {
-                        view! {
-                            <g>
-                                <line x1=plot_left x2=plot_right y1=tick.y y2=tick.y class="chart-grid"></line>
-                                <text
-                                    x=plot_left - 6.0
-                                    y=tick.y
-                                    class="chart-tick"
-                                    text-anchor="end"
-                                    dominant-baseline="middle"
-                                >
-                                    {tick.value}
-                                </text>
-                            </g>
-                        }
-                    })
-                    .collect_view()}
-                {chart
-                    .bars
-                    .into_iter()
-                    .map(|bar| {
-                        let x = bar.x;
-                        let width = bar.width;
-                        view! {
-                            <g>
-                                <title>{format!("{}: {}", bar.label, bar.total)}</title>
-                                <rect x=x y=0 width=width height=baseline_y class="chart-hit"></rect>
-                                {bar
-                                    .segments
-                                    .into_iter()
-                                    .map(|segment| {
-                                        view! {
-                                            <rect
-                                                x=x
-                                                y=segment.y
-                                                width=width
-                                                height=segment.height
-                                                fill=fill_of(segment.kind)
-                                            ></rect>
-                                        }
-                                    })
-                                    .collect_view()}
-                                {bar
-                                    .has_axis_label
-                                    .then(|| {
-                                        view! {
-                                            <text
-                                                x=bar.label_x
-                                                y=baseline_y + 18.0
-                                                class="chart-tick"
-                                                text-anchor="middle"
-                                            >
-                                                {bar.label.clone()}
-                                            </text>
-                                        }
-                                    })}
-                            </g>
-                        }
-                    })
-                    .collect_view()}
-                <line x1=plot_left x2=plot_right y1=baseline_y y2=baseline_y class="chart-axis"></line>
-            </svg>
+            <AreaChartFigure chart label=title />
             <details class="chart-table">
                 <summary>{texts.chart_table}</summary>
                 <div class="table-card">
@@ -545,44 +452,5 @@ fn ChartFigure(
                 </div>
             </details>
         </figure>
-    }
-}
-
-#[component]
-fn ChartTextures() -> impl IntoView {
-    view! {
-        <defs>
-            <pattern id="vitals-texture-crash" width="6" height="6" patternUnits="userSpaceOnUse">
-                <rect width="6" height="6" class="fill-crash"></rect>
-            </pattern>
-            <pattern
-                id="vitals-texture-bsod"
-                width="6"
-                height="6"
-                patternUnits="userSpaceOnUse"
-                patternTransform="rotate(45)"
-            >
-                <rect width="6" height="6" class="fill-bsod"></rect>
-                <rect width="2" height="6" class="fill-stripe"></rect>
-            </pattern>
-            <pattern
-                id="vitals-texture-whea"
-                width="6"
-                height="6"
-                patternUnits="userSpaceOnUse"
-                patternTransform="rotate(-45)"
-            >
-                <rect width="6" height="6" class="fill-whea"></rect>
-                <rect width="2" height="6" class="fill-stripe"></rect>
-            </pattern>
-            <pattern id="vitals-texture-gpu-reset" width="6" height="6" patternUnits="userSpaceOnUse">
-                <rect width="6" height="6" class="fill-gpu-reset"></rect>
-                <circle cx="3" cy="3" r="1.2" class="fill-stripe"></circle>
-            </pattern>
-            <pattern id="vitals-texture-app-crash" width="6" height="6" patternUnits="userSpaceOnUse">
-                <rect width="6" height="6" class="fill-app-crash"></rect>
-                <rect width="6" height="2" class="fill-stripe"></rect>
-            </pattern>
-        </defs>
     }
 }

@@ -11,6 +11,7 @@
 //! label of its button, carries the meaning.
 
 use leptos::prelude::*;
+use vitals_ipc::Section;
 
 /// The icons of the window
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +128,22 @@ impl Icon {
                 "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
             ],
         }
+    }
+}
+
+/// The icon of a section: the sidebar and the tile of its module draw the same one
+pub const fn icon_of(section: Section) -> Icon {
+    match section {
+        Section::Overview => Icon::Overview,
+        Section::Errors => Icon::Errors,
+        Section::Disks => Icon::Disks,
+        Section::Runners => Icon::Runners,
+        Section::Sensors => Icon::Sensors,
+        Section::Startup => Icon::Startup,
+        Section::Updates => Icon::Updates,
+        Section::Network => Icon::Network,
+        Section::Optimize => Icon::Optimize,
+        Section::Settings => Icon::Settings,
     }
 }
 

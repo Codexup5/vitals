@@ -6,6 +6,7 @@ pub mod disks;
 pub mod errors;
 pub mod network;
 pub mod optimize;
+pub mod overview;
 pub mod runners;
 pub mod sensors;
 pub mod services;

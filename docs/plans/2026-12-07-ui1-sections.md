@@ -310,7 +310,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
 
 ## Steps
 
-- [ ] **1 One chart builder over the area chart** (D2)
+- [x] **1 One chart builder over the area chart** (D2)
   - Files: `crates/vitals-ui/src/views/chart.rs` — Plot, SeriesInput, ChartInput and area_chart filling part 1's
     AreaChart; nice_ceiling moved here with its cases; the case of D2; `crates/vitals-ui/src/views/errors.rs` —
     nice_ceiling deleted, its users import it from chart; `crates/vitals-ui/src/views/network.rs` — nice_ceiling
@@ -319,7 +319,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::chart`
   - Commit: `feat(ui): one chart builder for the area charts`
-- [ ] **2 The overview tiles as data** (D3, D4)
+- [x] **2 The overview tiles as data** (D3, D4)
   - Files: `crates/vitals-ui/src/views/overview.rs` — create: TileView (Loading, Error, Empty, Ready with reading,
     hint, tone), one builder per module from its answer, overview_view over the tiles (Loading when all load, Error
     when all failed, Partial with the failed count, Ready), runners tile dropped on a false presence; cases of every
@@ -331,7 +331,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::overview`
   - Commit: `feat(ui): the overview tiles view model`
-- [ ] **3 The overview screen** (D3, D4, D14)
+- [x] **3 The overview screen** (D3, D4, D14)
   - Files: `crates/vitals-ui/src/ui/overview.rs` — OverviewPage under its heading: a tile per module as an `a href`
     to its section with its Glyph, title, reading, hint and Tag, a LocalResource per command, the sensors tile on the
     2 s interval, the five states with Skeleton, Empty and Failure; `crates/vitals-ui/src/ui/icons.rs` — one pub
@@ -342,7 +342,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::overview`
   - Commit: `feat(ui): the overview of eight tiles`
-- [ ] **4 Errors: the area chart and the week's table** (D2, D3, D9)
+- [x] **4 Errors: the area chart and the week's table** (D2, D3, D9)
   - Files: `crates/vitals-ui/src/views/errors.rs` — the chart of the range through area_chart, week_from with its
     case, the bar chart model, its constants and its cases deleted; `crates/vitals-ui/src/ui/errors.rs` —
     AreaChartFigure in place of the bars and ChartTextures, the week's events in the table (from = week_from of
@@ -352,7 +352,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::errors`, `cargo test -p vitals-ui --locked views::chart`
   - Commit: `feat(ui): errors as an area chart and the week's events`
-- [ ] **5 Disks: rings per volume** (D3, D10)
+- [x] **5 Disks: rings per volume** (D3, D10)
   - Files: `crates/vitals-ui/src/views/disks.rs` — Ring and ring_of with the cases of D10, VolumeRow carries its ring;
     `crates/vitals-ui/src/ui/disks.rs` — the volumes as rings (--size-ring), the drives in the table with health
     pills, the five states; `crates/vitals-ui/src/ui/cleanup.rs` — the confirmation in ConfirmDialog (tone danger) in
@@ -361,7 +361,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::disks`, `cargo test -p vitals-ui --locked views::cleanup`
   - Commit: `feat(ui): disks as rings with a dialog cleanup confirm`
-- [ ] **6 Sensors tiles as data** (D2, D11)
+- [x] **6 Sensors tiles as data** (D2, D11)
   - Files: `crates/vitals-ui/src/views/sensors.rs` — SensorTile and sensor_tiles beside the old chart model: a tile
     per metric of D11 with its value, tone and an AreaChart of the span through area_chart, the fans tile; cases for a
     PC with and without a GPU and without LibreHardwareMonitor; `crates/vitals-ui/src/texts.rs` — the tile titles, RU
@@ -369,7 +369,7 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::sensors`
   - Commit: `feat(ui): the sensor tiles view model`
-- [ ] **7 The sensors screen of tiles** (D1, D3, D11)
+- [x] **7 The sensors screen of tiles** (D1, D3, D11)
   - Files: `crates/vitals-ui/src/ui/sensors.rs` — the span switch over a grid of tiles each with AreaChartFigure, the
     readings in tables, the five states; `crates/vitals-ui/src/views/sensors.rs` — the two-line chart model, Metric,
     the imports of network's chart pieces and their cases deleted; `crates/vitals-ui/styles/_sensors.scss` — the tile
@@ -378,14 +378,14 @@ views of errors beyond keeping their switch; deleting the per-kind colour tokens
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::sensors`
   - Commit: `feat(ui): sensors as tiles with their history`
-- [ ] **8 Network cards as data** (D2, D12)
+- [x] **8 Network cards as data** (D2, D12)
   - Files: `crates/vitals-ui/src/views/network.rs` — the figure cards (internet, gateway with an AreaChart of the day
     through area_chart, speed, link), the adapter and device cards beside the old model; cases for no samples, no
     gateway, a lost probe, a random MAC; `crates/vitals-ui/src/texts.rs` — the card titles, RU and EN
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked views::network`
   - Commit: `feat(ui): the network cards view model`
-- [ ] **9 The network screen of cards** (D1, D3, D12)
+- [x] **9 The network screen of cards** (D1, D3, D12)
   - Files: `crates/vitals-ui/src/ui/network.rs` — the figure cards with AreaChartFigure, the speed card, the adapter
     and device card grids, the samples table in a details, the five states; `crates/vitals-ui/src/views/network.rs` —
     LatencyChart, latency_chart, Tick, TimeLabel, Point, Stretch, stretches_of, the plot constants and their cases

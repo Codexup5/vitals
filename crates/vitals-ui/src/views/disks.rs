@@ -378,13 +378,39 @@ pub struct Kpi {
     pub hint: Option<&'static str>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The radius of a ring in its 100 by 100 view box
+pub const RING_RADIUS: f64 = 42.0;
+/// The length of the whole circle of a ring: 2 pi r
+pub const RING_CIRCUMFERENCE: f64 = std::f64::consts::TAU * RING_RADIUS;
+
+/// The geometry of a ring: a circle of `RING_RADIUS` whose filled arc starts at 12 o'clock (`stroke-dasharray` is
+/// "arc circumference")
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ring {
+    pub arc: f64,
+    pub circumference: f64,
+}
+
+/// The ring of a volume used by this share: 0 is an empty circle, 100 a full one
+pub fn ring_of(used_percent: u8) -> Ring {
+    Ring {
+        arc: f64::from(used_percent.min(100)) / 100.0 * RING_CIRCUMFERENCE,
+        circumference: RING_CIRCUMFERENCE,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct VolumeRow {
     pub letter: String,
     pub name: String,
     pub used: String,
     pub free: String,
     pub used_percent: u8,
+    pub ring: Ring,
+    /// The words in the centre of the ring: the state is never colour alone
+    pub share: String,
+    /// What a screen reader says of the whole ring
+    pub label: String,
 }
 
 /// The tone of the health tag: the word always comes with it, the tone only repeats it
@@ -418,10 +444,12 @@ pub struct DriveRow {
     pub hours: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum DisksView {
     Loading,
     Error(&'static str),
+    /// No volume and no drive answered: nothing to draw
+    Empty,
     Ready {
         kpis: Vec<Kpi>,
         volumes: Vec<VolumeRow>,
@@ -481,19 +509,24 @@ fn percent(part: u64, whole: u64) -> u8 {
 fn volume_row(volume: &Volume, locale: Locale) -> VolumeRow {
     let texts = &locale.texts().disks;
     let used = volume.total_bytes.saturating_sub(volume.free_bytes);
+    let used_percent = percent(used, volume.total_bytes);
+    let name = if volume.label.is_empty() {
+        format!("{}:", volume.letter)
+    } else {
+        format!("{}: {}", volume.letter, volume.label)
+    };
     VolumeRow {
         letter: volume.letter.clone(),
-        name: if volume.label.is_empty() {
-            format!("{}:", volume.letter)
-        } else {
-            format!("{}: {}", volume.letter, volume.label)
-        },
+        label: (texts.ring_label)(&name, used_percent),
+        share: (texts.ring_share)(used_percent),
+        ring: ring_of(used_percent),
+        name,
         used: (texts.volume_used)(
             &format::bytes(used, locale),
             &format::bytes(volume.total_bytes, locale),
         ),
         free: (texts.volume_free)(&format::bytes(volume.free_bytes, locale)),
-        used_percent: percent(used, volume.total_bytes),
+        used_percent,
     }
 }
 
@@ -540,6 +573,9 @@ pub fn disks_view(
         Some(Err(error)) => return DisksView::Error(error.text(locale)),
         Some(Ok(overview)) => overview,
     };
+    if overview.volumes.is_empty() && overview.physical_disks.is_empty() {
+        return DisksView::Empty;
+    }
     let texts = &locale.texts().disks;
     let missing = locale.texts().common.missing;
     let system = overview
@@ -833,5 +869,32 @@ mod tests {
         assert_eq!(value("after"), "309.0 GB");
         assert_eq!(value("notScanned"), "500.0 GB");
         assert_eq!(volumes[0].used_percent, 70);
+        assert_eq!(volumes[0].share, "70 %");
+        assert_eq!(volumes[0].label, "C: · 70 % used");
+        assert_eq!(volumes[0].ring, ring_of(70));
+    }
+
+    #[test]
+    fn a_ring_fills_its_share_of_the_circle_from_twelve_oclock() {
+        let close = |left: f64, right: f64| (left - right).abs() < 1e-3;
+        assert!(close(ring_of(0).arc, 0.0));
+        assert!(close(ring_of(50).arc, 131.947));
+        assert!(close(ring_of(100).arc, 263.894));
+        assert!(close(ring_of(50).circumference, 263.894));
+        assert!(close(ring_of(200).arc, 263.894));
+    }
+
+    #[test]
+    fn no_volume_and_no_drive_is_the_empty_state() {
+        let overview = DisksOverview {
+            volumes: vec![],
+            physical_disks: vec![],
+            scan: None,
+        };
+        assert_eq!(
+            disks_view(Some(&Ok(overview)), None, "C", Locale::En),
+            DisksView::Empty
+        );
+        assert_eq!(disks_view(None, None, "C", Locale::En), DisksView::Loading);
     }
 }

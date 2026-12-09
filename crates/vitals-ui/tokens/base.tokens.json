@@ -707,6 +707,24 @@
         "value": 48,
         "unit": "px"
       }
+    },
+    "tile-min": {
+      "$value": {
+        "value": 200,
+        "unit": "px"
+      }
+    },
+    "ring": {
+      "$value": {
+        "value": 96,
+        "unit": "px"
+      }
+    },
+    "tile-chart": {
+      "$value": {
+        "value": 64,
+        "unit": "px"
+      }
     }
   }
 }
