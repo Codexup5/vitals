@@ -53,3 +53,24 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
       - run: cargo xtask commits "origin/${{ github.base_ref }}..HEAD"
+
+  # separate from verify, so a slow release build does not hold the quick gates
+  budgets:
+    if: ${{ github.event_name == 'pull_request' }}
+    needs: commits
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      # the PC runner keeps the Rust build between jobs: checkout cleans ignored files, target/ included
+      - run: echo "CARGO_TARGET_DIR=$RUNNER_TOOL_CACHE/vitals-target" >> "$GITHUB_ENV"
+      - name: WebAssembly target, Trunk and the Tauri CLI
+        run: |
+          rustup target add wasm32-unknown-unknown
+          trunk --version || cargo install trunk --version 0.21.14 --locked
+          cargo tauri --version || cargo install tauri-cli --version ^2 --locked
+      - run: cargo tauri build -- --locked
+      - run: cargo xtask budgets

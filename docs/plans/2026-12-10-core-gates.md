@@ -272,7 +272,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - Size: small
   - Check: `cargo test -p xtask --locked budgets`
   - Commit: `feat(xtask): fail release artifacts over their size budgets`
-- [ ] **9 Run the budgets on every pull request** (D7)
+- [x] **9 Run the budgets on every pull request** (D7)
   - Files: `.github/workflows/ci.yml` — the budgets job by D7
   - Executor: session
   - After: 8
