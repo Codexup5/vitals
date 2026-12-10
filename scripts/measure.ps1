@@ -54,7 +54,7 @@ function Get-Tree([int]$RootId) {
         }
         $i++
     }
-    return $ids
+    return ,$ids
 }
 
 function Stop-Tree([int]$RootId) {
@@ -77,69 +77,83 @@ function Wait-Window([int]$ProcessId) {
 
 function Verdict([double]$Value, [double]$Budget) { if ($Value -le $Budget) { 'within' } else { 'over' } }
 
-Write-Output "Vitals measure: $Exe"
-Write-Output ''
-Write-Output "Start (process start -> main window), $Runs run(s):"
-$times = @()
-for ($run = 1; $run -le $Runs; $run++) {
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    $process = Start-Process -FilePath $Exe -PassThru
-    $shown = Wait-Window $process.Id
-    $ms = $clock.ElapsedMilliseconds
-    Stop-Tree $process.Id
-    if (-not $shown) {
-        Write-Output "  run ${run}: no window within $WindowTimeoutMs ms"
-        continue
-    }
-    $label = if ($run -eq 1) { 'cold' } else { '' }
-    Write-Output ("  run {0}: {1} ms {2}" -f $run, $ms, $label).TrimEnd()
-    $times += $ms
-    Start-Sleep -Seconds 1
-}
-if ($times.Count -gt 0) {
-    $cold = $times[0]
-    $sorted = @($times | Sort-Object)
-    $median = $sorted[[int][Math]::Floor(($sorted.Count - 1) / 2)]
-    Write-Output ("  cold {0} ms, budget {1} ms: {2}" -f $cold, $StartBudgetMs, (Verdict $cold $StartBudgetMs))
-    Write-Output ("  median {0} ms" -f $median)
-}
-
-Write-Output ''
-Write-Output "Idle (after $SettleSeconds s, CPU over $CpuSeconds s):"
-$process = Start-Process -FilePath $Exe -PassThru
 try {
-    if (-not (Wait-Window $process.Id)) { Write-Output "  no window within $WindowTimeoutMs ms" }
-    Start-Sleep -Seconds $SettleSeconds
-    $ids = Get-Tree $process.Id
-    $before = 0.0
-    foreach ($id in $ids) {
-        $p = Get-Process -Id $id -ErrorAction SilentlyContinue
-        if ($p) { $before += $p.TotalProcessorTime.TotalMilliseconds }
-    }
-    Start-Sleep -Seconds $CpuSeconds
-    $after = 0.0
-    foreach ($id in $ids) {
-        $p = Get-Process -Id $id -ErrorAction SilentlyContinue
-        if ($p) { $after += $p.TotalProcessorTime.TotalMilliseconds }
-    }
-    $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property IDProcess, WorkingSetPrivate
-    $private = 0.0
-    $own = 0.0
-    foreach ($row in $perf) {
-        if ($ids.Contains([int]$row.IDProcess)) {
-            $private += $row.WorkingSetPrivate
-            if ($row.IDProcess -eq $process.Id) { $own = $row.WorkingSetPrivate }
+    Write-Output "Vitals measure: $Exe"
+    Write-Output ''
+    Write-Output "Start (process start -> main window), $Runs run(s):"
+    $times = @()
+    $cold = $null
+    for ($run = 1; $run -le $Runs; $run++) {
+        $process = $null
+        try {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $process = Start-Process -FilePath $Exe -PassThru
+            $shown = Wait-Window $process.Id
+            $ms = $clock.ElapsedMilliseconds
         }
+        finally {
+            if ($process) { Stop-Tree $process.Id }
+        }
+        if (-not $shown) {
+            Write-Output "  run ${run}: no window within $WindowTimeoutMs ms"
+            continue
+        }
+        $label = ''
+        if ($run -eq 1) { $cold = $ms; $label = 'cold' }
+        Write-Output ("  run {0}: {1} ms {2}" -f $run, $ms, $label).TrimEnd()
+        $times += $ms
+        Start-Sleep -Seconds 1
     }
-    $privateMb = $private / 1e6
-    $cpuMs = $after - $before
-    $cpuPercent = $cpuMs / ($CpuSeconds * 1000.0 * [Environment]::ProcessorCount) * 100
-    Write-Output ("  processes: {0}" -f $ids.Count)
-    Write-Output ("  private working set, all: {0:N1} MB, budget {1} MB: {2}" -f $privateMb, $PrivateBudgetMb, (Verdict $privateMb $PrivateBudgetMb))
-    Write-Output ("  private working set, vitals.exe: {0:N1} MB" -f ($own / 1e6))
-    Write-Output ("  CPU: {0:N0} ms = {1:N3} % of {2} cores, budget {3} %: {4}" -f $cpuMs, $cpuPercent, [Environment]::ProcessorCount, $CpuBudgetPercent, (Verdict $cpuPercent $CpuBudgetPercent))
+    if ($null -ne $cold) {
+        Write-Output ("  cold {0} ms, budget {1} ms: {2}" -f $cold, $StartBudgetMs, (Verdict $cold $StartBudgetMs))
+    }
+    if ($times.Count -gt 0) {
+        $sorted = @($times | Sort-Object)
+        $median = $sorted[[int][Math]::Floor(($sorted.Count - 1) / 2)]
+        Write-Output ("  median {0} ms" -f $median)
+    }
+
+    Write-Output ''
+    Write-Output "Idle (after $SettleSeconds s, CPU over $CpuSeconds s):"
+    $process = $null
+    try {
+        $process = Start-Process -FilePath $Exe -PassThru
+        if (-not (Wait-Window $process.Id)) { Write-Output "  no window within $WindowTimeoutMs ms" }
+        Start-Sleep -Seconds $SettleSeconds
+        $ids = Get-Tree $process.Id
+        $before = 0.0
+        foreach ($id in $ids) {
+            $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+            if ($p) { $before += $p.TotalProcessorTime.TotalMilliseconds }
+        }
+        Start-Sleep -Seconds $CpuSeconds
+        $after = 0.0
+        foreach ($id in $ids) {
+            $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+            if ($p) { $after += $p.TotalProcessorTime.TotalMilliseconds }
+        }
+        $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property IDProcess, WorkingSetPrivate
+        $private = 0.0
+        $own = 0.0
+        foreach ($row in $perf) {
+            if ($ids.Contains([int]$row.IDProcess)) {
+                $private += $row.WorkingSetPrivate
+                if ($row.IDProcess -eq $process.Id) { $own = $row.WorkingSetPrivate }
+            }
+        }
+        $privateMb = $private / 1e6
+        $cpuMs = $after - $before
+        $cpuPercent = $cpuMs / ($CpuSeconds * 1000.0 * [Environment]::ProcessorCount) * 100
+        Write-Output ("  processes: {0}" -f $ids.Count)
+        Write-Output ("  private working set, all: {0:N1} MB, budget {1} MB: {2}" -f $privateMb, $PrivateBudgetMb, (Verdict $privateMb $PrivateBudgetMb))
+        Write-Output ("  private working set, vitals.exe: {0:N1} MB" -f ($own / 1e6))
+        Write-Output ("  CPU: {0:N0} ms = {1:N3} % of {2} cores, budget {3} %: {4}" -f $cpuMs, $cpuPercent, [Environment]::ProcessorCount, $CpuBudgetPercent, (Verdict $cpuPercent $CpuBudgetPercent))
+    }
+    finally {
+        if ($process) { Stop-Tree $process.Id }
+    }
 }
-finally {
-    Stop-Tree $process.Id
+catch {
+    Write-Output "Measure stopped: $($_.Exception.Message)"
 }
 exit 0
