@@ -181,7 +181,7 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
 fn start_local_api(live_sensors: std::sync::Arc<sensors::LiveSensors>) {
     let sources = local_api::server::Sources {
         sensors: live_sensors,
-        start_sampler: sensors::start_live,
+        start_sampler: sensors::windows::start_live,
         volumes: vitals_win::disks::volumes,
         version: env!("CARGO_PKG_VERSION"),
     };
@@ -388,6 +388,20 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
     }
 }
 
+/// A scan of the network, kept in the database; a failure is logged, the next scan tries again.
+pub(crate) fn store_devices(db_path: &Path) {
+    #[cfg(windows)]
+    let seen = network::windows::scan();
+    #[cfg(not(windows))]
+    let seen: Vec<network::devices::Seen> = Vec::new();
+    let stored = Storage::open(db_path)
+        .and_then(|mut storage| storage.put_seen(&seen, Utc::now().timestamp()));
+    match stored {
+        Ok(()) => tracing::info!("network scan: {} devices", seen.len()),
+        Err(error) => tracing::warn!("the network scan was not saved: {error}"),
+    }
+}
+
 /// Measures the way out every five minutes, as the collector counts events: the network chart needs no open window.
 /// Every hour it also looks for the devices of the network, so a new one shows up without a click.
 fn start_network_sampler(data_dir: PathBuf, devices: std::sync::Arc<network::devices::DevicesJob>) {
@@ -409,12 +423,12 @@ fn start_network_sampler(data_dir: PathBuf, devices: std::sync::Arc<network::dev
             let mut round = 0_u32;
             loop {
                 if round.is_multiple_of(SCAN_EVERY) {
-                    devices.run_once(|| network::devices::scan_and_store(&db_path));
+                    devices.run_once(|| store_devices(&db_path));
                 }
                 round = round.wrapping_add(1);
                 let now = Utc::now().timestamp();
                 #[cfg(windows)]
-                if let Some(sample) = network::sample(now)
+                if let Some(sample) = network::windows::sample(now)
                     && let Err(error) = storage.put_net_sample(&sample)
                 {
                     tracing::warn!("the network sample was not saved: {error}");

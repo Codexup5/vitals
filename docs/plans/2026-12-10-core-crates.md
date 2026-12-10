@@ -184,7 +184,7 @@ before the merge.
   - Executor: implementer
   - Check: `cargo test -p vitals-core --locked`, `cargo test -p vitals-win --locked`, `cargo test -p vitals --test layers --locked`
   - Commit: `refactor(core): move trust, disks and runners into the crates`
-- [ ] **7 Seam the network and sensors Windows calls** (D2, D6)
+- [x] **7 Seam the network and sensors Windows calls** (D2, D6)
   - Files: `src-tauri/src/` — network::kind_of, network::adapters, network::sample and network::devices::scan move
     into network/windows.rs (pub, same bodies); network::devices::scan_and_store, which opens the database, moves to
     lib.rs as store_devices(db_path) for the network sampler and the devices_scan command; sensors::start_live moves

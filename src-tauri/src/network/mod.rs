@@ -9,7 +9,7 @@ pub mod windows;
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
-pub use vitals_ipc::{Adapter, AdapterKind, NetSample, Probe};
+pub use vitals_ipc::{Adapter, AdapterKind, Probe};
 
 /// The internet end of the measurement: Cloudflare's resolver answers ICMP from everywhere. Only pings go there, no data
 pub const INTERNET_HOST: Ipv4Addr = Ipv4Addr::new(1, 1, 1, 1);
@@ -102,36 +102,6 @@ pub fn burst(
         round_trips.push(ping(host));
     }
     probe_of(&round_trips)
-}
-
-#[cfg(windows)]
-pub fn kind_of(if_type: u32) -> AdapterKind {
-    match windows::is_ethernet(if_type) {
-        Some(true) => AdapterKind::Ethernet,
-        Some(false) => AdapterKind::Wifi,
-        None => AdapterKind::Other,
-    }
-}
-
-/// The adapters that lead out of this PC.
-#[cfg(windows)]
-pub fn adapters() -> Vec<Adapter> {
-    ways_out(&windows::adapters(), kind_of)
-}
-
-/// One sample: a burst to the gateway of the first way out, and one to the internet host.
-#[cfg(windows)]
-pub fn sample(now: i64) -> Option<NetSample> {
-    let pinger = windows::Pinger::open()?;
-    let ping = |host| pinger.ping(host, TIMEOUT);
-    let gateway = adapters()
-        .into_iter()
-        .find_map(|adapter| adapter.gateway?.parse::<Ipv4Addr>().ok());
-    Some(NetSample {
-        time: now,
-        gateway: gateway.map(|gateway| burst(&ping, gateway, &std::thread::sleep)),
-        internet: burst(&ping, INTERNET_HOST, &std::thread::sleep),
-    })
 }
 
 #[cfg(test)]

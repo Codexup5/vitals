@@ -144,7 +144,7 @@ impl PanelTools {
         let since = chrono::Utc::now().timestamp() - 24 * 60 * 60;
         let samples = self.open()?.net_samples_since(since).map_err(text)?;
         Ok(json!({
-            "adapters": crate::network::adapters(),
+            "adapters": crate::network::windows::adapters_out(),
             "internetHost": crate::network::INTERNET_HOST.to_string(),
             "latest": samples.last(),
             "samplesToday": samples.len(),

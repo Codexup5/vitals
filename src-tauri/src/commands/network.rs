@@ -16,7 +16,7 @@ fn overview_of(state: &AppState) -> Result<NetworkOverview, CommandError> {
     let since = chrono::Utc::now().timestamp() - DAY_SECONDS;
     Ok(NetworkOverview {
         #[cfg(windows)]
-        adapters: network::adapters(),
+        adapters: network::windows::adapters_out(),
         #[cfg(not(windows))]
         adapters: Vec::new(),
         samples: open(state)?.net_samples_since(since)?,
@@ -34,7 +34,7 @@ pub fn network_overview(state: State<'_, AppState>) -> Result<NetworkOverview, C
 #[tauri::command(async)]
 pub fn network_probe(state: State<'_, AppState>) -> Result<NetworkOverview, CommandError> {
     #[cfg(windows)]
-    if let Some(sample) = network::sample(chrono::Utc::now().timestamp()) {
+    if let Some(sample) = network::windows::sample(chrono::Utc::now().timestamp()) {
         open(&state)?.put_net_sample(&sample)?;
     }
     overview_of(&state)
@@ -82,7 +82,7 @@ pub fn devices_scan(state: State<'_, AppState>) -> bool {
     std::thread::Builder::new()
         .name("devices".to_owned())
         .spawn(move || {
-            job.run_once(|| network::devices::scan_and_store(&db_path));
+            job.run_once(|| crate::store_devices(&db_path));
         })
         .map_err(|error| tracing::error!("the devices scan did not start: {error}"))
         .is_ok()

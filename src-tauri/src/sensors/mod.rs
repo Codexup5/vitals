@@ -234,30 +234,6 @@ impl LiveSensors {
     }
 }
 
-/// Starts the live sampler on a thread of its own unless one runs; it ends when the screen stops asking.
-#[cfg(windows)]
-pub fn start_live(live: &Arc<LiveSensors>) {
-    if !live.claim_start() {
-        return;
-    }
-    let job = Arc::clone(live);
-    let spawned = std::thread::Builder::new()
-        .name("sensors-live".to_owned())
-        .spawn(move || {
-            let reader = windows::Reader::open();
-            std::thread::sleep(FIRST_INTERVAL);
-            run_live(
-                &job,
-                || reader.read(chrono::Utc::now().timestamp()),
-                std::thread::sleep,
-            );
-        });
-    if let Err(error) = spawned {
-        tracing::error!("the live sensors did not start: {error}");
-        live.release();
-    }
-}
-
 /// The live sampler: a reading every step until the screen stops asking.
 pub fn run_live(
     live: &LiveSensors,

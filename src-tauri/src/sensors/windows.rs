@@ -6,6 +6,7 @@
 )]
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use windows::Win32::Foundation::ERROR_SUCCESS;
@@ -17,7 +18,10 @@ use windows::Win32::System::Performance::{
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows::core::{HSTRING, PCWSTR};
 
-use super::{CpuCounters, GpuReading, NVIDIA_SMI_FIELDS, SensorReading, cpu_of, gpus_of, lhm};
+use super::{
+    CpuCounters, FIRST_INTERVAL, GpuReading, LiveSensors, NVIDIA_SMI_FIELDS, SensorReading, cpu_of,
+    gpus_of, lhm, run_live,
+};
 use vitals_win::process::output;
 use vitals_win::system::memory_status;
 
@@ -206,5 +210,28 @@ impl Reader {
             fans: monitor.fans,
             has_lhm,
         }
+    }
+}
+
+/// Starts the live sampler on a thread of its own unless one runs; it ends when the screen stops asking.
+pub fn start_live(live: &Arc<LiveSensors>) {
+    if !live.claim_start() {
+        return;
+    }
+    let job = Arc::clone(live);
+    let spawned = std::thread::Builder::new()
+        .name("sensors-live".to_owned())
+        .spawn(move || {
+            let reader = Reader::open();
+            std::thread::sleep(FIRST_INTERVAL);
+            run_live(
+                &job,
+                || reader.read(chrono::Utc::now().timestamp()),
+                std::thread::sleep,
+            );
+        });
+    if let Err(error) = spawned {
+        tracing::error!("the live sensors did not start: {error}");
+        live.release();
     }
 }

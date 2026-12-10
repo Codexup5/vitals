@@ -19,8 +19,10 @@ use windows::Win32::Networking::WinSock::{
     SOCKADDR_IN, SOCKET_ADDRESS, WSADATA, WSAStartup, socklen_t,
 };
 
-use super::RawAdapter;
-use super::devices::Neighbor;
+use vitals_ipc::{Adapter, AdapterKind, NetSample};
+
+use super::devices::{Neighbor, Seen, is_device, subnet_hosts};
+use super::{INTERNET_HOST, RawAdapter, TIMEOUT, burst, ways_out};
 
 /// `IF_TYPE_ETHERNET_CSMACD` and `IF_TYPE_IEEE80211`
 const ETHERNET: u32 = 6;
@@ -259,4 +261,90 @@ pub fn host_name(ip: Ipv4Addr) -> Option<String> {
         .unwrap_or(name.len());
     let name = String::from_utf16_lossy(&name[..length]);
     (!name.is_empty() && name != ip.to_string()).then_some(name)
+}
+
+pub fn kind_of(if_type: u32) -> AdapterKind {
+    match is_ethernet(if_type) {
+        Some(true) => AdapterKind::Ethernet,
+        Some(false) => AdapterKind::Wifi,
+        None => AdapterKind::Other,
+    }
+}
+
+/// The adapters that lead out of this PC.
+pub fn adapters_out() -> Vec<Adapter> {
+    ways_out(&adapters(), kind_of)
+}
+
+/// One sample: a burst to the gateway of the first way out, and one to the internet host.
+pub fn sample(now: i64) -> Option<NetSample> {
+    let pinger = Pinger::open()?;
+    let ping = |host| pinger.ping(host, TIMEOUT);
+    let gateway = adapters_out()
+        .into_iter()
+        .find_map(|adapter| adapter.gateway?.parse::<Ipv4Addr>().ok());
+    Some(NetSample {
+        time: now,
+        gateway: gateway.map(|gateway| burst(&ping, gateway, &std::thread::sleep)),
+        internet: burst(&ping, INTERNET_HOST, &std::thread::sleep),
+    })
+}
+
+/// Sweeps the subnet of the way out and reads who answered: this PC first, then its neighbours with their names.
+pub fn scan() -> Vec<Seen> {
+    let Some(adapter) = adapters()
+        .into_iter()
+        .find(|adapter| adapter.gateway.is_some() && adapter.address.is_some())
+    else {
+        return Vec::new();
+    };
+    let (Some(address), Some(prefix_len)) = (adapter.address, adapter.prefix_len) else {
+        return Vec::new();
+    };
+    let hosts = subnet_hosts(address, prefix_len);
+    // A reply is not needed: the echo makes Windows resolve the MAC, which lands in the neighbour cache
+    std::thread::scope(|scope| {
+        for chunk in hosts.chunks(hosts.len().div_ceil(32).max(1)) {
+            scope.spawn(move || {
+                let Some(pinger) = Pinger::open() else { return };
+                for host in chunk {
+                    pinger.ping(*host, std::time::Duration::from_millis(400));
+                }
+            });
+        }
+    });
+    let neighbors: Vec<Neighbor> = neighbors(adapter.if_index)
+        .into_iter()
+        .filter(|neighbor| is_device(neighbor, address, prefix_len))
+        .collect();
+    let names: Vec<Option<String>> = std::thread::scope(|scope| {
+        let lookups: Vec<_> = neighbors
+            .iter()
+            .map(|neighbor| scope.spawn(move || host_name(neighbor.ip)))
+            .collect();
+        lookups
+            .into_iter()
+            .map(|lookup| lookup.join().ok().flatten())
+            .collect()
+    });
+    let mut seen: Vec<Seen> = adapter
+        .mac
+        .map(|mac| Seen {
+            mac,
+            ip: address,
+            name: std::env::var("COMPUTERNAME").ok(),
+        })
+        .into_iter()
+        .collect();
+    seen.extend(
+        neighbors
+            .into_iter()
+            .zip(names)
+            .map(|(neighbor, name)| Seen {
+                mac: neighbor.mac,
+                ip: neighbor.ip,
+                name,
+            }),
+    );
+    seen
 }
