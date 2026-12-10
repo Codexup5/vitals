@@ -256,7 +256,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - Risk: critical — permissions: the window loses every command the capability does not grant
   - Check: `cargo test -p xtask --locked permissions`, `cargo test -p vitals --test capabilities --locked`
   - Commit: `fix(core): grant each command its own permission`
-- [ ] **7 Probe the size budgets** (D6)
+- [x] **7 Probe the size budgets** (D6)
   - Files: `xtask/src/budgets.rs` — create: the constants, the type and the signatures of D6, stubs returning empty or
     the input unchanged, and the probes of D6 as table tests; `xtask/src/main.rs` — the module and the budgets task by
     D6, in the usage text and the module doc; `xtask/Cargo.toml` — the description names the permission check and the

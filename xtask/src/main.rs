@@ -4,10 +4,13 @@
 //! - `tokens` builds `styles/_tokens.scss` from the DTCG data
 //! - `check` fails on a stale `_tokens.scss`, a design rule or a style rule: the design gates of the kit, in Rust, and
 //!   on a command that the contract, the handler, the build script and the capability of the window do not agree on
+//! - `budgets` checks the size of the release executable, the installer and the WebAssembly module against their
+//!   budgets, after `cargo tauri build`; it is not part of `check`
 //! - `commits <range>` checks the commit headers of a range, `origin/main..HEAD` by default
 //! - `header <text>` checks one header, the title of a pull request
 //! - `oui <oui.csv>` rebuilds `crates/vitals-core/data/oui.tsv` from the IEEE registry of MAC prefixes
 
+mod budgets;
 mod commits;
 mod oui;
 mod permissions;
@@ -104,6 +107,58 @@ fn command_permissions() -> Result<Vec<String>, String> {
     )
 }
 
+fn size_of(path: &Path) -> Option<u64> {
+    fs::metadata(path).ok().map(|meta| meta.len())
+}
+
+fn budgets() -> Result<Vec<String>, String> {
+    let shell = root().join("src-tauri");
+    let path = shell.join("tauri.conf.json");
+    let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let config: serde_json::Value =
+        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    let field = |name: &str| {
+        config
+            .get(name)
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| format!("{} has no {name}", path.display()))
+    };
+    let installer = budgets::installer_file(field("productName")?, field("version")?);
+    let configured = std::env::var("CARGO_TARGET_DIR").ok();
+    let release = budgets::target_dir(&root(), configured.as_deref()).join("release");
+    let dist = ui().join("dist");
+    let names: Vec<String> = fs::read_dir(&dist)
+        .map_err(|error| format!("{}: {error}", dist.display()))?
+        .filter_map(Result::ok)
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    let wasm = budgets::pick_wasm(&names)?;
+    let measured = [
+        budgets::Measured {
+            what: "vitals.exe",
+            bytes: size_of(&release.join("vitals.exe")),
+            budget: budgets::EXE_BUDGET,
+        },
+        budgets::Measured {
+            what: "installer",
+            bytes: size_of(&release.join("bundle").join("nsis").join(installer)),
+            budget: budgets::INSTALLER_BUDGET,
+        },
+        budgets::Measured {
+            what: "wasm",
+            bytes: size_of(&dist.join(wasm)),
+            budget: budgets::WASM_BUDGET,
+        },
+    ];
+    for item in &measured {
+        match item.bytes {
+            Some(bytes) => eprintln!("{}: {bytes} of {} bytes", item.what, item.budget),
+            None => eprintln!("{}: missing, budget {} bytes", item.what, item.budget),
+        }
+    }
+    Ok(budgets::problems(&measured))
+}
+
 fn commit_headers(range: &str) -> Result<Vec<String>, String> {
     let output = Command::new("git")
         .args(["log", "--format=%s", range])
@@ -132,6 +187,7 @@ fn main() -> ExitCode {
         Some("styles") => styles(),
         Some("tokens") => tokens(),
         Some("check") => check(),
+        Some("budgets") => budgets(),
         Some("commits") => commit_headers(args.get(1).map_or("origin/main..HEAD", String::as_str)),
         Some("header") => {
             let header = args.get(1).map_or("", String::as_str);
@@ -144,7 +200,7 @@ fn main() -> ExitCode {
             .get(1)
             .map_or_else(|| Err("usage: cargo xtask oui <oui.csv>".to_owned()), |csv| oui_data(csv)),
         _ => Err(
-            "usage: cargo xtask styles | tokens | check | commits [range] | header <text> | oui <oui.csv>"
+            "usage: cargo xtask styles | tokens | check | budgets | commits [range] | header <text> | oui <oui.csv>"
                 .to_owned(),
         ),
     };
