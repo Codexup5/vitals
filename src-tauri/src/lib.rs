@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod alert_check;
 mod alerts;
 mod app_paths;
 mod cleanup;
@@ -369,7 +371,7 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
                     Ok(summary) => {
                         show_in_tray(&app, reader.as_ref(), summary, is_russian);
                         #[cfg(windows)]
-                        alerts::check(&db_path, &data_dir, is_russian, Utc::now().timestamp());
+                        alert_check::check(&db_path, &data_dir, is_russian, Utc::now().timestamp());
                     }
                     Err(error) => {
                         tracing::error!("the collector run failed: {error}");

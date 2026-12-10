@@ -1,15 +1,9 @@
-//! Sending to the user's own bot through the `curl` that ships with Windows. The token never stands on a command
-//! line, where any process could read it: it goes in a curl config file in `%APPDATA%\Vitals`, removed after the call,
-//! and the message in a UTF-8 file next to it (curl's arguments mangle Cyrillic, the brief §5 warns).
+//! The user's own bot and what Telegram answers. The sending itself, through the `curl` that ships with Windows, is
+//! in `windows.rs`.
 
 use std::path::Path;
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-
-const CONFIG_FILE: &str = "telegram-request.cfg";
-const BODY_FILE: &str = "telegram-body.json";
-const DEADLINE: Duration = Duration::from_secs(30);
 
 /// The bot the user made, and the chat it writes to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,39 +90,6 @@ pub fn is_accepted(answer: &str) -> bool {
     serde_json::from_str::<Answer>(answer).is_ok_and(|answer| answer.ok)
 }
 
-fn config_text(bot: &Bot, body: &Path) -> String {
-    // Forward slashes: a backslash in a quoted curl config value starts an escape
-    let body = body.display().to_string().replace('\\', "/");
-    format!(
-        "url = \"https://api.telegram.org/bot{}/sendMessage\"\nheader = \"Content-Type: application/json; charset=utf-8\"\ndata-binary = \"@{body}\"\nsilent\nmax-time = 20\n",
-        bot.token
-    )
-}
-
-pub fn send(bot: &Bot, text: &str, work_dir: &Path) -> Result<(), SendError> {
-    let unreachable = |error: std::io::Error| SendError::Unreachable(error.to_string());
-    let body_path = work_dir.join(BODY_FILE);
-    let config_path = work_dir.join(CONFIG_FILE);
-    let body = serde_json::json!({ "chat_id": bot.chat_id, "text": text }).to_string();
-    std::fs::write(&body_path, body).map_err(unreachable)?;
-    std::fs::write(&config_path, config_text(bot, &body_path)).map_err(unreachable)?;
-    let config = config_path.display().to_string();
-    let outcome = vitals_win::process::output("curl", &["--config", &config], DEADLINE);
-    let _ = std::fs::remove_file(&config_path);
-    let _ = std::fs::remove_file(&body_path);
-    let done = outcome.map_err(|error| SendError::Unreachable(error.to_string()))?;
-    if is_accepted(&done.stdout) {
-        Ok(())
-    } else if done.stdout.trim().is_empty() {
-        Err(SendError::Unreachable(format!(
-            "curl exited with {}",
-            done.code
-        )))
-    } else {
-        Err(SendError::Refused)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,18 +121,5 @@ mod tests {
             r#"{"ok":false,"error_code":401,"description":"Unauthorized"}"#
         ));
         assert!(!is_accepted(""));
-    }
-
-    #[test]
-    fn the_config_names_the_body_with_forward_slashes() {
-        let bot = Bot::new("1:x", "2").unwrap();
-        let text = config_text(
-            &bot,
-            Path::new(r"C:\Users\someone\AppData\Roaming\Vitals\telegram-body.json"),
-        );
-        assert!(text.contains(
-            r#"data-binary = "@C:/Users/someone/AppData/Roaming/Vitals/telegram-body.json""#
-        ));
-        assert!(text.contains("/bot1:x/sendMessage"));
     }
 }

@@ -1,6 +1,7 @@
 //! The panel's own settings and the memory of the alerts, as key and text; and the events an alert speaks of.
 
 use rusqlite::{OptionalExtension, params};
+use vitals_core::store::{Settings, StoreError};
 
 use super::{Storage, StorageError};
 use crate::alerts::Found;
@@ -49,6 +50,12 @@ impl Storage {
             }
         }
         Ok(found)
+    }
+}
+
+impl Settings for Storage {
+    fn setting(&self, key: &str) -> Result<Option<String>, StoreError> {
+        Ok(Self::setting(self, key)?)
     }
 }
 

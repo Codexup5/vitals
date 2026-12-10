@@ -6,7 +6,7 @@
 //! while it is off, the log says what would have gone, which is how the week next to the old alerts is compared.
 
 pub mod telegram;
-mod texts;
+pub(crate) mod texts;
 #[cfg(windows)]
 pub mod windows;
 
@@ -14,9 +14,8 @@ use std::io::Write as _;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use vitals_core::store::{Settings, StoreError};
 use vitals_ipc::{AlertRecord, AlertSkip};
-
-use crate::storage::{Storage, StorageError};
 
 pub use texts::AlertTexts;
 
@@ -26,7 +25,7 @@ pub const RUNNER_GRACE_MINUTES: u32 = 30;
 const FIRST_LOOK_BACK: i64 = 15 * 60;
 const LOG_FILE: &str = "alerts-log.jsonl";
 const RECENT: usize = 20;
-const STATE_KEY: &str = "alerts.state";
+pub(crate) const STATE_KEY: &str = "alerts.state";
 pub const SENDING_KEY: &str = "alerts.sending";
 /// The runners as the last check saw them, for the status line: `{"online":3,"total":4,"at":…}`
 pub const RUNNERS_KEY: &str = "status.runners";
@@ -34,7 +33,7 @@ pub const RUNNERS_KEY: &str = "status.runners";
 #[derive(Debug, thiserror::Error)]
 pub enum AlertsError {
     #[error(transparent)]
-    Storage(#[from] StorageError),
+    Storage(#[from] StoreError),
     #[error("the alerts log: {0}")]
     Io(#[from] std::io::Error),
     #[error("the alerts state: {0}")]
@@ -162,7 +161,7 @@ pub fn message(computer: &str, lines: &[String]) -> String {
         .join("\n")
 }
 
-pub fn read_state(storage: &Storage, now: i64) -> Result<State, AlertsError> {
+pub fn read_state(storage: &impl Settings, now: i64) -> Result<State, AlertsError> {
     let state: State = match storage.setting(STATE_KEY)? {
         Some(text) => serde_json::from_str(&text)?,
         None => State::default(),
@@ -173,11 +172,11 @@ pub fn read_state(storage: &Storage, now: i64) -> Result<State, AlertsError> {
     })
 }
 
-pub fn is_sending(storage: &Storage) -> Result<bool, StorageError> {
+pub fn is_sending(storage: &impl Settings) -> Result<bool, StoreError> {
     Ok(storage.setting(SENDING_KEY)?.as_deref() == Some("true"))
 }
 
-fn append_log(data_dir: &Path, record: &AlertRecord) -> Result<(), AlertsError> {
+pub(crate) fn append_log(data_dir: &Path, record: &AlertRecord) -> Result<(), AlertsError> {
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -223,101 +222,8 @@ pub fn deliver(
     }
 }
 
-/// One check after a pass of the collector; it never stops the collector, a failure is logged.
-#[cfg(windows)]
-pub fn check(db_path: &Path, data_dir: &Path, is_russian: bool, now: i64) {
-    if let Err(error) = check_once(db_path, data_dir, is_russian, now) {
-        tracing::warn!("the alerts check failed: {error}");
-    }
-}
-
-#[cfg(windows)]
-fn check_once(
-    db_path: &Path,
-    data_dir: &Path,
-    is_russian: bool,
-    now: i64,
-) -> Result<(), AlertsError> {
-    let storage = Storage::open(db_path)?;
-    let state = read_state(&storage, now)?;
-    let found = storage.alert_events_since(state.last_check.unwrap_or(now))?;
-    let free_c_gb = vitals_win::system::fast_facts()
-        .disks
-        .iter()
-        .find(|(letter, _)| *letter == 'C')
-        .map(|(_, free)| vitals_core::system::round1(gigabytes(*free)));
-    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
-    let (runners, counted) = watch_runners();
-    if let Some((online, total)) = counted {
-        let seen = serde_json::json!({ "online": online, "total": total, "at": now });
-        storage.set_setting(RUNNERS_KEY, &seen.to_string())?;
-    }
-    let (alerts, next) = evaluate(&state, &found, free_c_gb, &runners, now, &today);
-    storage.set_setting(STATE_KEY, &serde_json::to_string(&next)?)?;
-    if alerts.is_empty() {
-        return Ok(());
-    }
-    let texts = AlertTexts::of(is_russian);
-    let lines = texts::lines(&alerts, texts);
-    let bot = windows::load_bot(data_dir);
-    let record = deliver(
-        lines,
-        now,
-        is_sending(&storage)?,
-        bot.as_ref(),
-        |bot, text| telegram::send(bot, text, data_dir),
-        &computer_name(),
-    );
-    tracing::info!(
-        "alerts: {} lines, sent: {}",
-        record.lines.len(),
-        record.was_sent
-    );
-    append_log(data_dir, &record)
-}
-
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "a free space in bytes is shown with one decimal of a gigabyte"
-)]
-fn gigabytes(bytes: u64) -> f64 {
-    bytes as f64 / 1_073_741_824.0
-}
-
 pub fn computer_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Vitals".to_owned())
-}
-
-/// The runners are watched only while Docker Desktop runs, as the old alerts did; with them, how many are online.
-#[cfg(windows)]
-fn watch_runners() -> (Runners, Option<(u32, u32)>) {
-    use vitals_ipc::{GithubAccess, RunnerStatus};
-
-    let is_docker_running = vitals_win::system::running_exes().iter().any(|exe| {
-        exe.file_name()
-            .is_some_and(|name| name.eq_ignore_ascii_case("Docker Desktop.exe"))
-    });
-    if !is_docker_running {
-        return (Runners::DockerOff, None);
-    }
-    let overview = vitals_win::runners::overview();
-    if overview.github != GithubAccess::Ok {
-        return (Runners::Unknown, None);
-    }
-    let offline: Vec<String> = overview
-        .runners
-        .iter()
-        .filter(|runner| runner.status == Some(RunnerStatus::Offline))
-        .map(|runner| runner.name.clone())
-        .collect();
-    let total = u32::try_from(overview.runners.len()).unwrap_or(u32::MAX);
-    let online = total.saturating_sub(u32::try_from(offline.len()).unwrap_or(u32::MAX));
-    let runners = if offline.is_empty() {
-        Runners::Online
-    } else {
-        Runners::Offline(offline)
-    };
-    (runners, Some((online, total)))
 }
 
 #[cfg(test)]
@@ -507,6 +413,26 @@ mod tests {
         );
         assert!(record.was_sent);
         assert_eq!(sent, "OLEGPC\nx");
+    }
+
+    struct Fake(Option<&'static str>);
+
+    impl Settings for Fake {
+        fn setting(&self, _: &str) -> Result<Option<String>, StoreError> {
+            Ok(self.0.map(str::to_owned))
+        }
+    }
+
+    #[test]
+    fn the_state_and_the_switch_are_read_through_the_port() {
+        let state = read_state(&Fake(None), NOW).unwrap();
+        assert_eq!(state.last_check, Some(NOW - FIRST_LOOK_BACK));
+        assert!(is_sending(&Fake(Some("true"))).unwrap());
+        assert!(!is_sending(&Fake(None)).unwrap());
+        assert!(matches!(
+            read_state(&Fake(Some("not json")), NOW),
+            Err(AlertsError::Json(_))
+        ));
     }
 
     #[test]

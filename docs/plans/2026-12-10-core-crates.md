@@ -224,7 +224,7 @@ before the merge.
   - Risk: critical — the admin actions startup-approve and service-start move to vitals-win (permissions)
   - Check: `cargo test -p vitals-core --locked startup`, `cargo test -p vitals-core --locked services`, `cargo test -p vitals-win --locked`, `cargo test -p vitals --lib --locked elevated`
   - Commit: `refactor(core): move startup and services into the crates`
-- [ ] **11 Seam alerts, add the Settings port** (D2, D5, D6)
+- [x] **11 Seam alerts, add the Settings port** (D2, D5, D6)
   - Files: `crates/vitals-core/` — src/store.rs gains Settings (D5); `src-tauri/src/` — storage/settings.rs
     implements Settings; alerts::read_state and alerts::is_sending take an impl Settings and carry StoreError in
     their errors; alerts::check, check_once, watch_runners and gigabytes move to a new alert_check.rs, which the

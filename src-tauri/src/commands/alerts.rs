@@ -26,6 +26,18 @@ fn save_bot(_: &AppState, _: &telegram::Bot) -> Result<(), CommandError> {
     Err(CommandError::Invalid("only on Windows".to_owned()))
 }
 
+#[cfg(windows)]
+fn send(state: &AppState, bot: &telegram::Bot, text: &str) -> Result<(), telegram::SendError> {
+    alerts::windows::send(bot, text, &state.data_dir)
+}
+
+#[cfg(not(windows))]
+fn send(_: &AppState, _: &telegram::Bot, _: &str) -> Result<(), telegram::SendError> {
+    Err(telegram::SendError::Unreachable(
+        "only on Windows".to_owned(),
+    ))
+}
+
 #[tauri::command(async)]
 pub fn alerts_status(state: State<'_, AppState>) -> Result<AlertsStatus, CommandError> {
     let storage = open(&state)?;
@@ -96,7 +108,7 @@ pub fn alerts_test(state: State<'_, AppState>, is_russian: bool) -> TestOutcome 
         &alerts::computer_name(),
         &[alerts::AlertTexts::of(is_russian).test.to_owned()],
     );
-    match telegram::send(&bot, &text, &state.data_dir) {
+    match send(&state, &bot, &text) {
         Ok(()) => TestOutcome::Sent,
         Err(telegram::SendError::Refused) => TestOutcome::Refused,
         Err(error) => {
