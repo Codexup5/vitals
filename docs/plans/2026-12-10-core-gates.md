@@ -281,7 +281,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
     in the terminal and see three lines within budget and exit 0; after the push, the `budgets` job of the PR runs on
     the self-hosted runner and is green
   - Commit: `ci: check the release size budgets on every pull request`
-- [ ] **10 Measure start time and idle cost against the baseline** (D8)
+- [x] **10 Measure start time and idle cost against the baseline** (D8)
   - Files: `scripts/measure.ps1` — create, by D8
   - Executor: session
   - After: 9
