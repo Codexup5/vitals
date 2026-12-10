@@ -6,7 +6,8 @@ use std::path::Path;
 use chrono::NaiveDate;
 use serde::Deserialize;
 
-use crate::storage::{DayCounts, DaySource, DiskFree, Snapshot, Storage, StorageError};
+use crate::storage::{DayCounts, DaySource, Storage, StorageError};
+use crate::system::{DiskFree, Snapshot};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImportError {

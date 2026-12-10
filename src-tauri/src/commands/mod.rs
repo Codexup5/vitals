@@ -148,8 +148,6 @@ pub fn reveal_minidump(name: &str) -> Result<(), CommandError> {
     if !path.is_file() {
         return Err(CommandError::Invalid(format!("no such dump: {name}")));
     }
-    std::process::Command::new("explorer.exe")
-        .arg(format!("/select,{}", path.display()))
-        .spawn()?;
+    crate::shell::reveal(&path)?;
     Ok(())
 }

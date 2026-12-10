@@ -1,16 +1,12 @@
 //! What the screens read: days of a range, months, a page of the event feed, the BSOD times.
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate};
 use rusqlite::{OptionalExtension, ToSql, params, params_from_iter};
 pub use vitals_ipc::{DayRow, EventPage, EventRow};
 
 use super::{DayCounts, Storage, StorageError, day_text, parse_day};
-
-/// The kinds of the feed filter: the stored kinds plus `error`, a System error of no known kind.
-pub const PLAIN_ERROR: &str = "error";
-
-/// When a BSOD was logged, and its bugcheck code
-pub type BsodTime = (DateTime<Utc>, Option<String>);
+use crate::dumps::BsodTime;
+use crate::events::PLAIN_ERROR;
 
 #[derive(Debug, Clone, Default)]
 pub struct EventFilter {
@@ -203,7 +199,7 @@ impl Storage {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
+    use chrono::{TimeZone, Utc};
 
     use super::*;
     use crate::events::{EventKind, Log, StoredEvent};

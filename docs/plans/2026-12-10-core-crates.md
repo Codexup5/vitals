@@ -146,7 +146,7 @@ before the merge.
   - After: none
   - Check: `cargo test -p vitals --lib --locked storage::schema`, `cargo test -p vitals --lib --locked elevated`
   - Commit: `test(core): pin the database schema and the admin actions`
-- [ ] **3 Seam the UAC launcher, Explorer and the storage types** (D2, D6, D10)
+- [x] **3 Seam the UAC launcher, Explorer and the storage types** (D2, D6, D10)
   - Files: `src-tauri/src/` — elevated/mod.rs keeps handle and action_of; a new elevated/launch.rs takes FLAG,
     ElevatedError, run with its non-Windows stub and the mod windows line, and the callers of run use
     crate::elevated::launch; a new shell.rs holds reveal(path) (a folder opens, a file is selected with /select,),

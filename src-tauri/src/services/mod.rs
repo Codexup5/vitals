@@ -173,13 +173,16 @@ pub fn change(
         name: service.name.clone(),
         start,
     };
-    let outcome =
-        match crate::elevated::run::<_, Result<(), String>>(elevated::ACTION, &request, work_dir) {
-            Ok(Ok(())) => Ok(ChangeOutcome::Done),
-            Ok(Err(message)) => Err(ServiceError::Elevated(message)),
-            Err(crate::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
-            Err(error) => Err(ServiceError::Elevated(error.to_string())),
-        };
+    let outcome = match crate::elevated::launch::run::<_, Result<(), String>>(
+        elevated::ACTION,
+        &request,
+        work_dir,
+    ) {
+        Ok(Ok(())) => Ok(ChangeOutcome::Done),
+        Ok(Err(message)) => Err(ServiceError::Elevated(message)),
+        Err(crate::elevated::launch::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
+        Err(error) => Err(ServiceError::Elevated(error.to_string())),
+    };
     // Kept only while the service runs with the type the panel set
     let is_restored = args.restore && matches!(outcome, Ok(ChangeOutcome::Done));
     let is_unchanged = !args.restore && !matches!(outcome, Ok(ChangeOutcome::Done));

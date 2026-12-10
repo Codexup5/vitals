@@ -5,7 +5,8 @@ pub use vitals_ipc::HealthSummary;
 
 use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
 
-use crate::storage::{DaySource, Snapshot, Storage, StorageError};
+use crate::storage::{DaySource, Storage, StorageError};
+use crate::system::Snapshot;
 use crate::system::{self, SlowFacts};
 
 /// The brief, §12: with the window closed only this light collector runs, every five minutes.
@@ -152,7 +153,7 @@ impl Collector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::DiskFree;
+    use crate::system::DiskFree;
 
     fn day(text: &str) -> NaiveDate {
         NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()

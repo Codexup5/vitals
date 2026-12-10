@@ -5,6 +5,9 @@ pub use vitals_ipc::Dump;
 
 use chrono::{DateTime, Utc};
 
+/// When a BSOD was logged, and its bugcheck code
+pub type BsodTime = (DateTime<Utc>, Option<String>);
+
 /// A dump and its BSOD event are written minutes apart: the event comes after the reboot.
 const MATCH_WINDOW_SECONDS: i64 = 30 * 60;
 
@@ -22,7 +25,7 @@ pub fn minidump_dir() -> PathBuf {
 }
 
 /// Newest first; each dump takes the code of the nearest BSOD event within half an hour.
-pub fn match_codes(files: Vec<DumpFile>, bsods: &[crate::storage::queries::BsodTime]) -> Vec<Dump> {
+pub fn match_codes(files: Vec<DumpFile>, bsods: &[BsodTime]) -> Vec<Dump> {
     let mut dumps: Vec<Dump> = files
         .into_iter()
         .map(|file| {

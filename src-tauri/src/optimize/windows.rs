@@ -579,7 +579,7 @@ impl Machine for Windows {
     }
 
     fn elevate(&mut self, request: &ElevatedRequest) -> Result<ElevatedReport, Elevation> {
-        use crate::elevated::{ElevatedError, run};
+        use crate::elevated::launch::{ElevatedError, run};
         match run::<_, Result<ElevatedReport, String>>(
             super::elevated::ACTION,
             request,

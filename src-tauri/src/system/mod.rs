@@ -3,9 +3,28 @@
 #[cfg(windows)]
 pub mod windows;
 
-use crate::storage::{DiskFree, Snapshot};
+use serde::{Deserialize, Serialize};
 
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskFree {
+    pub drive: String,
+    pub free_gb: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    pub disks: Vec<DiskFree>,
+    pub ram_free_gb: Option<f64>,
+    pub uptime_h: Option<f64>,
+    pub stability: Option<f64>,
+    pub bios: Option<String>,
+    pub ram_mts: Option<u32>,
+    pub gpu_driver: Option<String>,
+}
 
 /// The facts that change rarely and cost a WMI round trip: the collector refreshes them once an hour.
 #[derive(Debug, Clone, Default, PartialEq)]

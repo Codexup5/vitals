@@ -20,6 +20,7 @@ mod runners;
 mod scan;
 mod sensors;
 mod services;
+mod shell;
 mod startup;
 mod storage;
 mod system;

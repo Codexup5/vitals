@@ -6,6 +6,9 @@ pub mod xml;
 
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 
+/// The kinds of the feed filter: the stored kinds plus `error`, a System error of no known kind.
+pub const PLAIN_ERROR: &str = "error";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Log {
     System,
@@ -303,9 +306,6 @@ mod tests {
                 "{kind:?}"
             );
         }
-        assert_eq!(
-            crate::storage::queries::PLAIN_ERROR,
-            vitals_ipc::FeedKind::Error.as_str()
-        );
+        assert_eq!(PLAIN_ERROR, vitals_ipc::FeedKind::Error.as_str());
     }
 }

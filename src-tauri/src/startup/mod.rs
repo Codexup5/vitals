@@ -294,10 +294,11 @@ pub fn set_enabled(
         apply(change, chrono::Utc::now().timestamp())?;
         return Ok(ChangeOutcome::Done);
     }
-    match crate::elevated::run::<_, Result<(), String>>(elevated::ACTION, change, work_dir) {
+    match crate::elevated::launch::run::<_, Result<(), String>>(elevated::ACTION, change, work_dir)
+    {
         Ok(Ok(())) => Ok(ChangeOutcome::Done),
         Ok(Err(message)) => Err(StartupError::Elevated(message)),
-        Err(crate::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
+        Err(crate::elevated::launch::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
         Err(error) => Err(StartupError::Elevated(error.to_string())),
     }
 }

@@ -58,19 +58,15 @@ pub fn updates_tools() -> UpdateTools {
 pub fn open_update_tool(tool: UpdateTool) -> Result<(), CommandError> {
     match tool {
         UpdateTool::WindowsUpdate => {
-            std::process::Command::new("explorer.exe")
-                .arg("ms-settings:windowsupdate")
-                .spawn()?;
+            crate::shell::open("ms-settings:windowsupdate")?;
         }
         UpdateTool::Store => {
-            std::process::Command::new("explorer.exe")
-                .arg("ms-windows-store://downloadsandupdates")
-                .spawn()?;
+            crate::shell::open("ms-windows-store://downloadsandupdates")?;
         }
         UpdateTool::GpuDriver => {
             let exe = gpu_tool(&program_files())
                 .ok_or_else(|| CommandError::Invalid("no GPU vendor app".to_owned()))?;
-            std::process::Command::new(exe).spawn()?;
+            crate::shell::start(&exe)?;
         }
     }
     Ok(())

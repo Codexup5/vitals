@@ -97,14 +97,7 @@ pub fn reveal_path(state: State<'_, AppState>, path: &str) -> Result<(), Command
             "not a path of the last scan: {path}"
         )));
     }
-    let argument = if wanted.is_dir() {
-        wanted.display().to_string()
-    } else {
-        format!("/select,{}", wanted.display())
-    };
-    std::process::Command::new("explorer.exe")
-        .arg(argument)
-        .spawn()?;
+    crate::shell::reveal(wanted)?;
     Ok(())
 }
 

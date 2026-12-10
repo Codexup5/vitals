@@ -13,9 +13,9 @@ pub use vitals_ipc::DayCounts;
 
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
-use serde::{Deserialize, Serialize};
 
 use crate::events::{EventKind, StoredEvent};
+use crate::system::Snapshot;
 
 pub const DB_FILE: &str = "vitals.db";
 const EVENT_RETENTION_DAYS: u64 = 365;
@@ -43,25 +43,6 @@ impl DaySource {
             Self::Import => "import",
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DiskFree {
-    pub drive: String,
-    pub free_gb: f64,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Snapshot {
-    pub disks: Vec<DiskFree>,
-    pub ram_free_gb: Option<f64>,
-    pub uptime_h: Option<f64>,
-    pub stability: Option<f64>,
-    pub bios: Option<String>,
-    pub ram_mts: Option<u32>,
-    pub gpu_driver: Option<String>,
 }
 
 #[derive(Debug)]
