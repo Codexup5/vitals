@@ -202,7 +202,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
 
 ## Steps
 
-- [ ] **1 Dev profile keeps line tables only** (D9)
+- [x] **1 Dev profile keeps line tables only** (D9)
   - Files: `Cargo.toml` — a dev profile with line tables only, above the release profile
   - Executor: implementer
   - After: none
