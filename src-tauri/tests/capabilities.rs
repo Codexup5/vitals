@@ -1,4 +1,4 @@
-//! Pins the permissions of the main window: exactly what the own title bar needs.
+//! Pins the permissions of the main window: the own title bar and one permission for every command.
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -35,7 +35,7 @@ fn the_capability_targets_only_the_main_window() -> TestResult {
 }
 
 #[test]
-fn the_window_grants_exactly_the_title_bar_permissions() -> TestResult {
+fn the_window_grants_the_title_bar_and_every_command_its_own_permission() -> TestResult {
     let capability = capability()?;
     let permissions = strings(&capability, "permissions")?;
     let granted: BTreeSet<&str> = permissions.iter().copied().collect();
@@ -45,6 +45,54 @@ fn the_window_grants_exactly_the_title_bar_permissions() -> TestResult {
         "core:window:allow-toggle-maximize",
         "core:window:allow-close",
         "core:window:allow-start-dragging",
+        "allow-health-overview",
+        "allow-health-events",
+        "allow-minidumps",
+        "allow-reveal-minidump",
+        "allow-disks-overview",
+        "allow-scan-start",
+        "allow-scan-status",
+        "allow-reveal-path",
+        "allow-cleanup-preview",
+        "allow-cleanup-run",
+        "allow-updates-status",
+        "allow-updates-check",
+        "allow-updates-run",
+        "allow-updates-tools",
+        "allow-open-update-tool",
+        "allow-runners-present",
+        "allow-runners-overview",
+        "allow-mode-start",
+        "allow-mode-status",
+        "allow-network-overview",
+        "allow-network-probe",
+        "allow-speed-test-start",
+        "allow-speed-test-status",
+        "allow-devices-overview",
+        "allow-devices-scan",
+        "allow-startup-overview",
+        "allow-startup-set",
+        "allow-services-overview",
+        "allow-service-set",
+        "allow-alerts-status",
+        "allow-alerts-save-bot",
+        "allow-alerts-import-legacy",
+        "allow-alerts-forget-bot",
+        "allow-alerts-test",
+        "allow-alerts-set-sending",
+        "allow-claude-status",
+        "allow-claude-connect",
+        "allow-sensors-live",
+        "allow-sensors-history",
+        "allow-autostart-status",
+        "allow-autostart-set",
+        "allow-optimize-overview",
+        "allow-optimize-preview",
+        "allow-optimize-apply",
+        "allow-optimize-journal",
+        "allow-optimize-revert",
+        "allow-explorer-restart",
+        "allow-log-ui-error",
     ]
     .into_iter()
     .collect();

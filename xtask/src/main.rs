@@ -2,13 +2,15 @@
 //!
 //! - `styles` compiles the SCSS of the window into `crates/vitals-ui/assets/app.css` (Trunk runs it before a build)
 //! - `tokens` builds `styles/_tokens.scss` from the DTCG data
-//! - `check` fails on a stale `_tokens.scss`, a design rule or a style rule: the design gates of the kit, in Rust
+//! - `check` fails on a stale `_tokens.scss`, a design rule or a style rule: the design gates of the kit, in Rust, and
+//!   on a command that the contract, the handler, the build script and the capability of the window do not agree on
 //! - `commits <range>` checks the commit headers of a range, `origin/main..HEAD` by default
 //! - `header <text>` checks one header, the title of a pull request
 //! - `oui <oui.csv>` rebuilds `crates/vitals-core/data/oui.tsv` from the IEEE registry of MAC prefixes
 
 mod commits;
 mod oui;
+mod permissions;
 mod styles;
 mod tokens;
 
@@ -80,7 +82,26 @@ fn check() -> Result<Vec<String>, String> {
     }
     // The stylesheet must compile, or the window ships without styles
     styles::compile(&styles_dir.join("main.scss"))?;
+    findings.extend(command_permissions()?);
     Ok(findings)
+}
+
+fn command_permissions() -> Result<Vec<String>, String> {
+    let shell = root().join("src-tauri");
+    let read = |path: PathBuf| {
+        fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))
+    };
+    let handler = read(shell.join("src").join("lib.rs"))?;
+    let build_script = read(shell.join("build.rs"))?;
+    let capability = read(shell.join("capabilities").join("default.json"))?;
+    permissions::problems(
+        vitals_ipc::command::ALL,
+        &permissions::Sources {
+            handler: &handler,
+            build_script: &build_script,
+            capability: &capability,
+        },
+    )
 }
 
 fn commit_headers(range: &str) -> Result<Vec<String>, String> {

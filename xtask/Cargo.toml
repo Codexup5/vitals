@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 grass = { version = "0.13", default-features = false }
 serde_json = { workspace = true, features = ["preserve_order"] }
+vitals-ipc.workspace = true
 
 [lints]
 workspace = true

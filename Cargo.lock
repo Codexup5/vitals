@@ -5731,6 +5731,7 @@ version = "0.1.0"
 dependencies = [
  "grass",
  "serde_json",
+ "vitals-ipc",
 ]
 
 [[package]]

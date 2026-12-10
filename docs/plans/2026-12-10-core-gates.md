@@ -236,7 +236,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - Size: small
   - Check: `cargo test -p vitals-ipc --test contract_paths --locked`
   - Commit: `feat(ipc): list every command name in command::ALL`
-- [ ] **5 Probe the permission check and pin the capability** (D3, D5)
+- [x] **5 Probe the permission check and pin the capability** (D3, D5)
   - Files: `xtask/src/permissions.rs` — create: the types and the signature of D3, the body a stub that returns no
     finding, and the probes of D3 as table tests; `xtask/src/main.rs` — the module, check() reading the three files of
     D3 and adding the problems against the contract's ALL, the module doc naming the check; `xtask/Cargo.toml` — the
