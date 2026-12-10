@@ -221,7 +221,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - After: none
   - Check: `cargo test -p vitals-ipc --test contract_paths --locked`
   - Commit: `test(ipc): pin the command names and public paths`
-- [ ] **3 Split the contract into domain modules** (D1)
+- [x] **3 Split the contract into domain modules** (D1)
   - Files: `crates/vitals-ipc/src/` — lib.rs keeps the crate doc, the module and re-export lines and the root command
     module; one new file per domain of the D1 map. A move only: no item renamed, no value changed
   - Executor: implementer
