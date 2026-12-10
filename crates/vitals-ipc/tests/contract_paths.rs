@@ -8,61 +8,76 @@ use vitals_ipc::{
     ServicesOverview, StartupOverview, UpdatesStatus, Volume, command, event, local_api,
 };
 
+/// The constant of every command and the wire string it carries.
+const PINNED: [(&str, &str); 48] = [
+    (command::HEALTH_OVERVIEW, "health_overview"),
+    (command::HEALTH_EVENTS, "health_events"),
+    (command::MINIDUMPS, "minidumps"),
+    (command::REVEAL_MINIDUMP, "reveal_minidump"),
+    (command::DISKS_OVERVIEW, "disks_overview"),
+    (command::SCAN_START, "scan_start"),
+    (command::SCAN_STATUS, "scan_status"),
+    (command::REVEAL_PATH, "reveal_path"),
+    (command::CLEANUP_PREVIEW, "cleanup_preview"),
+    (command::CLEANUP_RUN, "cleanup_run"),
+    (command::UPDATES_STATUS, "updates_status"),
+    (command::UPDATES_CHECK, "updates_check"),
+    (command::UPDATES_RUN, "updates_run"),
+    (command::UPDATES_TOOLS, "updates_tools"),
+    (command::OPEN_UPDATE_TOOL, "open_update_tool"),
+    (command::RUNNERS_PRESENT, "runners_present"),
+    (command::RUNNERS_OVERVIEW, "runners_overview"),
+    (command::MODE_START, "mode_start"),
+    (command::MODE_STATUS, "mode_status"),
+    (command::NETWORK_OVERVIEW, "network_overview"),
+    (command::NETWORK_PROBE, "network_probe"),
+    (command::SPEED_TEST_START, "speed_test_start"),
+    (command::SPEED_TEST_STATUS, "speed_test_status"),
+    (command::DEVICES_OVERVIEW, "devices_overview"),
+    (command::DEVICES_SCAN, "devices_scan"),
+    (command::STARTUP_OVERVIEW, "startup_overview"),
+    (command::STARTUP_SET, "startup_set"),
+    (command::SERVICES_OVERVIEW, "services_overview"),
+    (command::SERVICE_SET, "service_set"),
+    (command::ALERTS_STATUS, "alerts_status"),
+    (command::ALERTS_SAVE_BOT, "alerts_save_bot"),
+    (command::ALERTS_IMPORT_LEGACY, "alerts_import_legacy"),
+    (command::ALERTS_FORGET_BOT, "alerts_forget_bot"),
+    (command::ALERTS_TEST, "alerts_test"),
+    (command::ALERTS_SET_SENDING, "alerts_set_sending"),
+    (command::CLAUDE_STATUS, "claude_status"),
+    (command::CLAUDE_CONNECT, "claude_connect"),
+    (command::SENSORS_LIVE, "sensors_live"),
+    (command::SENSORS_HISTORY, "sensors_history"),
+    (command::AUTOSTART_STATUS, "autostart_status"),
+    (command::AUTOSTART_SET, "autostart_set"),
+    (command::OPTIMIZE_OVERVIEW, "optimize_overview"),
+    (command::OPTIMIZE_PREVIEW, "optimize_preview"),
+    (command::OPTIMIZE_APPLY, "optimize_apply"),
+    (command::OPTIMIZE_JOURNAL, "optimize_journal"),
+    (command::OPTIMIZE_REVERT, "optimize_revert"),
+    (command::EXPLORER_RESTART, "explorer_restart"),
+    (command::LOG_UI_ERROR, "log_ui_error"),
+];
+
 #[test]
 fn command_names_keep_their_wire_strings() {
-    let table: [(&str, &str); 48] = [
-        (command::HEALTH_OVERVIEW, "health_overview"),
-        (command::HEALTH_EVENTS, "health_events"),
-        (command::MINIDUMPS, "minidumps"),
-        (command::REVEAL_MINIDUMP, "reveal_minidump"),
-        (command::DISKS_OVERVIEW, "disks_overview"),
-        (command::SCAN_START, "scan_start"),
-        (command::SCAN_STATUS, "scan_status"),
-        (command::REVEAL_PATH, "reveal_path"),
-        (command::CLEANUP_PREVIEW, "cleanup_preview"),
-        (command::CLEANUP_RUN, "cleanup_run"),
-        (command::UPDATES_STATUS, "updates_status"),
-        (command::UPDATES_CHECK, "updates_check"),
-        (command::UPDATES_RUN, "updates_run"),
-        (command::UPDATES_TOOLS, "updates_tools"),
-        (command::OPEN_UPDATE_TOOL, "open_update_tool"),
-        (command::RUNNERS_PRESENT, "runners_present"),
-        (command::RUNNERS_OVERVIEW, "runners_overview"),
-        (command::MODE_START, "mode_start"),
-        (command::MODE_STATUS, "mode_status"),
-        (command::NETWORK_OVERVIEW, "network_overview"),
-        (command::NETWORK_PROBE, "network_probe"),
-        (command::SPEED_TEST_START, "speed_test_start"),
-        (command::SPEED_TEST_STATUS, "speed_test_status"),
-        (command::DEVICES_OVERVIEW, "devices_overview"),
-        (command::DEVICES_SCAN, "devices_scan"),
-        (command::STARTUP_OVERVIEW, "startup_overview"),
-        (command::STARTUP_SET, "startup_set"),
-        (command::SERVICES_OVERVIEW, "services_overview"),
-        (command::SERVICE_SET, "service_set"),
-        (command::ALERTS_STATUS, "alerts_status"),
-        (command::ALERTS_SAVE_BOT, "alerts_save_bot"),
-        (command::ALERTS_IMPORT_LEGACY, "alerts_import_legacy"),
-        (command::ALERTS_FORGET_BOT, "alerts_forget_bot"),
-        (command::ALERTS_TEST, "alerts_test"),
-        (command::ALERTS_SET_SENDING, "alerts_set_sending"),
-        (command::CLAUDE_STATUS, "claude_status"),
-        (command::CLAUDE_CONNECT, "claude_connect"),
-        (command::SENSORS_LIVE, "sensors_live"),
-        (command::SENSORS_HISTORY, "sensors_history"),
-        (command::AUTOSTART_STATUS, "autostart_status"),
-        (command::AUTOSTART_SET, "autostart_set"),
-        (command::OPTIMIZE_OVERVIEW, "optimize_overview"),
-        (command::OPTIMIZE_PREVIEW, "optimize_preview"),
-        (command::OPTIMIZE_APPLY, "optimize_apply"),
-        (command::OPTIMIZE_JOURNAL, "optimize_journal"),
-        (command::OPTIMIZE_REVERT, "optimize_revert"),
-        (command::EXPLORER_RESTART, "explorer_restart"),
-        (command::LOG_UI_ERROR, "log_ui_error"),
-    ];
-    for (constant, value) in table {
+    for (constant, value) in PINNED {
         assert_eq!(constant, value);
     }
+}
+
+#[test]
+fn command_all_lists_each_name_once() {
+    let mut listed = command::ALL.to_vec();
+    listed.sort_unstable();
+    assert!(
+        listed.windows(2).all(|pair| pair[0] != pair[1]),
+        "a command name is listed twice"
+    );
+    let mut pinned: Vec<&str> = PINNED.iter().map(|(_, value)| *value).collect();
+    pinned.sort_unstable();
+    assert_eq!(listed, pinned);
 }
 
 #[test]

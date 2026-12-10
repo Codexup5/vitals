@@ -228,7 +228,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - After: 2
   - Check: `cargo test -p vitals-ipc --locked`
   - Commit: `refactor(ipc): split the contract into domain modules`
-- [ ] **4 List every command name in the contract** (D2)
+- [x] **4 List every command name in the contract** (D2)
   - Files: `crates/vitals-ipc/src/lib.rs` — ALL in the root command module, by D2;
     `crates/vitals-ipc/tests/contract_paths.rs` — a case: ALL holds exactly the 48 pinned names, each once
   - Executor: implementer
