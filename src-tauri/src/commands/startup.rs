@@ -27,7 +27,7 @@ impl From<StartupError> for CommandError {
 #[tauri::command(async)]
 pub fn startup_overview() -> StartupOverview {
     #[cfg(windows)]
-    return startup::overview();
+    return startup::windows::overview();
     #[cfg(not(windows))]
     StartupOverview {
         entries: Vec::new(),
@@ -48,7 +48,7 @@ pub fn startup_set(
         name,
         enable,
     };
-    let outcome = startup::set_enabled(&change, &state.data_dir)?;
+    let outcome = startup::windows::set_enabled(&change, &state.data_dir)?;
     tracing::info!(
         "startup {:?} {:?} -> {}: {outcome:?}",
         change.source,
@@ -78,7 +78,7 @@ impl From<ServiceError> for CommandError {
 #[tauri::command(async)]
 pub fn services_overview(state: State<'_, AppState>) -> Result<ServicesOverview, CommandError> {
     #[cfg(windows)]
-    return Ok(services::overview(&open(&state)?)?);
+    return Ok(services::windows::overview(&open(&state)?)?);
     #[cfg(not(windows))]
     Ok(ServicesOverview {
         services: Vec::new(),
@@ -93,7 +93,7 @@ pub fn service_set(
     restore: bool,
 ) -> Result<ChangeOutcome, CommandError> {
     let args = ServiceSetArgs { name, restore };
-    let outcome = services::change(&args, &open(&state)?, &state.data_dir)?;
+    let outcome = services::windows::change(&args, &open(&state)?, &state.data_dir)?;
     tracing::info!(
         "service {:?} {}: {outcome:?}",
         args.name,
@@ -114,7 +114,7 @@ fn this_exe() -> Result<std::path::PathBuf, CommandError> {
 #[tauri::command]
 pub fn autostart_status() -> Result<AutostartStatus, CommandError> {
     #[cfg(windows)]
-    return Ok(startup::autostart_status(&this_exe()?));
+    return Ok(startup::windows::autostart_status(&this_exe()?));
     #[cfg(not(windows))]
     Ok(AutostartStatus {
         is_enabled: false,
@@ -127,7 +127,7 @@ pub fn autostart_status() -> Result<AutostartStatus, CommandError> {
 pub fn autostart_set(enable: bool) -> Result<AutostartStatus, CommandError> {
     let exe = this_exe()?;
     #[cfg(windows)]
-    startup::set_autostart(enable, &exe, chrono::Utc::now().timestamp())?;
+    startup::windows::set_autostart(enable, &exe, chrono::Utc::now().timestamp())?;
     tracing::info!(
         "autostart {} for {}",
         if enable { "on" } else { "off" },

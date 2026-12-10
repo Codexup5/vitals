@@ -17,6 +17,7 @@ pub mod events;
 pub mod network;
 pub mod runners;
 pub mod sensors;
+pub mod store;
 pub mod system;
 pub mod trust;
 pub mod updates;

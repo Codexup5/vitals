@@ -202,7 +202,7 @@ before the merge.
   - Executor: implementer
   - Check: `cargo test -p vitals-core --locked`, `cargo test -p vitals-win --locked`, `cargo test -p vitals --test layers --locked`
   - Commit: `refactor(core): move network, sensors and updates into the crates`
-- [ ] **9 Seam startup and services, add the ServiceChanges port** (D2, D5, D6, D8)
+- [x] **9 Seam startup and services, add the ServiceChanges port** (D2, D5, D6, D8)
   - Files: `crates/vitals-core/` — create src/store.rs with StoreError (D5), declared in lib.rs, thiserror copied to
     the manifest; `src-tauri/src/` — startup::apply, startup::set_enabled and the re-exports of overview,
     autostart_status and set_autostart move into startup/windows.rs, the startup::apply stub is deleted, and

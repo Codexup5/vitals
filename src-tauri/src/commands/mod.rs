@@ -30,6 +30,7 @@ use crate::collector;
 use crate::storage::queries::EventFilter;
 use crate::storage::{Storage, StorageError};
 use vitals_core::dumps::{self, Dump};
+use vitals_core::store::StoreError;
 
 /// Where the database lives; every command opens its own connection, the collector keeps its own.
 #[derive(Debug)]
@@ -52,11 +53,17 @@ pub struct AppState {
 #[derive(Debug, thiserror::Error)]
 pub enum CommandError {
     #[error("the database could not be read: {0}")]
-    Storage(#[from] StorageError),
+    Storage(#[from] StoreError),
     #[error("{0}")]
     Invalid(String),
     #[error("{0}")]
     Io(#[from] std::io::Error),
+}
+
+impl From<StorageError> for CommandError {
+    fn from(error: StorageError) -> Self {
+        Self::Storage(error.into())
+    }
 }
 
 impl Serialize for CommandError {

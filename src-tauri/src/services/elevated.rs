@@ -21,7 +21,7 @@ fn check_and_set(change: &StartChange) -> Result<(), super::ServiceError> {
     if service.is_microsoft {
         return Err(super::ServiceError::Protected(change.name.clone()));
     }
-    super::set_start(&change.name, change.start)
+    super::windows::set_start(&change.name, change.start)
 }
 
 #[cfg(not(windows))]

@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
+use crate::services::ServiceChanges;
 use rusqlite::params;
+use vitals_core::store::StoreError;
 use vitals_ipc::StartType;
 
 use super::{Storage, StorageError};
@@ -41,6 +43,25 @@ impl Storage {
         rows.into_iter()
             .map(|(name, original)| Ok((name, serde_json::from_str(&original)?)))
             .collect()
+    }
+}
+
+impl ServiceChanges for Storage {
+    fn service_changes(&self) -> Result<HashMap<String, StartType>, StoreError> {
+        Ok(Self::service_changes(self)?)
+    }
+
+    fn put_service_change(
+        &self,
+        name: &str,
+        original: StartType,
+        changed_at: i64,
+    ) -> Result<(), StoreError> {
+        Ok(Self::put_service_change(self, name, original, changed_at)?)
+    }
+
+    fn remove_service_change(&self, name: &str) -> Result<(), StoreError> {
+        Ok(Self::remove_service_change(self, name)?)
     }
 }
 

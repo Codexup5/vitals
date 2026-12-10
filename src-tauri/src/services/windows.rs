@@ -6,9 +6,11 @@
 )]
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use vitals_ipc::{Service, ServiceState, ServicesOverview, StartType};
+use vitals_ipc::{
+    ChangeOutcome, Service, ServiceSetArgs, ServiceState, ServicesOverview, StartType,
+};
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::{
     HKEY_LOCAL_MACHINE, RRF_NOEXPAND, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW,
@@ -25,8 +27,7 @@ use windows::Win32::System::Services::{
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR};
 
-use super::{RawService, ServiceError};
-use crate::storage::Storage;
+use super::{RawService, ServiceChanges, ServiceError, StartChange, elevated};
 use vitals_core::trust::Verdict;
 
 /// A handle of the service manager or of one service, closed when dropped.
@@ -289,7 +290,7 @@ fn build(raws: Vec<RawService>, changes: &HashMap<String, StartType>) -> Vec<Ser
         .collect()
 }
 
-pub fn overview(storage: &Storage) -> Result<ServicesOverview, ServiceError> {
+pub fn overview(storage: &impl ServiceChanges) -> Result<ServicesOverview, ServiceError> {
     let changes = storage.service_changes()?;
     let mut services = build(raw_services()?, &changes);
     super::sort_services(&mut services);
@@ -297,7 +298,7 @@ pub fn overview(storage: &Storage) -> Result<ServicesOverview, ServiceError> {
 }
 
 /// One service as it is now, with what the panel saved of it.
-pub fn read_one(name: &str, storage: &Storage) -> Result<Service, ServiceError> {
+pub fn read_one(name: &str, storage: &impl ServiceChanges) -> Result<Service, ServiceError> {
     let changes = storage.service_changes()?;
     build(vec![raw_one(name)?], &changes)
         .pop()
@@ -309,6 +310,41 @@ pub fn read_unsaved(name: &str) -> Result<Service, ServiceError> {
     build(vec![raw_one(name)?], &HashMap::new())
         .pop()
         .ok_or_else(|| ServiceError::NotFound(name.to_owned()))
+}
+
+/// Turns a service to manual start or back; the change goes through UAC, where a "No" changes nothing. The start
+/// type it had is saved before the change and dropped after a restore.
+pub fn change(
+    args: &ServiceSetArgs,
+    storage: &impl ServiceChanges,
+    work_dir: &Path,
+) -> Result<ChangeOutcome, ServiceError> {
+    let service = read_one(&args.name, storage)?;
+    let start = super::target_of(&service, args.restore)?;
+    if !args.restore {
+        storage.put_service_change(&service.name, service.start, chrono::Utc::now().timestamp())?;
+    }
+    let request = StartChange {
+        name: service.name.clone(),
+        start,
+    };
+    let outcome = match vitals_win::elevated::run::<_, Result<(), String>>(
+        elevated::ACTION,
+        &request,
+        work_dir,
+    ) {
+        Ok(Ok(())) => Ok(ChangeOutcome::Done),
+        Ok(Err(message)) => Err(ServiceError::Elevated(message)),
+        Err(vitals_win::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
+        Err(error) => Err(ServiceError::Elevated(error.to_string())),
+    };
+    // Kept only while the service runs with the type the panel set
+    let is_restored = args.restore && matches!(outcome, Ok(ChangeOutcome::Done));
+    let is_unchanged = !args.restore && !matches!(outcome, Ok(ChangeOutcome::Done));
+    if is_restored || is_unchanged {
+        storage.remove_service_change(&service.name)?;
+    }
+    outcome
 }
 
 /// Sets the start type; the delayed flag goes with it, so an automatic start is exactly the one asked for.

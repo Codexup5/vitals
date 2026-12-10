@@ -10,7 +10,8 @@ pub fn perform(request: &str) -> Result<String, String> {
     let change: StartupSetArgs =
         serde_json::from_str(request).map_err(|error| error.to_string())?;
     let outcome = if change.source.is_machine() {
-        super::apply(&change, chrono::Utc::now().timestamp()).map_err(|error| error.to_string())
+        super::windows::apply(&change, chrono::Utc::now().timestamp())
+            .map_err(|error| error.to_string())
     } else {
         Err(super::StartupError::NotMachine.to_string())
     };

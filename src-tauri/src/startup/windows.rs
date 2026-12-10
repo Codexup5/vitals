@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use vitals_ipc::{AutostartStatus, StartupOverview, StartupSetArgs, StartupSource};
+use vitals_ipc::{AutostartStatus, ChangeOutcome, StartupOverview, StartupSetArgs, StartupSource};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_READ, KEY_SET_VALUE,
@@ -18,7 +18,7 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{HSTRING, PWSTR};
 
-use super::{Facts, Listed, StartupError, Trace, autostart, impact};
+use super::{Facts, Listed, StartupError, Trace, autostart, elevated, impact};
 use vitals_core::trust;
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -355,6 +355,23 @@ pub fn apply(change: &StartupSetArgs, now: i64) -> Result<(), StartupError> {
         KEY_SET_VALUE | KEY_QUERY_VALUE | KEY_WOW64_64KEY,
     )?;
     key.set_binary(&change.name, &super::approved_mark(change.enable, now))
+}
+
+/// Turns an entry on or off; one of every user goes through UAC, where a "No" changes nothing.
+pub fn set_enabled(
+    change: &StartupSetArgs,
+    work_dir: &Path,
+) -> Result<ChangeOutcome, StartupError> {
+    if !change.source.is_machine() {
+        apply(change, chrono::Utc::now().timestamp())?;
+        return Ok(ChangeOutcome::Done);
+    }
+    match vitals_win::elevated::run::<_, Result<(), String>>(elevated::ACTION, change, work_dir) {
+        Ok(Ok(())) => Ok(ChangeOutcome::Done),
+        Ok(Err(message)) => Err(StartupError::Elevated(message)),
+        Err(vitals_win::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
+        Err(error) => Err(StartupError::Elevated(error.to_string())),
+    }
 }
 
 /// Whether this user's Run key starts the panel at sign-in, and which copy of it.

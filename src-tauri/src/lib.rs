@@ -291,7 +291,7 @@ fn settle_autostart(db_path: &Path) {
         let turned_on = std::env::current_exe()
             .map_err(|error| error.to_string())
             .and_then(|exe| {
-                startup::set_autostart(true, &exe, Utc::now().timestamp())
+                startup::windows::set_autostart(true, &exe, Utc::now().timestamp())
                     .map_err(|error| error.to_string())
             });
         match turned_on {

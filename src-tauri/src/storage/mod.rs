@@ -29,6 +29,12 @@ pub enum StorageError {
     Json(#[from] serde_json::Error),
 }
 
+impl From<StorageError> for vitals_core::store::StoreError {
+    fn from(error: StorageError) -> Self {
+        Self(error.to_string())
+    }
+}
+
 /// Where a day's counts came from: counted from the event log, or taken from the old `health.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DaySource {

@@ -8,11 +8,11 @@ pub mod elevated;
 mod impact;
 mod shortcut;
 #[cfg(windows)]
-mod windows;
+pub mod windows;
 
 use std::path::{Path, PathBuf};
 
-use vitals_ipc::{ChangeOutcome, StartupEntry, StartupSetArgs, StartupSource};
+use vitals_ipc::{StartupEntry, StartupSource};
 
 use impact::Trace;
 use vitals_core::trust::{self, Verdict};
@@ -266,40 +266,6 @@ pub fn sort_entries(entries: &mut [StartupEntry]) {
             entry.name.to_lowercase(),
         )
     });
-}
-
-#[cfg(windows)]
-pub use windows::overview;
-
-/// Checks an entry again and writes its mark: the same steps in the panel and in the elevated process.
-#[cfg(windows)]
-pub fn apply(change: &StartupSetArgs, now: i64) -> Result<(), StartupError> {
-    windows::apply(change, now)
-}
-
-#[cfg(not(windows))]
-pub fn apply(_: &StartupSetArgs, _: i64) -> Result<(), StartupError> {
-    Err(StartupError::Registry("only on Windows".to_owned()))
-}
-
-#[cfg(windows)]
-pub use windows::{autostart_status, set_autostart};
-
-/// Turns an entry on or off; one of every user goes through UAC, where a "No" changes nothing.
-pub fn set_enabled(
-    change: &StartupSetArgs,
-    work_dir: &Path,
-) -> Result<ChangeOutcome, StartupError> {
-    if !change.source.is_machine() {
-        apply(change, chrono::Utc::now().timestamp())?;
-        return Ok(ChangeOutcome::Done);
-    }
-    match vitals_win::elevated::run::<_, Result<(), String>>(elevated::ACTION, change, work_dir) {
-        Ok(Ok(())) => Ok(ChangeOutcome::Done),
-        Ok(Err(message)) => Err(StartupError::Elevated(message)),
-        Err(vitals_win::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
-        Err(error) => Err(StartupError::Elevated(error.to_string())),
-    }
 }
 
 #[cfg(test)]

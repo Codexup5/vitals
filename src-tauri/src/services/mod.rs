@@ -5,16 +5,34 @@
 
 pub mod elevated;
 #[cfg(windows)]
-mod windows;
+pub mod windows;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use vitals_ipc::{ChangeOutcome, Service, ServiceSetArgs, ServiceState, SignatureState, StartType};
+use vitals_ipc::{Service, ServiceState, SignatureState, StartType};
 
 use crate::startup::{env_lookup, expand_env, image_of as command_image, resolve_candidate};
-use crate::storage::{Storage, StorageError};
+use vitals_core::store::StoreError;
 use vitals_core::trust::{self, Verdict};
+
+/// The start types the panel changed, where it keeps them: the Windows side of services reads and writes them
+/// through this, never through the database.
+pub trait ServiceChanges {
+    /// The original start type of every service the panel changed.
+    fn service_changes(&self) -> Result<HashMap<String, StartType>, StoreError>;
+
+    /// Saves what a service had before the panel changes it; a second change keeps the first original.
+    fn put_service_change(
+        &self,
+        name: &str,
+        original: StartType,
+        changed_at: i64,
+    ) -> Result<(), StoreError>;
+
+    fn remove_service_change(&self, name: &str) -> Result<(), StoreError>;
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum ServiceError {
@@ -33,7 +51,7 @@ pub enum ServiceError {
     #[error("{0}")]
     Elevated(String),
     #[error(transparent)]
-    Storage(#[from] StorageError),
+    Storage(#[from] StoreError),
 }
 
 /// A service as the service manager describes it, before anything is checked.
@@ -147,49 +165,6 @@ pub fn sort_services(services: &mut [Service]) {
             service.display_name.to_lowercase(),
         )
     });
-}
-
-#[cfg(windows)]
-pub use windows::{overview, read_one, set_start};
-
-#[cfg(not(windows))]
-pub fn read_one(_: &str, _: &Storage) -> Result<Service, ServiceError> {
-    Err(ServiceError::Manager("only on Windows".to_owned()))
-}
-
-/// Turns a service to manual start or back; the change goes through UAC, where a "No" changes nothing. The start
-/// type it had is saved before the change and dropped after a restore.
-pub fn change(
-    args: &ServiceSetArgs,
-    storage: &Storage,
-    work_dir: &Path,
-) -> Result<ChangeOutcome, ServiceError> {
-    let service = read_one(&args.name, storage)?;
-    let start = target_of(&service, args.restore)?;
-    if !args.restore {
-        storage.put_service_change(&service.name, service.start, chrono::Utc::now().timestamp())?;
-    }
-    let request = StartChange {
-        name: service.name.clone(),
-        start,
-    };
-    let outcome = match vitals_win::elevated::run::<_, Result<(), String>>(
-        elevated::ACTION,
-        &request,
-        work_dir,
-    ) {
-        Ok(Ok(())) => Ok(ChangeOutcome::Done),
-        Ok(Err(message)) => Err(ServiceError::Elevated(message)),
-        Err(vitals_win::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
-        Err(error) => Err(ServiceError::Elevated(error.to_string())),
-    };
-    // Kept only while the service runs with the type the panel set
-    let is_restored = args.restore && matches!(outcome, Ok(ChangeOutcome::Done));
-    let is_unchanged = !args.restore && !matches!(outcome, Ok(ChangeOutcome::Done));
-    if is_restored || is_unchanged {
-        storage.remove_service_change(&service.name)?;
-    }
-    outcome
 }
 
 #[cfg(test)]
