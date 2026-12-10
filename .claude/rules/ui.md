@@ -107,7 +107,7 @@ The owner's picks of 2026-12-07 (`docs/design/window-spec.json`); a change of a 
 | Gate                                                     | Command                                                              |
 | -------------------------------------------------------- | -------------------------------------------------------------------- |
 | formatting                                               | `cargo fmt --all -- --check`                                         |
-| design tokens, a stale `_tokens.scss`, the style rules   | `cargo xtask check`                                                  |
+| design tokens, a stale `_tokens.scss`, the style rules, one permission per command | `cargo xtask check`                                                  |
 | clippy, native and WebAssembly                           | `cargo clippy --workspace --all-targets`, `-p vitals-ui --target wasm32-unknown-unknown` |
 | tests                                                    | `cargo test --workspace`                                             |
 | commit headers and the PR title                          | `cargo xtask commits`, `cargo xtask header` (CI)                     |
