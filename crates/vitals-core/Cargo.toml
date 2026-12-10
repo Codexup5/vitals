@@ -1,0 +1,15 @@
+[package]
+name = "vitals-core"
+description = "The Vitals domain: types, pure functions, error enums, ports and the logic over them"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+vitals-ipc.workspace = true
+
+[lints]
+workspace = true

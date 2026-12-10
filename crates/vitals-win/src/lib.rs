@@ -1,0 +1,9 @@
+//! The Windows-facing side of Vitals: the Windows API, WMI, every started process and every `unsafe` block.
+//!
+//! Each Windows file carries its own `#![allow(unsafe_code, reason)]`; the workspace keeps `unsafe_code` denied.
+
+#![allow(
+    clippy::must_use_candidate,
+    clippy::missing_errors_doc,
+    reason = "the panel is the only caller of this crate; a dropped result would be its own bug, not an API misuse"
+)]

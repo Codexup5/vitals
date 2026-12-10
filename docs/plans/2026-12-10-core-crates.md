@@ -122,7 +122,7 @@ before the merge.
 
 ## Steps
 
-- [ ] **1 Scaffold the three crates and the layer guard** (D1, D2, D7)
+- [x] **1 Scaffold the three crates and the layer guard** (D1, D2, D7)
   - Files: `Cargo.toml` — members gain the three crates, nothing else; `crates/vitals-core/` — create: a manifest
     with the package fields taken from the workspace as vitals-ipc has them, workspace lints and the dependency
     vitals-ipc, and a lib.rs with the crate doc, forbid(unsafe_code) and the allow of D7; `crates/vitals-win/` —

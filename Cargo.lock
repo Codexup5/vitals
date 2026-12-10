@@ -4875,9 +4875,19 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "vitals-core",
  "vitals-ipc",
+ "vitals-store",
+ "vitals-win",
  "windows 0.62.2",
  "wmi",
+]
+
+[[package]]
+name = "vitals-core"
+version = "0.1.0"
+dependencies = [
+ "vitals-ipc",
 ]
 
 [[package]]
@@ -4886,6 +4896,14 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "vitals-store"
+version = "0.1.0"
+dependencies = [
+ "vitals-core",
+ "vitals-ipc",
 ]
 
 [[package]]
@@ -4905,6 +4923,14 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "vitals-win"
+version = "0.1.0"
+dependencies = [
+ "vitals-core",
+ "vitals-ipc",
 ]
 
 [[package]]

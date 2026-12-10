@@ -1,0 +1,16 @@
+[package]
+name = "vitals-store"
+description = "The Vitals storage: the SQLite schema, the queries and the import of the health log"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+vitals-core = { path = "../vitals-core" }
+vitals-ipc.workspace = true
+
+[lints]
+workspace = true

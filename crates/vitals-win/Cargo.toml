@@ -1,0 +1,16 @@
+[package]
+name = "vitals-win"
+description = "The Windows-facing side of Vitals: the Windows API, WMI, started processes and every unsafe block"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+vitals-core = { path = "../vitals-core" }
+vitals-ipc.workspace = true
+
+[lints]
+workspace = true

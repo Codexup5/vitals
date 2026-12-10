@@ -1,6 +1,14 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri", "crates/vitals-ipc", "crates/vitals-ui", "xtask"]
+members = [
+    "src-tauri",
+    "crates/vitals-ipc",
+    "crates/vitals-ui",
+    "crates/vitals-core",
+    "crates/vitals-win",
+    "crates/vitals-store",
+    "xtask",
+]
 
 [workspace.package]
 version = "0.1.0"
