@@ -10,6 +10,7 @@ mod events;
 mod import;
 mod instance;
 mod legacy;
+mod local_api;
 mod logging;
 mod mcp;
 mod network;
@@ -156,6 +157,7 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
     let data_dir = app_paths::ensure_data_dir()?;
     logging::init(&data_dir);
     let devices = std::sync::Arc::<network::devices::DevicesJob>::default();
+    let live_sensors = std::sync::Arc::<sensors::LiveSensors>::default();
     app.manage(commands::AppState {
         db_path: data_dir.join(storage::DB_FILE),
         data_dir: data_dir.clone(),
@@ -165,7 +167,7 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
         mode: std::sync::Arc::default(),
         speed: std::sync::Arc::default(),
         devices: std::sync::Arc::clone(&devices),
-        sensors: std::sync::Arc::default(),
+        sensors: std::sync::Arc::clone(&live_sensors),
     });
     let is_russian = system::windows::ui_language_is_russian();
     tray::create(app.handle(), is_russian)?;
@@ -177,8 +179,24 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
     start_network_sampler(data_dir.clone(), devices);
     #[cfg(windows)]
     start_sensor_sampler(data_dir.clone());
+    #[cfg(windows)]
+    start_local_api(live_sensors);
     start_collector(app.handle().clone(), data_dir, is_russian);
     Ok(())
+}
+
+/// Opens the local API on the loopback. It is an extra: a port that is taken is logged and the panel goes on.
+#[cfg(windows)]
+fn start_local_api(live_sensors: std::sync::Arc<sensors::LiveSensors>) {
+    let sources = local_api::server::Sources {
+        sensors: live_sensors,
+        start_sampler: sensors::start_live,
+        volumes: disks::windows::volumes,
+        version: env!("CARGO_PKG_VERSION"),
+    };
+    if let Err(error) = local_api::server::start(sources) {
+        tracing::error!("the local API did not start: {error}");
+    }
 }
 
 pub const STATUS_FLAG: &str = "--status";
