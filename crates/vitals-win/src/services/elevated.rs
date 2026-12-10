@@ -1,7 +1,7 @@
 //! The admin action of services: the start type of one service, through `vitals.exe --elevated service-start`.
 //! The elevated side reads the service again, refuses Microsoft's and Windows' own and never disables one.
 
-use super::StartChange;
+use vitals_core::services::{ServiceError, StartChange};
 
 pub const ACTION: &str = "service-start";
 
@@ -13,20 +13,20 @@ pub fn perform(request: &str) -> Result<String, String> {
 }
 
 #[cfg(windows)]
-fn check_and_set(change: &StartChange) -> Result<(), super::ServiceError> {
-    if !super::is_allowed(change.start) {
-        return Err(super::ServiceError::Forbidden);
+fn check_and_set(change: &StartChange) -> Result<(), ServiceError> {
+    if !vitals_core::services::is_allowed(change.start) {
+        return Err(ServiceError::Forbidden);
     }
-    let service = super::windows::read_unsaved(&change.name)?;
+    let service = super::read_unsaved(&change.name)?;
     if service.is_microsoft {
-        return Err(super::ServiceError::Protected(change.name.clone()));
+        return Err(ServiceError::Protected(change.name.clone()));
     }
-    super::windows::set_start(&change.name, change.start)
+    super::set_start(&change.name, change.start)
 }
 
 #[cfg(not(windows))]
-fn check_and_set(_: &StartChange) -> Result<(), super::ServiceError> {
-    Err(super::ServiceError::Manager("only on Windows".to_owned()))
+fn check_and_set(_: &StartChange) -> Result<(), ServiceError> {
+    Err(ServiceError::Manager("only on Windows".to_owned()))
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! The admin action of startup: the mark of an entry of every user, through `vitals.exe --elevated startup-approve`.
 //! The elevated side takes only a machine source and checks the entry again before it writes.
 
+use vitals_core::startup::StartupError;
 use vitals_ipc::StartupSetArgs;
 
 pub const ACTION: &str = "startup-approve";
@@ -10,10 +11,9 @@ pub fn perform(request: &str) -> Result<String, String> {
     let change: StartupSetArgs =
         serde_json::from_str(request).map_err(|error| error.to_string())?;
     let outcome = if change.source.is_machine() {
-        super::windows::apply(&change, chrono::Utc::now().timestamp())
-            .map_err(|error| error.to_string())
+        super::apply(&change, chrono::Utc::now().timestamp()).map_err(|error| error.to_string())
     } else {
-        Err(super::StartupError::NotMachine.to_string())
+        Err(StartupError::NotMachine.to_string())
     };
     serde_json::to_string(&outcome).map_err(|error| error.to_string())
 }

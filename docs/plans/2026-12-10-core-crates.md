@@ -215,7 +215,7 @@ before the merge.
   - Risk: critical — set_enabled and change start the admin actions of startup and services under UAC (permissions)
   - Check: `cargo test -p vitals --lib --locked startup`, `cargo test -p vitals --lib --locked services`, `cargo test -p vitals --lib --locked elevated`
   - Commit: `refactor(core): seam startup and services, add the ServiceChanges port`
-- [ ] **10 Move startup and services into the crates** (D4, D6)
+- [x] **10 Move startup and services into the crates** (D4, D6)
   - Files: `src-tauri/src/` — the moves of step 10 in D4; elevated/mod.rs dispatches to the perform functions of
     vitals_win::startup::elevated and vitals_win::services::elevated; commands and storage switch paths;
     `crates/vitals-core/` — lib.rs declares startup and services; `crates/vitals-win/` — lib.rs declares startup and

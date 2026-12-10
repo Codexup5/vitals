@@ -5,6 +5,8 @@
     reason = "registry calls of the startup screen live in this file"
 )]
 
+pub mod elevated;
+
 use std::path::Path;
 
 use vitals_ipc::{AutostartStatus, ChangeOutcome, StartupOverview, StartupSetArgs, StartupSource};
@@ -18,7 +20,8 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{HSTRING, PWSTR};
 
-use super::{Facts, Listed, StartupError, Trace, autostart, elevated, impact};
+use vitals_core::startup::impact::{self, Trace};
+use vitals_core::startup::{Facts, Listed, StartupError, autostart};
 use vitals_core::trust;
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -233,16 +236,22 @@ fn listed_in_registry(source: StartupSource) -> Vec<Listed> {
 
 fn listed_of(source: StartupSource) -> Vec<Listed> {
     match source {
-        StartupSource::UserFolder | StartupSource::MachineFolder => super::folder_of(source)
-            .map(|folder| super::listed_in_folder(source, &folder))
-            .unwrap_or_default(),
+        StartupSource::UserFolder | StartupSource::MachineFolder => {
+            vitals_core::startup::folder_of(source)
+                .map(|folder| vitals_core::startup::listed_in_folder(source, &folder))
+                .unwrap_or_default()
+        }
         _ => listed_in_registry(source),
     }
 }
 
 fn approved(source: StartupSource, name: &str) -> Option<Vec<u8>> {
     let key = Key::open(hive_of(source), APPROVED, KEY_READ | KEY_WOW64_64KEY)?;
-    key.raw(super::approved_key(source), name, RRF_RT_REG_BINARY.0)
+    key.raw(
+        vitals_core::startup::approved_key(source),
+        name,
+        RRF_RT_REG_BINARY.0,
+    )
 }
 
 /// The SID of this user: the profile whose folder is `%USERPROFILE%`.
@@ -265,7 +274,10 @@ fn user_sid() -> Option<String> {
             String::from_utf16_lossy(&units)
         })
         .is_some_and(|path| {
-            let path = super::expand_env(path.trim_end_matches('\0'), super::env_lookup);
+            let path = vitals_core::startup::expand_env(
+                path.trim_end_matches('\0'),
+                vitals_core::startup::env_lookup,
+            );
             path.eq_ignore_ascii_case(&profile)
         })
     })
@@ -289,9 +301,10 @@ fn read_traces(windows_dir: &Path) -> Vec<Trace> {
 
 fn image_of(listed: &Listed, windows_dir: &Path) -> Option<std::path::PathBuf> {
     listed.image.clone().or_else(|| {
-        let command = super::expand_env(&listed.command, super::env_lookup);
-        super::image_of(&command, |candidate| {
-            super::resolve_candidate(candidate, windows_dir)
+        let command =
+            vitals_core::startup::expand_env(&listed.command, vitals_core::startup::env_lookup);
+        vitals_core::startup::image_of(&command, |candidate| {
+            vitals_core::startup::resolve_candidate(candidate, windows_dir)
         })
     })
 }
@@ -305,12 +318,12 @@ fn verify(image: &Path) -> trust::Verdict {
             signer: None,
         };
     }
-    vitals_win::trust::verify(image)
+    crate::trust::verify(image)
 }
 
 /// Every program Windows starts at sign-in, checked: its mark, signature, maker and cost.
 pub fn overview() -> StartupOverview {
-    let windows_dir = super::windows_dir();
+    let windows_dir = vitals_core::startup::windows_dir();
     let traces = read_traces(&windows_dir);
     let mut entries: Vec<_> = StartupSource::ALL
         .into_iter()
@@ -319,17 +332,17 @@ pub fn overview() -> StartupOverview {
             let mark = approved(listed.source, &listed.name);
             let image = image_of(&listed, &windows_dir);
             let verdict = image.as_deref().map_or(trust::Verdict::NO_FILE, verify);
-            let company = image.as_deref().and_then(vitals_win::trust::company);
+            let company = image.as_deref().and_then(crate::trust::company);
             let facts = Facts {
                 approved: mark.as_deref(),
                 image,
                 verdict,
                 company,
             };
-            super::entry_of(listed, facts, &windows_dir, &traces)
+            vitals_core::startup::entry_of(listed, facts, &windows_dir, &traces)
         })
         .collect();
-    super::sort_entries(&mut entries);
+    vitals_core::startup::sort_entries(&mut entries);
     StartupOverview {
         entries,
         measured_boots: u32::try_from(traces.len()).unwrap_or(u32::MAX),
@@ -338,7 +351,7 @@ pub fn overview() -> StartupOverview {
 
 /// The entry must be in its place now and not a part of Windows; then its mark is written.
 pub fn apply(change: &StartupSetArgs, now: i64) -> Result<(), StartupError> {
-    let windows_dir = super::windows_dir();
+    let windows_dir = vitals_core::startup::windows_dir();
     let listed = listed_of(change.source)
         .into_iter()
         .find(|listed| listed.name == change.name)
@@ -351,10 +364,16 @@ pub fn apply(change: &StartupSetArgs, now: i64) -> Result<(), StartupError> {
     }
     let key = Key::create(
         hive_of(change.source),
-        &format!(r"{APPROVED}\{}", super::approved_key(change.source)),
+        &format!(
+            r"{APPROVED}\{}",
+            vitals_core::startup::approved_key(change.source)
+        ),
         KEY_SET_VALUE | KEY_QUERY_VALUE | KEY_WOW64_64KEY,
     )?;
-    key.set_binary(&change.name, &super::approved_mark(change.enable, now))
+    key.set_binary(
+        &change.name,
+        &vitals_core::startup::approved_mark(change.enable, now),
+    )
 }
 
 /// Turns an entry on or off; one of every user goes through UAC, where a "No" changes nothing.
@@ -366,10 +385,10 @@ pub fn set_enabled(
         apply(change, chrono::Utc::now().timestamp())?;
         return Ok(ChangeOutcome::Done);
     }
-    match vitals_win::elevated::run::<_, Result<(), String>>(elevated::ACTION, change, work_dir) {
+    match crate::elevated::run::<_, Result<(), String>>(elevated::ACTION, change, work_dir) {
         Ok(Ok(())) => Ok(ChangeOutcome::Done),
         Ok(Err(message)) => Err(StartupError::Elevated(message)),
-        Err(vitals_win::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
+        Err(crate::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
         Err(error) => Err(StartupError::Elevated(error.to_string())),
     }
 }
@@ -393,13 +412,16 @@ pub fn set_autostart(enable: bool, exe: &Path, now: i64) -> Result<(), StartupEr
         HKEY_CURRENT_USER,
         &format!(
             r"{APPROVED}\{}",
-            super::approved_key(StartupSource::UserRun)
+            vitals_core::startup::approved_key(StartupSource::UserRun)
         ),
         KEY_SET_VALUE | KEY_QUERY_VALUE | KEY_WOW64_64KEY,
     )?;
     if enable {
         run.set_string(autostart::VALUE, &autostart::command_of(exe))?;
-        approved.set_binary(autostart::VALUE, &super::approved_mark(true, now))
+        approved.set_binary(
+            autostart::VALUE,
+            &vitals_core::startup::approved_mark(true, now),
+        )
     } else {
         run.delete_value(autostart::VALUE)?;
         approved.delete_value(autostart::VALUE)

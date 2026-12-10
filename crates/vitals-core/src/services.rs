@@ -3,10 +3,6 @@
 //! debloat). Another maker's automatic service can be turned to "start when asked" (`Manual`), never disabled; the
 //! start type it had is kept in the database, so "Restore" brings it back exactly.
 
-pub mod elevated;
-#[cfg(windows)]
-pub mod windows;
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -14,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use vitals_ipc::{Service, ServiceState, SignatureState, StartType};
 
 use crate::startup::{env_lookup, expand_env, image_of as command_image, resolve_candidate};
-use vitals_core::store::StoreError;
-use vitals_core::trust::{self, Verdict};
+use crate::store::StoreError;
+use crate::trust::{self, Verdict};
 
 /// The start types the panel changed, where it keeps them: the Windows side of services reads and writes them
 /// through this, never through the database.

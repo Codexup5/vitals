@@ -4,18 +4,15 @@
 //! so it changes through `vitals.exe --elevated`; a part of Windows is shown and never turned off.
 
 pub mod autostart;
-pub mod elevated;
-mod impact;
+pub mod impact;
 mod shortcut;
-#[cfg(windows)]
-pub mod windows;
 
 use std::path::{Path, PathBuf};
 
 use vitals_ipc::{StartupEntry, StartupSource};
 
+use crate::trust::{self, Verdict};
 use impact::Trace;
-use vitals_core::trust::{self, Verdict};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StartupError {
@@ -218,6 +215,7 @@ pub fn listed_in_folder(source: StartupSource, folder: &Path) -> Vec<Listed> {
 }
 
 /// What the panel knows of one program, put together.
+#[derive(Debug)]
 pub struct Facts<'a> {
     pub approved: Option<&'a [u8]>,
     pub image: Option<PathBuf>,

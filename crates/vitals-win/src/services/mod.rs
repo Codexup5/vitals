@@ -5,6 +5,8 @@
     reason = "service manager and registry calls of the services screen live in this file"
 )]
 
+pub mod elevated;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -27,7 +29,7 @@ use windows::Win32::System::Services::{
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR};
 
-use super::{RawService, ServiceChanges, ServiceError, StartChange, elevated};
+use vitals_core::services::{RawService, ServiceChanges, ServiceError, StartChange};
 use vitals_core::trust::Verdict;
 
 /// A handle of the service manager or of one service, closed when dropped.
@@ -252,10 +254,7 @@ fn verify_files(images: &[Option<PathBuf>]) -> HashMap<PathBuf, (Verdict, Option
                         .map(|path| {
                             (
                                 (*path).clone(),
-                                (
-                                    vitals_win::trust::verify(path),
-                                    vitals_win::trust::company(path),
-                                ),
+                                (crate::trust::verify(path), crate::trust::company(path)),
                             )
                         })
                         .collect::<Vec<_>>()
@@ -271,10 +270,10 @@ fn verify_files(images: &[Option<PathBuf>]) -> HashMap<PathBuf, (Verdict, Option
 }
 
 fn build(raws: Vec<RawService>, changes: &HashMap<String, StartType>) -> Vec<Service> {
-    let windows_dir = crate::startup::windows_dir();
+    let windows_dir = vitals_core::startup::windows_dir();
     let images: Vec<Option<PathBuf>> = raws
         .iter()
-        .map(|raw| super::image_of(raw, &windows_dir))
+        .map(|raw| vitals_core::services::image_of(raw, &windows_dir))
         .collect();
     let checked = verify_files(&images);
     raws.into_iter()
@@ -285,7 +284,14 @@ fn build(raws: Vec<RawService>, changes: &HashMap<String, StartType>) -> Vec<Ser
                 .and_then(|image| checked.get(image).cloned())
                 .unwrap_or((Verdict::NO_FILE, None));
             let changed_from = changes.get(&raw.name).copied();
-            super::service_of(raw, image, verdict, company, changed_from, &windows_dir)
+            vitals_core::services::service_of(
+                raw,
+                image,
+                verdict,
+                company,
+                changed_from,
+                &windows_dir,
+            )
         })
         .collect()
 }
@@ -293,7 +299,7 @@ fn build(raws: Vec<RawService>, changes: &HashMap<String, StartType>) -> Vec<Ser
 pub fn overview(storage: &impl ServiceChanges) -> Result<ServicesOverview, ServiceError> {
     let changes = storage.service_changes()?;
     let mut services = build(raw_services()?, &changes);
-    super::sort_services(&mut services);
+    vitals_core::services::sort_services(&mut services);
     Ok(ServicesOverview { services })
 }
 
@@ -320,7 +326,7 @@ pub fn change(
     work_dir: &Path,
 ) -> Result<ChangeOutcome, ServiceError> {
     let service = read_one(&args.name, storage)?;
-    let start = super::target_of(&service, args.restore)?;
+    let start = vitals_core::services::target_of(&service, args.restore)?;
     if !args.restore {
         storage.put_service_change(&service.name, service.start, chrono::Utc::now().timestamp())?;
     }
@@ -328,16 +334,13 @@ pub fn change(
         name: service.name.clone(),
         start,
     };
-    let outcome = match vitals_win::elevated::run::<_, Result<(), String>>(
-        elevated::ACTION,
-        &request,
-        work_dir,
-    ) {
-        Ok(Ok(())) => Ok(ChangeOutcome::Done),
-        Ok(Err(message)) => Err(ServiceError::Elevated(message)),
-        Err(vitals_win::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
-        Err(error) => Err(ServiceError::Elevated(error.to_string())),
-    };
+    let outcome =
+        match crate::elevated::run::<_, Result<(), String>>(elevated::ACTION, &request, work_dir) {
+            Ok(Ok(())) => Ok(ChangeOutcome::Done),
+            Ok(Err(message)) => Err(ServiceError::Elevated(message)),
+            Err(crate::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
+            Err(error) => Err(ServiceError::Elevated(error.to_string())),
+        };
     // Kept only while the service runs with the type the panel set
     let is_restored = args.restore && matches!(outcome, Ok(ChangeOutcome::Done));
     let is_unchanged = !args.restore && !matches!(outcome, Ok(ChangeOutcome::Done));

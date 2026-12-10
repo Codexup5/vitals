@@ -10,8 +10,6 @@ mod logging;
 mod mcp;
 mod optimize;
 mod scan;
-mod services;
-mod startup;
 mod storage;
 mod tray;
 
@@ -50,7 +48,9 @@ pub fn run() -> ExitCode {
         return code;
     }
     // The start at sign-in stays in the tray: it builds no window, any other start builds and shows it
-    let is_autostart = args.iter().any(|arg| arg == startup::autostart::FLAG);
+    let is_autostart = args
+        .iter()
+        .any(|arg| arg == vitals_core::startup::autostart::FLAG);
     // A second start shows the panel that runs and ends here
     #[cfg(windows)]
     let Some(instance) = vitals_win::instance::claim(!is_autostart) else {
@@ -271,7 +271,7 @@ fn print_status() -> ExitCode {
 /// elsewhere. A debug build decides nothing: it would point Windows at `target\debug`.
 #[cfg(windows)]
 fn settle_autostart(db_path: &Path) {
-    use startup::autostart;
+    use vitals_core::startup::autostart;
 
     if cfg!(debug_assertions) {
         return;
@@ -291,7 +291,7 @@ fn settle_autostart(db_path: &Path) {
         let turned_on = std::env::current_exe()
             .map_err(|error| error.to_string())
             .and_then(|exe| {
-                startup::windows::set_autostart(true, &exe, Utc::now().timestamp())
+                vitals_win::startup::set_autostart(true, &exe, Utc::now().timestamp())
                     .map_err(|error| error.to_string())
             });
         match turned_on {
