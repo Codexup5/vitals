@@ -7,6 +7,10 @@ Measured on 2026-12-07 on OLEGPC (24 logical cores, 64 GB), main at `30c9b6c` (v
 
 Release profile: `opt-level = "s"`, `lto = true`, `codegen-units = 1`, `strip = true` (`Cargo.toml`).
 
+Since the budgets, the window crate alone is built with `opt-level = "z"` (`[profile.release.package.vitals-ui]` in
+`Cargo.toml`): WebView2 compiles the `.wasm` on every start, so its size outweighs its speed, and the 2 MiB budget
+below is measured on that build. The sizes in this table are from before it, with `"s"` for the window too.
+
 | What                                            |                   Size |
 | ----------------------------------------------- | ---------------------: |
 | `target/release/vitals.exe` (window embedded)   | 8 248 320 B (7.87 MiB) |
