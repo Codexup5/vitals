@@ -12,6 +12,45 @@ pub struct Sources<'a> {
     pub capability: &'a str,
 }
 
+/// The function names listed in `generate_handler![...]`: the last `::` segment of each entry.
+fn handler_names(handler: &str) -> Result<Vec<&str>, String> {
+    const OPEN: &str = "generate_handler![";
+    let start = handler
+        .find(OPEN)
+        .ok_or_else(|| "src-tauri/src/lib.rs has no generate_handler! list".to_owned())?
+        + OPEN.len();
+    let list = &handler[start..];
+    let end = list
+        .find(']')
+        .ok_or_else(|| "the generate_handler! list is not closed".to_owned())?;
+    Ok(list[..end]
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| entry.rsplit("::").next().unwrap_or(entry))
+        .collect())
+}
+
+/// The colon-less entries of `permissions` in the capability: a string, or an object's `identifier`.
+fn app_permissions(capability: &str) -> Result<Vec<String>, String> {
+    let value: serde_json::Value = serde_json::from_str(capability)
+        .map_err(|error| format!("the capability is not JSON: {error}"))?;
+    let entries = value
+        .get("permissions")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "the capability has no permissions list".to_owned())?;
+    Ok(entries
+        .iter()
+        .filter_map(|entry| {
+            entry
+                .as_str()
+                .or_else(|| entry.get("identifier").and_then(serde_json::Value::as_str))
+        })
+        .filter(|identifier| !identifier.contains(':'))
+        .map(str::to_owned)
+        .collect())
+}
+
 /// What is out of step between the contract, the handler, the build script and the capability.
 ///
 /// # Errors
@@ -23,11 +62,47 @@ pub fn problems(contract: &[&str], sources: &Sources<'_>) -> Result<Vec<String>,
         build_script,
         capability,
     } = sources;
-    if capability.trim().is_empty() {
-        return Err("the capability is empty".to_owned());
+    let handled = handler_names(handler)?;
+    let granted = app_permissions(capability)?;
+    let mut findings = Vec::new();
+    if !build_script.contains("command::ALL") {
+        findings.push(
+            "src-tauri/build.rs does not register vitals_ipc::command::ALL: Tauri would not know the permissions"
+                .to_owned(),
+        );
     }
-    let _ = (contract, handler, build_script);
-    Ok(Vec::new())
+    for (index, name) in handled.iter().enumerate() {
+        if handled[..index].contains(name) {
+            findings.push(format!("generate_handler! lists `{name}` twice"));
+        } else if !contract.contains(name) {
+            findings.push(format!(
+                "generate_handler! lists `{name}`, which is not in vitals_ipc::command::ALL"
+            ));
+        }
+    }
+    let mut expected = Vec::new();
+    for name in contract {
+        if !handled.contains(name) {
+            findings.push(format!(
+                "`{name}` is in vitals_ipc::command::ALL but not in generate_handler!"
+            ));
+        }
+        let permission = format!("allow-{}", name.replace('_', "-"));
+        if !granted.contains(&permission) {
+            findings.push(format!(
+                "capabilities/default.json does not grant `{permission}` for the command `{name}`"
+            ));
+        }
+        expected.push(permission);
+    }
+    for permission in &granted {
+        if !expected.contains(permission) {
+            findings.push(format!(
+                "capabilities/default.json grants `{permission}`, which is no command's allow permission"
+            ));
+        }
+    }
+    Ok(findings)
 }
 
 #[cfg(test)]

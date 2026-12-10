@@ -246,7 +246,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - Risk: critical — permissions: the oracle of what the window may call
   - Check: `cargo test -p xtask --locked permissions`, `cargo test -p vitals --test capabilities --locked`
   - Commit: `test(xtask): probe the command permission check`
-- [ ] **6 Grant each command its own permission** (D2, D3, D4)
+- [x] **6 Grant each command its own permission** (D2, D3, D4)
   - Files: `xtask/src/permissions.rs` — the body by D3; `src-tauri/build.rs` — the app manifest by D2;
     `src-tauri/Cargo.toml` — vitals-ipc as a build dependency; `Cargo.lock`; `src-tauri/capabilities/default.json` —
     the 48 allow ids after the five core ones, the description saying each command has its own permission;
