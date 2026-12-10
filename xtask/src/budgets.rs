@@ -25,20 +25,47 @@ pub struct Measured {
 
 /// The artifacts that are missing or over their budget, one finding each.
 #[must_use]
-pub fn problems(_measured: &[Measured]) -> Vec<String> {
-    Vec::new()
+pub fn problems(measured: &[Measured]) -> Vec<String> {
+    let mut found = Vec::new();
+    for &Measured {
+        what,
+        bytes,
+        budget,
+    } in measured
+    {
+        match bytes {
+            None => found.push(format!(
+                "{what} is missing: run `cargo tauri build` before `cargo xtask budgets`"
+            )),
+            Some(size) if size > budget => found.push(format!(
+                "{what} is {size} bytes, over its budget of {budget} bytes"
+            )),
+            Some(_) => {}
+        }
+    }
+    found
 }
 
 /// The file name of the NSIS installer that Tauri builds for a product and a version.
 #[must_use]
-pub fn installer_file(_product: &str, _version: &str) -> String {
-    String::new()
+pub fn installer_file(product: &str, version: &str) -> String {
+    format!("{product}_{version}_x64-setup.exe")
 }
 
 /// The Cargo target folder: `CARGO_TARGET_DIR` (joined to the repository root when relative) or `<root>/target`.
 #[must_use]
-pub fn target_dir(root: &Path, _configured: Option<&str>) -> PathBuf {
-    root.to_path_buf()
+pub fn target_dir(root: &Path, configured: Option<&str>) -> PathBuf {
+    match configured {
+        None => root.join("target"),
+        Some(dir) => {
+            let dir = Path::new(dir);
+            if dir.is_absolute() {
+                dir.to_path_buf()
+            } else {
+                root.join(dir)
+            }
+        }
+    }
 }
 
 /// The one `.wasm` among the file names of the `dist` folder.
@@ -46,8 +73,23 @@ pub fn target_dir(root: &Path, _configured: Option<&str>) -> PathBuf {
 /// # Errors
 ///
 /// There is no `.wasm` file, or more than one.
-pub fn pick_wasm(_names: &[String]) -> Result<String, String> {
-    Err(String::new())
+pub fn pick_wasm(names: &[String]) -> Result<String, String> {
+    let wasm: Vec<&String> = names
+        .iter()
+        .filter(|name| {
+            Path::new(name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("wasm"))
+        })
+        .collect();
+    match wasm.as_slice() {
+        [one] => Ok((*one).clone()),
+        [] => Err("no .wasm file in the dist folder: build the window first".to_owned()),
+        many => Err(format!(
+            "{} .wasm files in the dist folder, expected one",
+            many.len()
+        )),
+    }
 }
 
 #[cfg(test)]

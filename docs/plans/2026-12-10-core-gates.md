@@ -265,7 +265,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - After: 6
   - Check: `cargo test -p xtask --locked budgets`
   - Commit: `test(xtask): probe the size budgets of the release`
-- [ ] **8 Fail the release artifacts over their budgets** (D6)
+- [x] **8 Fail the release artifacts over their budgets** (D6)
   - Files: `xtask/src/budgets.rs` — the bodies by D6
   - Executor: implementer
   - After: 7
