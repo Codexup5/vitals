@@ -14,7 +14,7 @@ pub fn sensors_live(window: WebviewWindow, state: State<'_, AppState>) -> Sensor
     let is_shown = window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false);
     if is_shown {
         #[cfg(windows)]
-        crate::sensors::start_live(&state.sensors);
+        vitals_win::sensors::start_live(&state.sensors);
         state.sensors.wait_reading();
     }
     state.sensors.snapshot(chrono::Utc::now().timestamp())

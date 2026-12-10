@@ -1,0 +1,26 @@
+[package]
+name = "vitals-win"
+description = "The Windows-facing side of Vitals: the Windows API, WMI, started processes and every unsafe block"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chrono = "0.4"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing = "0.1"
+vitals-core = { path = "../vitals-core" }
+vitals-ipc.workspace = true
+windows = { version = "0.62", features = ["Wdk_Graphics_Direct3D", "Win32_System_Diagnostics_ToolHelp", "Win32_System_EventLog", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_Globalization", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust", "Win32_System_Performance", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Restore", "Win32_System_Services", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+wmi = "=0.17.3"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3"

@@ -7,8 +7,9 @@ use vitals_ipc::{
 };
 
 use super::{AppState, CommandError, open};
-use crate::services::{self, ServiceError};
-use crate::startup::{self, StartupError};
+use vitals_core::services::ServiceError;
+use vitals_core::startup::StartupError;
+use vitals_win::{services, startup};
 
 impl From<StartupError> for CommandError {
     fn from(error: StartupError) -> Self {

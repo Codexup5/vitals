@@ -1,0 +1,24 @@
+[package]
+name = "vitals-core"
+description = "The Vitals domain: types, pure functions, error enums, ports and the logic over them"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chrono = "0.4"
+quick-xml = { version = "0.42", features = ["serialize"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing = "0.1"
+vitals-ipc.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3"

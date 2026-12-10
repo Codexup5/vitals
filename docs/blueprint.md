@@ -21,10 +21,15 @@ it with Claude Code through `ADAPT.md`.
   `texts.rs` (RU and EN), styles from DTCG tokens.
 - **Contract** (`crates/vitals-ipc`): the command names and the types both sides compile; the window calls the core
   through `invoke`.
-- **Commands** (`src-tauri/src/commands`): thin: check the arguments, call the domain, map its error to a kind the
-  window shows.
-- **Domains** (`src-tauri/src/<domain>`): pure logic with `cargo test` next to it; `windows.rs` is the only place with
-  `unsafe` (EventLog, registry, WMI, Win32).
+- **Core** (`crates/vitals-core`): the pure domain with `cargo test` next to it; the ports (what it needs from Windows
+  and the database) are traits. No Windows API, no database, no `unsafe`.
+- **Windows** (`crates/vitals-win`): the adapters of the ports: EventLog, registry, WMI, Win32, every started process
+  and every `unsafe` block.
+- **Store** (`crates/vitals-store`): SQLite, the schema and its migrations, the history import.
+- **Commands** (`src-tauri/src/commands`): thin: check the arguments, call the core, map its error to a kind the
+  window shows. `src-tauri` also holds the tray, `--elevated`, the collector, MCP and the local API.
+- **The graph**: `vitals-ipc` <- `vitals-core` <- `vitals-win` and `vitals-store` <- `vitals` (`src-tauri`). Win and
+  store never depend on each other; core depends on neither; `src-tauri/tests/layers.rs` pins it.
 - **Storage**: SQLite and logs in `%APPDATA%\Vitals`, the only place personal data is written; migrations under
   `BEGIN IMMEDIATE`.
 - **Background**: the tray icon and a collector every 5 minutes; a closed window frees its WebView2.

@@ -7,7 +7,8 @@ use tauri::State;
 use vitals_ipc::{UpdateTool, UpdateTools, UpdatesStatus};
 
 use super::{AppState, CommandError};
-use crate::updates::{gpu_tool, winget::WingetHost};
+use vitals_core::updates::gpu_tool;
+use vitals_win::updates::winget::WingetHost;
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -43,7 +44,7 @@ pub fn updates_tools() -> UpdateTools {
     UpdateTools {
         has_gpu_tool: gpu_tool(&program_files()).is_some(),
         #[cfg(windows)]
-        firmware: crate::updates::windows::firmware(),
+        firmware: vitals_win::updates::firmware(),
         #[cfg(not(windows))]
         firmware: vitals_ipc::Firmware {
             board: None,
@@ -58,19 +59,15 @@ pub fn updates_tools() -> UpdateTools {
 pub fn open_update_tool(tool: UpdateTool) -> Result<(), CommandError> {
     match tool {
         UpdateTool::WindowsUpdate => {
-            std::process::Command::new("explorer.exe")
-                .arg("ms-settings:windowsupdate")
-                .spawn()?;
+            vitals_win::shell::open("ms-settings:windowsupdate")?;
         }
         UpdateTool::Store => {
-            std::process::Command::new("explorer.exe")
-                .arg("ms-windows-store://downloadsandupdates")
-                .spawn()?;
+            vitals_win::shell::open("ms-windows-store://downloadsandupdates")?;
         }
         UpdateTool::GpuDriver => {
             let exe = gpu_tool(&program_files())
                 .ok_or_else(|| CommandError::Invalid("no GPU vendor app".to_owned()))?;
-            std::process::Command::new(exe).spawn()?;
+            vitals_win::shell::start(&exe)?;
         }
     }
     Ok(())

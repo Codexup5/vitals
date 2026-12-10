@@ -11,7 +11,7 @@ const CLI_DEADLINE: Duration = Duration::from_secs(60);
 /// `claude.exe` on the PATH, else where its installer puts it.
 fn claude_cli() -> Option<PathBuf> {
     std::env::var_os("PATH")
-        .and_then(|path| crate::runners::source::find_on_path("claude.exe", &path))
+        .and_then(|path| vitals_win::runners::find_on_path("claude.exe", &path))
         .or_else(|| {
             let profile = std::env::var_os("USERPROFILE")?;
             let path = Path::new(&profile).join(r".local\bin\claude.exe");
@@ -55,13 +55,13 @@ pub fn claude_connect() -> ConnectOutcome {
         return ConnectOutcome::NoCli;
     };
     let cli = cli.display().to_string();
-    let _ = crate::process::output(
+    let _ = vitals_win::process::output(
         &cli,
         &["mcp", "remove", "--scope", "user", SERVER],
         CLI_DEADLINE,
     );
     let exe = exe();
-    let added = crate::process::output(
+    let added = vitals_win::process::output(
         &cli,
         &[
             "mcp",

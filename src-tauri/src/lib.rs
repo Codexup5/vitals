@@ -1,31 +1,15 @@
-mod alerts;
+#![forbid(unsafe_code)]
+
+#[cfg(windows)]
+mod alert_check;
 mod app_paths;
-mod cleanup;
 mod collector;
 mod commands;
-mod disks;
-mod dumps;
 mod elevated;
-mod events;
-mod import;
-mod instance;
-mod legacy;
 mod local_api;
 mod logging;
 mod mcp;
-mod network;
-mod optimize;
-mod process;
-mod runners;
-mod scan;
-mod sensors;
-mod services;
-mod startup;
-mod storage;
-mod system;
 mod tray;
-mod trust;
-mod updates;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -33,10 +17,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{Local, Utc};
 use tauri::{AppHandle, Emitter as _, Manager, RunEvent};
+use vitals_core::{network, sensors};
 use vitals_ipc::{Section, SensorPoint};
 
 use crate::collector::Collector;
-use crate::storage::Storage;
+use vitals_store::Storage;
 
 pub const MAIN_WINDOW: &str = "main";
 
@@ -61,10 +46,12 @@ pub fn run() -> ExitCode {
         return code;
     }
     // The start at sign-in stays in the tray: it builds no window, any other start builds and shows it
-    let is_autostart = args.iter().any(|arg| arg == startup::autostart::FLAG);
+    let is_autostart = args
+        .iter()
+        .any(|arg| arg == vitals_core::startup::autostart::FLAG);
     // A second start shows the panel that runs and ends here
     #[cfg(windows)]
-    let Some(instance) = instance::claim(!is_autostart) else {
+    let Some(instance) = vitals_win::instance::claim(!is_autostart) else {
         return ExitCode::SUCCESS;
     };
     let built = tauri::Builder::default()
@@ -159,7 +146,7 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
     let devices = std::sync::Arc::<network::devices::DevicesJob>::default();
     let live_sensors = std::sync::Arc::<sensors::LiveSensors>::default();
     app.manage(commands::AppState {
-        db_path: data_dir.join(storage::DB_FILE),
+        db_path: data_dir.join(vitals_store::DB_FILE),
         data_dir: data_dir.clone(),
         scan: std::sync::Arc::default(),
         plan: std::sync::Mutex::default(),
@@ -169,10 +156,10 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
         devices: std::sync::Arc::clone(&devices),
         sensors: std::sync::Arc::clone(&live_sensors),
     });
-    let is_russian = system::windows::ui_language_is_russian();
+    let is_russian = vitals_win::system::ui_language_is_russian();
     tray::create(app.handle(), is_russian)?;
     #[cfg(windows)]
-    settle_autostart(&data_dir.join(storage::DB_FILE));
+    settle_autostart(&data_dir.join(vitals_store::DB_FILE));
     if !is_autostart {
         show_main_window(app.handle())?;
     }
@@ -190,8 +177,8 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
 fn start_local_api(live_sensors: std::sync::Arc<sensors::LiveSensors>) {
     let sources = local_api::server::Sources {
         sensors: live_sensors,
-        start_sampler: sensors::start_live,
-        volumes: disks::windows::volumes,
+        start_sampler: vitals_win::sensors::start_live,
+        volumes: vitals_win::disks::volumes,
         version: env!("CARGO_PKG_VERSION"),
     };
     if let Err(error) = local_api::server::start(sources) {
@@ -208,13 +195,13 @@ const FRESH_SECONDS: i64 = 15 * 60;
 fn panel_db() -> Option<PathBuf> {
     app_paths::data_dir_from(std::env::var_os("APPDATA"))
         .ok()
-        .map(|dir| dir.join(storage::DB_FILE))
+        .map(|dir| dir.join(vitals_store::DB_FILE))
         .filter(|path| path.is_file())
 }
 
 /// The runners of the last check, when it was recent.
 fn fresh_runners(storage: &Storage, now: i64) -> Option<(u32, u32)> {
-    let text = storage.setting(alerts::RUNNERS_KEY).ok()??;
+    let text = storage.setting(vitals_core::alerts::RUNNERS_KEY).ok()??;
     let seen: serde_json::Value = serde_json::from_str(&text).ok()?;
     let at = seen.get("at")?.as_i64()?;
     let count = |key: &str| {
@@ -269,7 +256,7 @@ fn print_status() -> ExitCode {
         &summary,
         fresh_runners(&storage, now),
         fresh_sensor_sample(&storage, now).as_ref(),
-        system::windows::ui_language_is_russian(),
+        vitals_win::system::ui_language_is_russian(),
     );
     if writeln!(std::io::stdout(), "{line}").is_ok() {
         ExitCode::SUCCESS
@@ -282,7 +269,7 @@ fn print_status() -> ExitCode {
 /// elsewhere. A debug build decides nothing: it would point Windows at `target\debug`.
 #[cfg(windows)]
 fn settle_autostart(db_path: &Path) {
-    use startup::autostart;
+    use vitals_core::startup::autostart;
 
     if cfg!(debug_assertions) {
         return;
@@ -302,7 +289,7 @@ fn settle_autostart(db_path: &Path) {
         let turned_on = std::env::current_exe()
             .map_err(|error| error.to_string())
             .and_then(|exe| {
-                startup::set_autostart(true, &exe, Utc::now().timestamp())
+                vitals_win::startup::set_autostart(true, &exe, Utc::now().timestamp())
                     .map_err(|error| error.to_string())
             });
         match turned_on {
@@ -354,7 +341,7 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
     let spawned = std::thread::Builder::new()
         .name("collector".to_owned())
         .spawn(move || {
-            let storage = match Storage::open(&data_dir.join(storage::DB_FILE)) {
+            let storage = match Storage::open(&data_dir.join(vitals_store::DB_FILE)) {
                 Ok(storage) => storage,
                 Err(error) => {
                     tracing::error!("the database did not open, the collector is off: {error}");
@@ -362,7 +349,7 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
                 }
             };
             if let Some(path) = legacy_health_json() {
-                match import::import_file(&storage, &path) {
+                match vitals_store::import::import_file(&storage, &path) {
                     Ok(report) => tracing::info!(
                         "health.json: {} days imported, {} skipped",
                         report.imported,
@@ -372,15 +359,15 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
                 }
             }
             // The tray reads the fresh readings on a connection of its own: the collector keeps the first
-            let reader = Storage::open(&data_dir.join(storage::DB_FILE)).ok();
+            let reader = Storage::open(&data_dir.join(vitals_store::DB_FILE)).ok();
             let mut collector = Collector::new(storage);
-            let db_path = data_dir.join(storage::DB_FILE);
+            let db_path = data_dir.join(vitals_store::DB_FILE);
             loop {
                 match collector.run_once(Utc::now()) {
                     Ok(summary) => {
                         show_in_tray(&app, reader.as_ref(), summary, is_russian);
                         #[cfg(windows)]
-                        alerts::check(&db_path, &data_dir, is_russian, Utc::now().timestamp());
+                        alert_check::check(&db_path, &data_dir, is_russian, Utc::now().timestamp());
                     }
                     Err(error) => {
                         tracing::error!("the collector run failed: {error}");
@@ -397,6 +384,20 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
     }
 }
 
+/// A scan of the network, kept in the database; a failure is logged, the next scan tries again.
+pub(crate) fn store_devices(db_path: &Path) {
+    #[cfg(windows)]
+    let seen = vitals_win::network::scan();
+    #[cfg(not(windows))]
+    let seen: Vec<network::devices::Seen> = Vec::new();
+    let stored = Storage::open(db_path)
+        .and_then(|mut storage| storage.put_seen(&seen, Utc::now().timestamp()));
+    match stored {
+        Ok(()) => tracing::info!("network scan: {} devices", seen.len()),
+        Err(error) => tracing::warn!("the network scan was not saved: {error}"),
+    }
+}
+
 /// Measures the way out every five minutes, as the collector counts events: the network chart needs no open window.
 /// Every hour it also looks for the devices of the network, so a new one shows up without a click.
 fn start_network_sampler(data_dir: PathBuf, devices: std::sync::Arc<network::devices::DevicesJob>) {
@@ -405,7 +406,7 @@ fn start_network_sampler(data_dir: PathBuf, devices: std::sync::Arc<network::dev
     let spawned = std::thread::Builder::new()
         .name("network".to_owned())
         .spawn(move || {
-            let storage = match Storage::open(&data_dir.join(storage::DB_FILE)) {
+            let storage = match Storage::open(&data_dir.join(vitals_store::DB_FILE)) {
                 Ok(storage) => storage,
                 Err(error) => {
                     tracing::error!(
@@ -414,16 +415,16 @@ fn start_network_sampler(data_dir: PathBuf, devices: std::sync::Arc<network::dev
                     return;
                 }
             };
-            let db_path = data_dir.join(storage::DB_FILE);
+            let db_path = data_dir.join(vitals_store::DB_FILE);
             let mut round = 0_u32;
             loop {
                 if round.is_multiple_of(SCAN_EVERY) {
-                    devices.run_once(|| network::devices::scan_and_store(&db_path));
+                    devices.run_once(|| store_devices(&db_path));
                 }
                 round = round.wrapping_add(1);
                 let now = Utc::now().timestamp();
                 #[cfg(windows)]
-                if let Some(sample) = network::sample(now)
+                if let Some(sample) = vitals_win::network::sample(now)
                     && let Err(error) = storage.put_net_sample(&sample)
                 {
                     tracing::warn!("the network sample was not saved: {error}");
@@ -448,7 +449,7 @@ fn start_sensor_sampler(data_dir: PathBuf) {
     let spawned = std::thread::Builder::new()
         .name("sensors".to_owned())
         .spawn(move || {
-            let storage = match Storage::open(&data_dir.join(storage::DB_FILE)) {
+            let storage = match Storage::open(&data_dir.join(vitals_store::DB_FILE)) {
                 Ok(storage) => storage,
                 Err(error) => {
                     tracing::error!(
@@ -457,7 +458,7 @@ fn start_sensor_sampler(data_dir: PathBuf) {
                     return;
                 }
             };
-            let reader = sensors::windows::Reader::open();
+            let reader = vitals_win::sensors::Reader::open();
             std::thread::sleep(sensors::FIRST_INTERVAL);
             loop {
                 let now = Utc::now().timestamp();

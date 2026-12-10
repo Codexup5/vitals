@@ -4864,20 +4864,32 @@ name = "vitals"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "quick-xml 0.42.0",
- "rusqlite",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
- "tempfile",
  "thiserror 2.0.21",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "vitals-core",
  "vitals-ipc",
- "windows 0.62.2",
- "wmi",
+ "vitals-store",
+ "vitals-win",
+]
+
+[[package]]
+name = "vitals-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "quick-xml 0.42.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "vitals-ipc",
 ]
 
 [[package]]
@@ -4886,6 +4898,21 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "vitals-store"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "vitals-core",
+ "vitals-ipc",
 ]
 
 [[package]]
@@ -4905,6 +4932,22 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "vitals-win"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "vitals-core",
+ "vitals-ipc",
+ "windows 0.62.2",
+ "wmi",
 ]
 
 [[package]]

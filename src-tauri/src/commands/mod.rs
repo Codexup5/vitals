@@ -27,9 +27,10 @@ use vitals_ipc::{
 };
 
 use crate::collector;
-use crate::dumps::{self, Dump};
-use crate::storage::queries::EventFilter;
-use crate::storage::{Storage, StorageError};
+use vitals_core::dumps::{self, Dump};
+use vitals_core::store::StoreError;
+use vitals_store::queries::EventFilter;
+use vitals_store::{Storage, StorageError};
 
 /// Where the database lives; every command opens its own connection, the collector keeps its own.
 #[derive(Debug)]
@@ -37,26 +38,32 @@ pub struct AppState {
     pub db_path: PathBuf,
     /// `%APPDATA%\Vitals`: the cleanup log and the files of an elevated action
     pub data_dir: PathBuf,
-    pub scan: Arc<crate::scan::job::ScanJob>,
+    pub scan: Arc<vitals_win::scan::job::ScanJob>,
     /// The last cleanup preview: a run executes this one, by its id, or nothing
-    pub plan: std::sync::Mutex<Option<crate::cleanup::plan::Plan>>,
-    pub updates: Arc<crate::updates::job::UpdatesJob>,
-    pub mode: Arc<crate::runners::mode::ModeJob>,
-    pub speed: Arc<crate::network::speed::SpeedJob>,
+    pub plan: std::sync::Mutex<Option<vitals_win::cleanup::plan::Plan>>,
+    pub updates: Arc<vitals_core::updates::job::UpdatesJob>,
+    pub mode: Arc<vitals_core::runners::mode::ModeJob>,
+    pub speed: Arc<vitals_win::network::speed::SpeedJob>,
     /// The devices scan: the button and the hourly scan of the sampler share it
-    pub devices: Arc<crate::network::devices::DevicesJob>,
+    pub devices: Arc<vitals_core::network::devices::DevicesJob>,
     /// The live readings of the sensors screen
-    pub sensors: Arc<crate::sensors::LiveSensors>,
+    pub sensors: Arc<vitals_core::sensors::LiveSensors>,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum CommandError {
     #[error("the database could not be read: {0}")]
-    Storage(#[from] StorageError),
+    Storage(#[from] StoreError),
     #[error("{0}")]
     Invalid(String),
     #[error("{0}")]
     Io(#[from] std::io::Error),
+}
+
+impl From<StorageError> for CommandError {
+    fn from(error: StorageError) -> Self {
+        Self::Storage(error.into())
+    }
 }
 
 impl Serialize for CommandError {
@@ -148,8 +155,6 @@ pub fn reveal_minidump(name: &str) -> Result<(), CommandError> {
     if !path.is_file() {
         return Err(CommandError::Invalid(format!("no such dump: {name}")));
     }
-    std::process::Command::new("explorer.exe")
-        .arg(format!("/select,{}", path.display()))
-        .spawn()?;
+    vitals_win::shell::reveal(&path)?;
     Ok(())
 }

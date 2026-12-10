@@ -6,7 +6,7 @@ use tauri::State;
 use vitals_ipc::{Mode, ModeStatus, RunnersOverview};
 
 use super::AppState;
-use crate::runners::source::{self, DockerStack};
+use vitals_win::runners::{self as source, DockerStack};
 
 #[tauri::command(async)]
 pub fn runners_present() -> bool {

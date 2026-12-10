@@ -4,11 +4,11 @@ use tauri::State;
 use vitals_ipc::{AlertsStatus, TestOutcome};
 
 use super::{AppState, CommandError, open};
-use crate::alerts::{self, telegram};
+use vitals_core::alerts::{self, telegram};
 
 #[cfg(windows)]
 fn load_bot(state: &AppState) -> Option<telegram::Bot> {
-    alerts::windows::load_bot(&state.data_dir)
+    vitals_win::alerts::load_bot(&state.data_dir)
 }
 
 #[cfg(not(windows))]
@@ -18,7 +18,7 @@ fn load_bot(_: &AppState) -> Option<telegram::Bot> {
 
 #[cfg(windows)]
 fn save_bot(state: &AppState, bot: &telegram::Bot) -> Result<(), CommandError> {
-    Ok(alerts::windows::save_bot(&state.data_dir, bot)?)
+    Ok(vitals_win::alerts::save_bot(&state.data_dir, bot)?)
 }
 
 #[cfg(not(windows))]
@@ -43,7 +43,7 @@ pub fn alerts_status(state: State<'_, AppState>) -> Result<AlertsStatus, Command
         is_sending: alerts::is_sending(&storage)?,
         has_legacy_bot: telegram::legacy_env().is_some(),
         #[cfg(windows)]
-        old_tasks_on: crate::legacy::tasks_on(),
+        old_tasks_on: vitals_win::legacy::tasks_on(),
         #[cfg(not(windows))]
         old_tasks_on: Vec::new(),
         disk_min_gb: alerts::DISK_MIN_GB,
@@ -81,7 +81,7 @@ pub fn alerts_import_legacy(state: State<'_, AppState>) -> Result<bool, CommandE
 #[tauri::command]
 pub fn alerts_forget_bot(state: State<'_, AppState>) -> Result<(), CommandError> {
     #[cfg(windows)]
-    alerts::windows::forget_bot(&state.data_dir)?;
+    vitals_win::alerts::forget_bot(&state.data_dir)?;
     open(&state)?.set_setting(alerts::SENDING_KEY, "false")?;
     Ok(())
 }
@@ -96,7 +96,7 @@ pub fn alerts_test(state: State<'_, AppState>, is_russian: bool) -> TestOutcome 
         &alerts::computer_name(),
         &[alerts::AlertTexts::of(is_russian).test.to_owned()],
     );
-    match telegram::send(&bot, &text, &state.data_dir) {
+    match vitals_win::alerts::send(&bot, &text, &state.data_dir) {
         Ok(()) => TestOutcome::Sent,
         Err(telegram::SendError::Refused) => TestOutcome::Refused,
         Err(error) => {

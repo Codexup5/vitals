@@ -8,7 +8,7 @@ use tauri::State;
 use vitals_ipc::{CleanupPreview, CleanupReport, DisksOverview, ScanResult, ScanStatus};
 
 use super::{AppState, CommandError, open};
-use crate::cleanup::{Places, plan};
+use vitals_win::cleanup::{Places, plan};
 
 fn places() -> Result<Places, CommandError> {
     if let Some(root) = crate::app_paths::e2e_root() {
@@ -47,8 +47,8 @@ fn latest_scan(state: &AppState) -> Result<Option<ScanResult>, CommandError> {
 #[tauri::command(async)]
 pub fn disks_overview(state: State<'_, AppState>) -> Result<DisksOverview, CommandError> {
     Ok(DisksOverview {
-        volumes: crate::disks::windows::volumes(),
-        physical_disks: crate::disks::windows::physical_disks(),
+        volumes: vitals_win::disks::volumes(),
+        physical_disks: vitals_win::disks::physical_disks(),
         scan: latest_scan(&state)?,
     })
 }
@@ -62,7 +62,7 @@ pub fn scan_start(state: State<'_, AppState>) -> Result<bool, CommandError> {
         let stored = serde_json::to_string(&result)
             .map_err(|error| error.to_string())
             .and_then(|body| {
-                crate::storage::Storage::open(&db_path)
+                vitals_store::Storage::open(&db_path)
                     .and_then(|storage| storage.put_scan(result.finished_at, &body))
                     .map_err(|error| error.to_string())
             });
@@ -97,14 +97,7 @@ pub fn reveal_path(state: State<'_, AppState>, path: &str) -> Result<(), Command
             "not a path of the last scan: {path}"
         )));
     }
-    let argument = if wanted.is_dir() {
-        wanted.display().to_string()
-    } else {
-        format!("/select,{}", wanted.display())
-    };
-    std::process::Command::new("explorer.exe")
-        .arg(argument)
-        .spawn()?;
+    vitals_win::shell::reveal(wanted)?;
     Ok(())
 }
 
