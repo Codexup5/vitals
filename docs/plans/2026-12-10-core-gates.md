@@ -209,7 +209,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - Size: small
   - Check: `cargo check -p vitals-ipc --locked`
   - Commit: `build: keep only line tables in dev debug info`
-- [ ] **2 Pin the public paths and command names of the contract** (D1)
+- [x] **2 Pin the public paths and command names of the contract** (D1)
   - Files: `crates/vitals-ipc/tests/contract_paths.rs` — create: a table of the 48 command constants of the root
     command module against their string values at 6649da2; the navigate event, the page size 50, the range 366 days,
     the sensor history 720 hours and the local API port 8087; one import from the crate root per domain of the D1 map
