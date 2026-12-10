@@ -16,7 +16,7 @@ use windows::Win32::Security::Cryptography::{
 };
 use windows::core::PCWSTR;
 
-use super::telegram::{Bot, SendError, is_accepted};
+use vitals_core::alerts::telegram::{Bot, SendError, is_accepted};
 
 const BOT_FILE: &str = "telegram.bin";
 const CONFIG_FILE: &str = "telegram-request.cfg";
@@ -117,7 +117,7 @@ pub fn send(bot: &Bot, text: &str, work_dir: &Path) -> Result<(), SendError> {
     std::fs::write(&body_path, body).map_err(unreachable)?;
     std::fs::write(&config_path, config_text(bot, &body_path)).map_err(unreachable)?;
     let config = config_path.display().to_string();
-    let outcome = vitals_win::process::output("curl", &["--config", &config], DEADLINE);
+    let outcome = crate::process::output("curl", &["--config", &config], DEADLINE);
     let _ = std::fs::remove_file(&config_path);
     let _ = std::fs::remove_file(&body_path);
     let done = outcome.map_err(|error| SendError::Unreachable(error.to_string()))?;

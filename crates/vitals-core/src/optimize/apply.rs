@@ -303,7 +303,7 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    use vitals_core::store::StoreError;
+    use crate::store::StoreError;
     use vitals_ipc::{ChangeOutcome, Effect, ItemResult, RestorePoint};
 
     use super::super::plan::tests::{FakeReader, olegpc};

@@ -1,6 +1,5 @@
 #[cfg(windows)]
 mod alert_check;
-mod alerts;
 mod app_paths;
 mod cleanup;
 mod collector;
@@ -10,7 +9,6 @@ mod import;
 mod local_api;
 mod logging;
 mod mcp;
-mod optimize;
 mod scan;
 mod storage;
 mod tray;
@@ -205,7 +203,7 @@ fn panel_db() -> Option<PathBuf> {
 
 /// The runners of the last check, when it was recent.
 fn fresh_runners(storage: &Storage, now: i64) -> Option<(u32, u32)> {
-    let text = storage.setting(alerts::RUNNERS_KEY).ok()??;
+    let text = storage.setting(vitals_core::alerts::RUNNERS_KEY).ok()??;
     let seen: serde_json::Value = serde_json::from_str(&text).ok()?;
     let at = seen.get("at")?.as_i64()?;
     let count = |key: &str| {

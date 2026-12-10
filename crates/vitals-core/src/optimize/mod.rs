@@ -7,11 +7,9 @@ pub mod apply;
 pub mod catalog;
 pub mod elevated;
 pub mod plan;
-#[cfg(windows)]
-pub mod windows;
 
+use crate::store::StoreError;
 use serde::{Deserialize, Serialize};
-use vitals_core::store::StoreError;
 use vitals_ipc::{Condition, Effect, Focus, Rights, TweakId};
 
 #[derive(Debug, thiserror::Error)]

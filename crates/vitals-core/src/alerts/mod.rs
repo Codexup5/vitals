@@ -6,15 +6,13 @@
 //! while it is off, the log says what would have gone, which is how the week next to the old alerts is compared.
 
 pub mod telegram;
-pub(crate) mod texts;
-#[cfg(windows)]
-pub mod windows;
+pub mod texts;
 
 use std::io::Write as _;
 use std::path::Path;
 
+use crate::store::{Settings, StoreError};
 use serde::{Deserialize, Serialize};
-use vitals_core::store::{Settings, StoreError};
 use vitals_ipc::{AlertRecord, AlertSkip};
 
 pub use texts::AlertTexts;
@@ -25,7 +23,7 @@ pub const RUNNER_GRACE_MINUTES: u32 = 30;
 const FIRST_LOOK_BACK: i64 = 15 * 60;
 const LOG_FILE: &str = "alerts-log.jsonl";
 const RECENT: usize = 20;
-pub(crate) const STATE_KEY: &str = "alerts.state";
+pub const STATE_KEY: &str = "alerts.state";
 pub const SENDING_KEY: &str = "alerts.sending";
 /// The runners as the last check saw them, for the status line: `{"online":3,"total":4,"at":…}`
 pub const RUNNERS_KEY: &str = "status.runners";
@@ -176,7 +174,7 @@ pub fn is_sending(storage: &impl Settings) -> Result<bool, StoreError> {
     Ok(storage.setting(SENDING_KEY)?.as_deref() == Some("true"))
 }
 
-pub(crate) fn append_log(data_dir: &Path, record: &AlertRecord) -> Result<(), AlertsError> {
+pub fn append_log(data_dir: &Path, record: &AlertRecord) -> Result<(), AlertsError> {
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)

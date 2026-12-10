@@ -6,7 +6,7 @@ use vitals_core::store::StoreError;
 use vitals_ipc::TweakId;
 
 use super::{Storage, StorageError};
-use crate::optimize::{Change, Journal, StoredChange, StoredRun};
+use vitals_core::optimize::{Change, Journal, StoredChange, StoredRun};
 
 impl Storage {
     /// Opens a run; its changes are put one by one before each is written.
@@ -175,7 +175,7 @@ impl Journal for Storage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::optimize::{Data, Hive, Old};
+    use vitals_core::optimize::{Data, Hive, Old};
 
     fn registry(old: Old, new: Data) -> Change {
         Change::Registry {

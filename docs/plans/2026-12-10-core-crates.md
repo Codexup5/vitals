@@ -245,7 +245,7 @@ before the merge.
   - Risk: critical — the journal is the revert of every registry write, and optimize-apply is an admin action under UAC (permissions)
   - Check: `cargo test -p vitals --lib --locked optimize`, `cargo test -p vitals --lib --locked elevated`
   - Commit: `refactor(core): seam optimize, add the Journal port`
-- [ ] **13 Move alerts and optimize into the crates** (D4, D6)
+- [x] **13 Move alerts and optimize into the crates** (D4, D6)
   - Files: `src-tauri/src/` — the moves of step 13 in D4; alert_check.rs, commands, storage, elevated/mod.rs and
     lib.rs switch paths; `crates/vitals-core/` — lib.rs declares alerts and optimize; `crates/vitals-win/` — lib.rs
     declares alerts and optimize; `kit.json` — in cyrillic.allow the path of alerts/texts.rs becomes its path in

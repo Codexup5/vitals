@@ -4,11 +4,11 @@ use tauri::State;
 use vitals_ipc::{AlertsStatus, TestOutcome};
 
 use super::{AppState, CommandError, open};
-use crate::alerts::{self, telegram};
+use vitals_core::alerts::{self, telegram};
 
 #[cfg(windows)]
 fn load_bot(state: &AppState) -> Option<telegram::Bot> {
-    alerts::windows::load_bot(&state.data_dir)
+    vitals_win::alerts::load_bot(&state.data_dir)
 }
 
 #[cfg(not(windows))]
@@ -18,7 +18,7 @@ fn load_bot(_: &AppState) -> Option<telegram::Bot> {
 
 #[cfg(windows)]
 fn save_bot(state: &AppState, bot: &telegram::Bot) -> Result<(), CommandError> {
-    Ok(alerts::windows::save_bot(&state.data_dir, bot)?)
+    Ok(vitals_win::alerts::save_bot(&state.data_dir, bot)?)
 }
 
 #[cfg(not(windows))]
@@ -28,7 +28,7 @@ fn save_bot(_: &AppState, _: &telegram::Bot) -> Result<(), CommandError> {
 
 #[cfg(windows)]
 fn send(state: &AppState, bot: &telegram::Bot, text: &str) -> Result<(), telegram::SendError> {
-    alerts::windows::send(bot, text, &state.data_dir)
+    vitals_win::alerts::send(bot, text, &state.data_dir)
 }
 
 #[cfg(not(windows))]
@@ -93,7 +93,7 @@ pub fn alerts_import_legacy(state: State<'_, AppState>) -> Result<bool, CommandE
 #[tauri::command]
 pub fn alerts_forget_bot(state: State<'_, AppState>) -> Result<(), CommandError> {
     #[cfg(windows)]
-    alerts::windows::forget_bot(&state.data_dir)?;
+    vitals_win::alerts::forget_bot(&state.data_dir)?;
     open(&state)?.set_setting(alerts::SENDING_KEY, "false")?;
     Ok(())
 }

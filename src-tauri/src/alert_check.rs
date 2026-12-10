@@ -4,12 +4,12 @@
 
 use std::path::Path;
 
-use crate::alerts::windows;
-use crate::alerts::{
+use crate::storage::{Storage, StorageError};
+use vitals_core::alerts::{
     AlertTexts, AlertsError, RUNNERS_KEY, Runners, STATE_KEY, append_log, computer_name, deliver,
     evaluate, is_sending, read_state, texts,
 };
-use crate::storage::{Storage, StorageError};
+use vitals_win::alerts as windows;
 
 impl From<StorageError> for AlertsError {
     fn from(error: StorageError) -> Self {

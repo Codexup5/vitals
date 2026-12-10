@@ -39,10 +39,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{GUID, HSTRING, PWSTR};
 use wmi::{COMLibrary, WMIConnection, WMIDateTime};
 
-use super::apply::{Elevation, Machine};
-use super::elevated::{AdminMachine, ElevatedReport, ElevatedRequest, perform_with};
-use super::plan::HIGH_PERFORMANCE;
-use super::{Data, Hive, Location, OptimizeError, Put, Reader, RegWrite, Unread};
+use vitals_core::optimize::apply::{Elevation, Machine};
+use vitals_core::optimize::elevated::{
+    AdminMachine, ElevatedReport, ElevatedRequest, perform_with,
+};
+use vitals_core::optimize::plan::HIGH_PERFORMANCE;
+use vitals_core::optimize::{Data, Hive, Location, OptimizeError, Put, Reader, RegWrite, Unread};
 
 const PROCESSOR: &str = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
 const CURRENT_VERSION: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
@@ -548,6 +550,7 @@ pub fn facts() -> HardwareFacts {
 }
 
 /// The optimizer of the normal process: HKCU and the power scheme here, HKLM through `--elevated`.
+#[derive(Debug)]
 pub struct Windows {
     pub work_dir: PathBuf,
 }
@@ -579,9 +582,9 @@ impl Machine for Windows {
     }
 
     fn elevate(&mut self, request: &ElevatedRequest) -> Result<ElevatedReport, Elevation> {
-        use vitals_win::elevated::{ElevatedError, run};
+        use crate::elevated::{ElevatedError, run};
         match run::<_, Result<ElevatedReport, String>>(
-            super::elevated::ACTION,
+            vitals_core::optimize::elevated::ACTION,
             request,
             &self.work_dir,
         ) {
@@ -678,6 +681,7 @@ fn enable_protection(connection: Option<&WMIConnection>) -> Result<(), String> {
 }
 
 /// The admin side: HKLM writes and the restore point.
+#[derive(Debug)]
 pub struct Admin;
 
 impl AdminMachine for Admin {
@@ -740,14 +744,14 @@ pub fn restart_explorer() -> Result<(), String> {
     let windows_dir =
         std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     let explorer = windows_dir.join("explorer.exe");
-    vitals_win::process::output(
+    crate::process::output(
         "taskkill.exe",
         &["/f", "/im", "explorer.exe"],
         Duration::from_secs(10),
     )
     .map_err(|error| error.to_string())?;
     std::thread::sleep(Duration::from_secs(2));
-    let is_back = vitals_win::system::running_exes().iter().any(|exe| {
+    let is_back = crate::system::running_exes().iter().any(|exe| {
         exe.file_name()
             .is_some_and(|name| name.eq_ignore_ascii_case("explorer.exe"))
     });
@@ -763,9 +767,9 @@ pub fn restart_explorer() -> Result<(), String> {
 mod tests {
     use vitals_ipc::TweakId;
 
-    use super::super::Put;
-    use super::super::plan::BALANCED;
     use super::*;
+    use vitals_core::optimize::Put;
+    use vitals_core::optimize::plan::BALANCED;
 
     #[test]
     fn a_guid_reads_as_powercfg_writes_it() {

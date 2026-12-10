@@ -11,10 +11,12 @@
     reason = "the panel is the only caller of this crate; a dropped result would be its own bug, not an API misuse"
 )]
 
+pub mod alerts;
 pub mod disks;
 pub mod dumps;
 pub mod events;
 pub mod network;
+pub mod optimize;
 pub mod runners;
 pub mod sensors;
 pub mod services;

@@ -4,7 +4,7 @@ use rusqlite::{OptionalExtension, params};
 use vitals_core::store::{Settings, StoreError};
 
 use super::{Storage, StorageError};
-use crate::alerts::Found;
+use vitals_core::alerts::Found;
 
 impl Storage {
     pub fn setting(&self, key: &str) -> Result<Option<String>, StorageError> {

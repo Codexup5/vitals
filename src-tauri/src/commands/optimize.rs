@@ -8,7 +8,7 @@ use vitals_ipc::{
 };
 
 use super::{AppState, CommandError, open};
-use crate::optimize::OptimizeError;
+use vitals_core::optimize::OptimizeError;
 
 /// One apply or revert at a time: two would share the files of the elevated action and race on the journal.
 static RUNNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -47,8 +47,8 @@ fn log_failures(outcome: &ApplyOutcome) {
 }
 
 #[cfg(windows)]
-fn machine(state: &AppState) -> crate::optimize::windows::Windows {
-    crate::optimize::windows::Windows {
+fn machine(state: &AppState) -> vitals_win::optimize::Windows {
+    vitals_win::optimize::Windows {
         work_dir: state.data_dir.clone(),
     }
 }
@@ -67,8 +67,8 @@ fn only_on_windows() -> CommandError {
 pub fn optimize_overview(state: State<'_, AppState>) -> Result<OptimizeOverview, CommandError> {
     #[cfg(windows)]
     {
-        let facts = crate::optimize::windows::facts();
-        let rows = crate::optimize::plan::rows_of(&machine(&state), &facts);
+        let facts = vitals_win::optimize::facts();
+        let rows = vitals_core::optimize::plan::rows_of(&machine(&state), &facts);
         Ok(OptimizeOverview { facts, rows })
     }
     #[cfg(not(windows))]
@@ -92,8 +92,8 @@ pub fn optimize_preview(
     {
         let _ = enable_protection;
         let reader = machine(&state);
-        let facts = crate::optimize::windows::facts();
-        Ok(crate::optimize::plan::plan_of(&reader, &facts, &checked).to_ipc(&reader))
+        let facts = vitals_win::optimize::facts();
+        Ok(vitals_core::optimize::plan::plan_of(&reader, &facts, &checked).to_ipc(&reader))
     }
     #[cfg(not(windows))]
     {
@@ -117,10 +117,15 @@ pub fn optimize_apply(
     };
     #[cfg(windows)]
     {
-        let facts = crate::optimize::windows::facts();
+        let facts = vitals_win::optimize::facts();
         let now = chrono::Utc::now().timestamp();
-        let outcome =
-            crate::optimize::apply::apply(&mut machine(&state), &storage, &facts, &args, now)?;
+        let outcome = vitals_core::optimize::apply::apply(
+            &mut machine(&state),
+            &storage,
+            &facts,
+            &args,
+            now,
+        )?;
         tracing::info!(
             "optimize: {:?}, run {:?}, {} settings, restore point {:?}",
             outcome.outcome,
@@ -155,7 +160,7 @@ pub fn optimize_journal(state: State<'_, AppState>) -> Result<Vec<JournalRun>, C
                     .iter()
                     .map(|change| JournalChange {
                         id: change.id,
-                        change: crate::optimize::plan::shown(&change.change, &reader),
+                        change: vitals_core::optimize::plan::shown(&change.change, &reader),
                         reverted_at: change.reverted_at,
                     })
                     .collect(),
@@ -177,7 +182,8 @@ pub fn optimize_revert(state: State<'_, AppState>, run: i64) -> Result<ApplyOutc
     #[cfg(windows)]
     {
         let now = chrono::Utc::now().timestamp();
-        let outcome = crate::optimize::apply::revert(&mut machine(&state), &storage, run, now)?;
+        let outcome =
+            vitals_core::optimize::apply::revert(&mut machine(&state), &storage, run, now)?;
         tracing::info!(
             "optimize revert of run {run}: {:?}, {} settings",
             outcome.outcome,
@@ -198,7 +204,7 @@ pub fn optimize_revert(state: State<'_, AppState>, run: i64) -> Result<ApplyOutc
 pub fn explorer_restart() -> Result<(), CommandError> {
     #[cfg(windows)]
     {
-        crate::optimize::windows::restart_explorer()
+        vitals_win::optimize::restart_explorer()
             .map_err(|message| CommandError::Io(std::io::Error::other(message)))?;
         tracing::info!("Explorer restarted");
         Ok(())
