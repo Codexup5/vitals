@@ -297,7 +297,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - After: 10
   - Check: `cargo test -p vitals --test layers --locked`, `cargo test -p xtask --locked`
   - Commit: `docs(canon): the four crates, their checks and the budgets`
-- [ ] **12 Walk the panel with every command allowed** (D11)
+- [x] **12 Walk the panel with every command allowed** (D11)
   - Files: `docs/known-issues.md` — the trap row of D11
   - Executor: session
   - After: 11
