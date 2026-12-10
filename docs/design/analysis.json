@@ -37,7 +37,7 @@
   "preset": {
     "star": "balanced",
     "why": "The panel writes the registry, deletes files and removes apps: the canon route with tests on every step fits that risk better than fast.",
-    "src": ".claude/rules/rust.md §3; docs/plans/2026-10-30-optimizer-11a.md"
+    "src": ".claude/rules/rust.md §3; PR #26 (stage 11a)"
   },
   "sections": {
     "capacity": {
