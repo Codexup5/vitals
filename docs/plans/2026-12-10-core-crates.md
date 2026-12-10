@@ -271,7 +271,7 @@ before the merge.
   - Risk: critical — the schema migrations of every installed panel's database move to another crate
   - Check: `cargo test -p vitals-store --locked`, `cargo test -p vitals --test layers --locked`
   - Commit: `refactor(store): move SQLite storage and the import into vitals-store`
-- [ ] **16 Drop the Windows and SQLite crates from src-tauri** (D1, D2)
+- [x] **16 Drop the Windows and SQLite crates from src-tauri** (D1, D2)
   - Files: `src-tauri/Cargo.toml` — drop windows, wmi, rusqlite, quick-xml, and tempfile when no test of src-tauri
     uses it; a use the compiler still finds moves to its crate by D2 first; `src-tauri/src/lib.rs` —
     forbid(unsafe_code); `src-tauri/tests/layers.rs` — src-tauri has none of windows, wmi, rusqlite, its lib.rs forbids

@@ -4864,13 +4864,10 @@ name = "vitals"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "quick-xml 0.42.0",
- "rusqlite",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
- "tempfile",
  "thiserror 2.0.21",
  "tracing",
  "tracing-appender",
@@ -4879,8 +4876,6 @@ dependencies = [
  "vitals-ipc",
  "vitals-store",
  "vitals-win",
- "windows 0.62.2",
- "wmi",
 ]
 
 [[package]]

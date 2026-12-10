@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(windows)]
 mod alert_check;
 mod app_paths;

@@ -29,11 +29,22 @@ const FORBIDDEN_SOURCE: [&str; 4] = [
     "wmi::",
 ];
 
+const APP_FORBIDS: [&str; 3] = ["windows", "wmi", "rusqlite"];
+
 fn crate_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("crates")
         .join(name)
+}
+
+fn app_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn manifest_of(dir: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let manifest = std::fs::read_to_string(dir.join("Cargo.toml"))?;
+    Ok(dependency_names(&manifest))
 }
 
 /// The key a dependencies table entry names, whatever its form (`name = ...`, `name.workspace = ...`).
@@ -88,8 +99,7 @@ fn dependency_names(manifest: &str) -> BTreeSet<String> {
 }
 
 fn dependencies_of(name: &str) -> Result<BTreeSet<String>, Box<dyn Error>> {
-    let manifest = std::fs::read_to_string(crate_dir(name).join("Cargo.toml"))?;
-    Ok(dependency_names(&manifest))
+    manifest_of(&crate_dir(name))
 }
 
 fn assert_forbids(name: &str, forbidden: &[&str]) -> TestResult {
@@ -116,8 +126,12 @@ fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) -> TestResult {
 }
 
 fn assert_source_is_clean(name: &str) -> TestResult {
+    assert_dir_is_clean(name, &crate_dir(name))
+}
+
+fn assert_dir_is_clean(name: &str, dir: &Path) -> TestResult {
     let mut files = Vec::new();
-    rust_files(&crate_dir(name).join("src"), &mut files)?;
+    rust_files(&dir.join("src"), &mut files)?;
     assert!(!files.is_empty(), "{name} has a lib.rs");
     for file in files {
         let text = std::fs::read_to_string(&file)?;
@@ -133,7 +147,11 @@ fn assert_source_is_clean(name: &str) -> TestResult {
 }
 
 fn assert_forbids_unsafe(name: &str) -> TestResult {
-    let lib = std::fs::read_to_string(crate_dir(name).join("src").join("lib.rs"))?;
+    assert_dir_forbids_unsafe(name, &crate_dir(name))
+}
+
+fn assert_dir_forbids_unsafe(name: &str, dir: &Path) -> TestResult {
+    let lib = std::fs::read_to_string(dir.join("src").join("lib.rs"))?;
     assert!(
         lib.contains("#![forbid(unsafe_code)]"),
         "the lib.rs of {name} forbids unsafe_code"
@@ -209,4 +227,56 @@ fn core_and_store_forbid_unsafe_code() -> TestResult {
 fn core_and_store_sources_name_no_windows_api_or_process() -> TestResult {
     assert_source_is_clean("vitals-core")?;
     assert_source_is_clean("vitals-store")
+}
+
+#[test]
+fn the_app_depends_on_no_windows_or_database_crate() -> TestResult {
+    let dependencies = manifest_of(&app_dir())?;
+    for dependency in APP_FORBIDS {
+        assert!(
+            !dependencies.contains(dependency),
+            "vitals must not depend on {dependency}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn the_app_forbids_unsafe_code() -> TestResult {
+    assert_dir_forbids_unsafe("vitals", &app_dir())
+}
+
+#[test]
+fn the_app_source_names_no_windows_api_or_process() -> TestResult {
+    assert_dir_is_clean("vitals", &app_dir())
+}
+
+#[test]
+fn windows_crates_live_only_in_the_win_manifest_and_sqlite_in_the_store_manifest() -> TestResult {
+    let crates = std::fs::read_dir(app_dir().join("..").join("crates"))?;
+    let mut manifests = vec![("vitals".to_owned(), app_dir())];
+    for entry in crates {
+        let path = entry?.path();
+        if path.join("Cargo.toml").is_file() {
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            manifests.push((name, path));
+        }
+    }
+    for (name, dir) in manifests {
+        let dependencies = manifest_of(&dir)?;
+        for dependency in ["windows", "wmi"] {
+            assert!(
+                name == "vitals-win" || !dependencies.contains(dependency),
+                "{name} must not depend on {dependency}"
+            );
+        }
+        assert!(
+            name == "vitals-store" || !dependencies.contains("rusqlite"),
+            "{name} must not depend on rusqlite"
+        );
+    }
+    Ok(())
 }
