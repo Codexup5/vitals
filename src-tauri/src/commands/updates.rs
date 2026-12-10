@@ -58,15 +58,15 @@ pub fn updates_tools() -> UpdateTools {
 pub fn open_update_tool(tool: UpdateTool) -> Result<(), CommandError> {
     match tool {
         UpdateTool::WindowsUpdate => {
-            crate::shell::open("ms-settings:windowsupdate")?;
+            vitals_win::shell::open("ms-settings:windowsupdate")?;
         }
         UpdateTool::Store => {
-            crate::shell::open("ms-windows-store://downloadsandupdates")?;
+            vitals_win::shell::open("ms-windows-store://downloadsandupdates")?;
         }
         UpdateTool::GpuDriver => {
             let exe = gpu_tool(&program_files())
                 .ok_or_else(|| CommandError::Invalid("no GPU vendor app".to_owned()))?;
-            crate::shell::start(&exe)?;
+            vitals_win::shell::start(&exe)?;
         }
     }
     Ok(())

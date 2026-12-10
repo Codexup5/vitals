@@ -12,7 +12,7 @@ const COMMAND_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
 /// Runs a program with a deadline; its standard output on success.
 pub fn run(program: &str, args: &[&str], timeout: Duration) -> Option<String> {
-    crate::process::output(program, args, timeout)
+    vitals_win::process::output(program, args, timeout)
         .ok()
         .filter(|output| output.code == 0)
         .map(|output| output.stdout)

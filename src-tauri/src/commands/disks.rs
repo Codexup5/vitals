@@ -97,7 +97,7 @@ pub fn reveal_path(state: State<'_, AppState>, path: &str) -> Result<(), Command
             "not a path of the last scan: {path}"
         )));
     }
-    crate::shell::reveal(wanted)?;
+    vitals_win::shell::reveal(wanted)?;
     Ok(())
 }
 

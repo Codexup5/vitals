@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use super::job::{Host, NoWinget};
 use super::{InstalledProgram, Package, installed_version, is_open, packages_of};
-use crate::process::{RunError, output};
+use vitals_win::process::{RunError, output};
 
 const PROGRAM: &str = "winget";
 /// The listing refreshes winget's sources first; past this the check is reported as failed

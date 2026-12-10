@@ -55,13 +55,13 @@ pub fn claude_connect() -> ConnectOutcome {
         return ConnectOutcome::NoCli;
     };
     let cli = cli.display().to_string();
-    let _ = crate::process::output(
+    let _ = vitals_win::process::output(
         &cli,
         &["mcp", "remove", "--scope", "user", SERVER],
         CLI_DEADLINE,
     );
     let exe = exe();
-    let added = crate::process::output(
+    let added = vitals_win::process::output(
         &cli,
         &[
             "mcp",

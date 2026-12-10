@@ -6,9 +6,7 @@
 
 use std::process::ExitCode;
 
-use launch::FLAG;
-
-pub mod launch;
+use vitals_win::elevated::FLAG;
 
 /// What an action does in the elevated process: the request in, the report out, as JSON.
 type Perform = fn(&str) -> Result<String, String>;

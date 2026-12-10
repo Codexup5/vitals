@@ -173,14 +173,14 @@ pub fn change(
         name: service.name.clone(),
         start,
     };
-    let outcome = match crate::elevated::launch::run::<_, Result<(), String>>(
+    let outcome = match vitals_win::elevated::run::<_, Result<(), String>>(
         elevated::ACTION,
         &request,
         work_dir,
     ) {
         Ok(Ok(())) => Ok(ChangeOutcome::Done),
         Ok(Err(message)) => Err(ServiceError::Elevated(message)),
-        Err(crate::elevated::launch::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
+        Err(vitals_win::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),
         Err(error) => Err(ServiceError::Elevated(error.to_string())),
     };
     // Kept only while the service runs with the type the panel set

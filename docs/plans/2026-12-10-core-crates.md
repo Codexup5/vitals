@@ -158,7 +158,7 @@ before the merge.
   - Risk: critical — the UAC launcher of every admin action (permissions) is cut out of the dispatch
   - Check: `cargo test -p vitals --lib --locked elevated`, `cargo test -p vitals --lib --locked storage`
   - Commit: `refactor(core): seam the UAC launcher, Explorer and storage types`
-- [ ] **4 Move the process runner, the UAC launcher, the instance and Explorer to vitals-win** (D2, D4, D6, D8)
+- [x] **4 Move the process runner, the UAC launcher, the instance and Explorer to vitals-win** (D2, D4, D6, D8)
   - Files: `src-tauri/src/` — the moves of step 4 in D4, and every caller of crate::process, crate::elevated::launch,
     crate::instance, crate::legacy and crate::shell switches to vitals_win (alerts, cleanup, commands, network,
     optimize, runners, sensors, services, startup, updates, lib.rs); `crates/vitals-win/` — lib.rs declares process,

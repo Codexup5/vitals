@@ -148,6 +148,6 @@ pub fn reveal_minidump(name: &str) -> Result<(), CommandError> {
     if !path.is_file() {
         return Err(CommandError::Invalid(format!("no such dump: {name}")));
     }
-    crate::shell::reveal(&path)?;
+    vitals_win::shell::reveal(&path)?;
     Ok(())
 }

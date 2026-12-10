@@ -9,7 +9,7 @@ use std::time::Duration;
 use vitals_ipc::{DockerState, GithubAccess, RunnersOverview};
 
 use super::{LocalRunner, containers_of, github_runners, is_listening_in, local_runner, merge};
-use crate::process::{RunError, output};
+use vitals_win::process::{RunError, output};
 
 const GH_TIMEOUT: Duration = Duration::from_secs(10);
 const DOCKER_TIMEOUT: Duration = Duration::from_secs(10);

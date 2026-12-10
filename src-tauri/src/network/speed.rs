@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use vitals_ipc::{SpeedResult, SpeedStatus};
 
-use crate::process::output;
+use vitals_win::process::output;
 
 const DOWN_URL: &str = "https://speed.cloudflare.com/__down?bytes=50000000";
 const UP_URL: &str = "https://speed.cloudflare.com/__up";

@@ -18,7 +18,7 @@ use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGet
 use windows::core::{HSTRING, PCWSTR};
 
 use super::{CpuCounters, GpuReading, NVIDIA_SMI_FIELDS, SensorReading, cpu_of, gpus_of, lhm};
-use crate::process::output;
+use vitals_win::process::output;
 use crate::system::windows::memory_status;
 
 /// `PDH_FMT_NOCAP100` of pdh.h, which the windows crate does not export: the performance passes 100 under boost

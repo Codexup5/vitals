@@ -8,19 +8,15 @@ mod dumps;
 mod elevated;
 mod events;
 mod import;
-mod instance;
-mod legacy;
 mod local_api;
 mod logging;
 mod mcp;
 mod network;
 mod optimize;
-mod process;
 mod runners;
 mod scan;
 mod sensors;
 mod services;
-mod shell;
 mod startup;
 mod storage;
 mod system;
@@ -65,7 +61,7 @@ pub fn run() -> ExitCode {
     let is_autostart = args.iter().any(|arg| arg == startup::autostart::FLAG);
     // A second start shows the panel that runs and ends here
     #[cfg(windows)]
-    let Some(instance) = instance::claim(!is_autostart) else {
+    let Some(instance) = vitals_win::instance::claim(!is_autostart) else {
         return ExitCode::SUCCESS;
     };
     let built = tauri::Builder::default()

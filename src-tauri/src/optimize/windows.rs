@@ -579,7 +579,7 @@ impl Machine for Windows {
     }
 
     fn elevate(&mut self, request: &ElevatedRequest) -> Result<ElevatedReport, Elevation> {
-        use crate::elevated::launch::{ElevatedError, run};
+        use vitals_win::elevated::{ElevatedError, run};
         match run::<_, Result<ElevatedReport, String>>(
             super::elevated::ACTION,
             request,
@@ -728,7 +728,7 @@ pub fn restart_explorer() -> Result<(), String> {
     let windows_dir =
         std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     let explorer = windows_dir.join("explorer.exe");
-    crate::process::output(
+    vitals_win::process::output(
         "taskkill.exe",
         &["/f", "/im", "explorer.exe"],
         Duration::from_secs(10),
