@@ -202,14 +202,14 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
 
 ## Steps
 
-- [ ] **1 Dev profile keeps line tables only** (D9)
+- [x] **1 Dev profile keeps line tables only** (D9)
   - Files: `Cargo.toml` — a dev profile with line tables only, above the release profile
   - Executor: implementer
   - After: none
   - Size: small
   - Check: `cargo check -p vitals-ipc --locked`
   - Commit: `build: keep only line tables in dev debug info`
-- [ ] **2 Pin the public paths and command names of the contract** (D1)
+- [x] **2 Pin the public paths and command names of the contract** (D1)
   - Files: `crates/vitals-ipc/tests/contract_paths.rs` — create: a table of the 48 command constants of the root
     command module against their string values at 6649da2; the navigate event, the page size 50, the range 366 days,
     the sensor history 720 hours and the local API port 8087; one import from the crate root per domain of the D1 map
@@ -221,14 +221,14 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - After: none
   - Check: `cargo test -p vitals-ipc --test contract_paths --locked`
   - Commit: `test(ipc): pin the command names and public paths`
-- [ ] **3 Split the contract into domain modules** (D1)
+- [x] **3 Split the contract into domain modules** (D1)
   - Files: `crates/vitals-ipc/src/` — lib.rs keeps the crate doc, the module and re-export lines and the root command
     module; one new file per domain of the D1 map. A move only: no item renamed, no value changed
   - Executor: implementer
   - After: 2
   - Check: `cargo test -p vitals-ipc --locked`
   - Commit: `refactor(ipc): split the contract into domain modules`
-- [ ] **4 List every command name in the contract** (D2)
+- [x] **4 List every command name in the contract** (D2)
   - Files: `crates/vitals-ipc/src/lib.rs` — ALL in the root command module, by D2;
     `crates/vitals-ipc/tests/contract_paths.rs` — a case: ALL holds exactly the 48 pinned names, each once
   - Executor: implementer
@@ -236,7 +236,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - Size: small
   - Check: `cargo test -p vitals-ipc --test contract_paths --locked`
   - Commit: `feat(ipc): list every command name in command::ALL`
-- [ ] **5 Probe the permission check and pin the capability** (D3, D5)
+- [x] **5 Probe the permission check and pin the capability** (D3, D5)
   - Files: `xtask/src/permissions.rs` — create: the types and the signature of D3, the body a stub that returns no
     finding, and the probes of D3 as table tests; `xtask/src/main.rs` — the module, check() reading the three files of
     D3 and adding the problems against the contract's ALL, the module doc naming the check; `xtask/Cargo.toml` — the
@@ -246,7 +246,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - Risk: critical — permissions: the oracle of what the window may call
   - Check: `cargo test -p xtask --locked permissions`, `cargo test -p vitals --test capabilities --locked`
   - Commit: `test(xtask): probe the command permission check`
-- [ ] **6 Grant each command its own permission** (D2, D3, D4)
+- [x] **6 Grant each command its own permission** (D2, D3, D4)
   - Files: `xtask/src/permissions.rs` — the body by D3; `src-tauri/build.rs` — the app manifest by D2;
     `src-tauri/Cargo.toml` — vitals-ipc as a build dependency; `Cargo.lock`; `src-tauri/capabilities/default.json` —
     the 48 allow ids after the five core ones, the description saying each command has its own permission;
@@ -256,7 +256,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - Risk: critical — permissions: the window loses every command the capability does not grant
   - Check: `cargo test -p xtask --locked permissions`, `cargo test -p vitals --test capabilities --locked`
   - Commit: `fix(core): grant each command its own permission`
-- [ ] **7 Probe the size budgets** (D6)
+- [x] **7 Probe the size budgets** (D6)
   - Files: `xtask/src/budgets.rs` — create: the constants, the type and the signatures of D6, stubs returning empty or
     the input unchanged, and the probes of D6 as table tests; `xtask/src/main.rs` — the module and the budgets task by
     D6, in the usage text and the module doc; `xtask/Cargo.toml` — the description names the permission check and the
@@ -265,14 +265,14 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - After: 6
   - Check: `cargo test -p xtask --locked budgets`
   - Commit: `test(xtask): probe the size budgets of the release`
-- [ ] **8 Fail the release artifacts over their budgets** (D6)
+- [x] **8 Fail the release artifacts over their budgets** (D6)
   - Files: `xtask/src/budgets.rs` — the bodies by D6
   - Executor: implementer
   - After: 7
   - Size: small
   - Check: `cargo test -p xtask --locked budgets`
   - Commit: `feat(xtask): fail release artifacts over their size budgets`
-- [ ] **9 Run the budgets on every pull request** (D7)
+- [x] **9 Run the budgets on every pull request** (D7)
   - Files: `.github/workflows/ci.yml` — the budgets job by D7
   - Executor: session
   - After: 8
@@ -281,7 +281,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
     in the terminal and see three lines within budget and exit 0; after the push, the `budgets` job of the PR runs on
     the self-hosted runner and is green
   - Commit: `ci: check the release size budgets on every pull request`
-- [ ] **10 Measure start time and idle cost against the baseline** (D8)
+- [x] **10 Measure start time and idle cost against the baseline** (D8)
   - Files: `scripts/measure.ps1` — create, by D8
   - Executor: session
   - After: 9
@@ -289,7 +289,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
     then, with the release exe of step 9 and the panel closed, one run with the defaults: the numbers are of the order
     of the baseline (cold about 300 ms, private set about 100 MB) and the script exits 0
   - Commit: `feat(scripts): measure start time and idle cost of the panel`
-- [ ] **11 Canon and docs: four crates, their checks, the budgets** (D10)
+- [x] **11 Canon and docs: four crates, their checks, the budgets** (D10)
   - Files: `.claude/rules/rust.md` — by D10; `.claude/rules/ui.md` — paths and the xtask row by D10; `CLAUDE.md` — by
     D10; `docs/perf-baseline.md` — by D10; `docs/deviations.md` — C1's row about rust.md removed;
     `docs/plans/2026-12-07-roadmap.md` — row C2 by D10
@@ -297,7 +297,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
   - After: 10
   - Check: `cargo test -p vitals --test layers --locked`, `cargo test -p xtask --locked`
   - Commit: `docs(canon): the four crates, their checks and the budgets`
-- [ ] **12 Walk the panel with every command allowed** (D11)
+- [x] **12 Walk the panel with every command allowed** (D11)
   - Files: `docs/known-issues.md` — the trap row of D11
   - Executor: session
   - After: 11

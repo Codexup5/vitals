@@ -1,6 +1,7 @@
 ---
 paths:
-  - 'crates/**'
+  - 'crates/vitals-ui/**'
+  - 'crates/vitals-ipc/**'
   - 'xtask/**'
 ---
 
@@ -19,7 +20,7 @@ styles, and it is clear which files those are.
 
 | Where                              | What lives there                                                                                   |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `crates/vitals-ipc`                | the contract: command names, argument and answer types, the `Section` list and the core events     |
+| `crates/vitals-ipc`                | the contract, a module per domain: command names, argument and answer types, the `Section` list and the core events |
 | `crates/vitals-ui/src/views`       | a screen as data: pure functions from the answers of the core to a view model, with `cargo test`   |
 | `crates/vitals-ui/src/views/chart.rs` | the area chart as data: scales, the line and its filled area, ticks                             |
 | `crates/vitals-ui/src/views/shell.rs` | what the frame shows beside the navigation: the crash streak of the title bar                  |
@@ -33,7 +34,7 @@ styles, and it is clear which files those are.
 | `crates/vitals-ui/src/format.rs`   | numbers, sizes and dates per language                                                              |
 | `crates/vitals-ui/src/ipc.rs`      | the only JS bridge: `invoke` with a deadline and one `IpcError`, core events, the window controls  |
 | `crates/vitals-ui/styles`          | SCSS on tokens; `_tokens.scss` is built from `tokens/` by `cargo xtask tokens` and never edited    |
-| `xtask`                            | styles, tokens, the design and style checks, commit headers                                        |
+| `xtask`                            | styles, tokens, the design and style checks, the command permission check, the size budgets, commit headers, the OUI data |
 
 ## 2. Code
 
@@ -106,7 +107,7 @@ The owner's picks of 2026-12-07 (`docs/design/window-spec.json`); a change of a 
 | Gate                                                     | Command                                                              |
 | -------------------------------------------------------- | -------------------------------------------------------------------- |
 | formatting                                               | `cargo fmt --all -- --check`                                         |
-| design tokens, a stale `_tokens.scss`, the style rules   | `cargo xtask check`                                                  |
+| design tokens, a stale `_tokens.scss`, the style rules, one permission per command | `cargo xtask check`                                                  |
 | clippy, native and WebAssembly                           | `cargo clippy --workspace --all-targets`, `-p vitals-ui --target wasm32-unknown-unknown` |
 | tests                                                    | `cargo test --workspace`                                             |
 | commit headers and the PR title                          | `cargo xtask commits`, `cargo xtask header` (CI)                     |

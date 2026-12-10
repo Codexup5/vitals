@@ -40,10 +40,17 @@ print_stdout = "deny"
 undocumented_unsafe_blocks = "deny"
 module_name_repetitions = "allow"
 
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.release]
 codegen-units = 1
 lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# the window wasm is compiled by WebView2 on every start: size beats speed there (its budget is 2 MiB)
+[profile.release.package.vitals-ui]
+opt-level = "z"
 
