@@ -300,7 +300,7 @@ fn watch_runners() -> (Runners, Option<(u32, u32)>) {
     if !is_docker_running {
         return (Runners::DockerOff, None);
     }
-    let overview = crate::runners::source::overview();
+    let overview = vitals_win::runners::overview();
     if overview.github != GithubAccess::Ok {
         return (Runners::Unknown, None);
     }

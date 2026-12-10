@@ -32,7 +32,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::{HRESULT, HSTRING, PCWSTR};
 
-use super::Verdict;
+use vitals_core::trust::Verdict;
 
 /// What one `WinVerifyTrust` call said.
 enum Check {

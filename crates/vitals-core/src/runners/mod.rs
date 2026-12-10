@@ -3,7 +3,6 @@
 //! `mode`.
 
 pub mod mode;
-pub mod source;
 
 use std::path::{Path, PathBuf};
 

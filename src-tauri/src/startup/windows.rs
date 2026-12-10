@@ -19,7 +19,7 @@ use windows::Win32::System::Registry::{
 use windows::core::{HSTRING, PWSTR};
 
 use super::{Facts, Listed, StartupError, Trace, autostart, impact};
-use crate::trust;
+use vitals_core::trust;
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
@@ -305,7 +305,7 @@ fn verify(image: &Path) -> trust::Verdict {
             signer: None,
         };
     }
-    trust::windows::verify(image)
+    vitals_win::trust::verify(image)
 }
 
 /// Every program Windows starts at sign-in, checked: its mark, signature, maker and cost.
@@ -319,7 +319,7 @@ pub fn overview() -> StartupOverview {
             let mark = approved(listed.source, &listed.name);
             let image = image_of(&listed, &windows_dir);
             let verdict = image.as_deref().map_or(trust::Verdict::NO_FILE, verify);
-            let company = image.as_deref().and_then(trust::windows::company);
+            let company = image.as_deref().and_then(vitals_win::trust::company);
             let facts = Facts {
                 approved: mark.as_deref(),
                 image,

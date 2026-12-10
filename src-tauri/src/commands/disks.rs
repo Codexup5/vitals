@@ -47,8 +47,8 @@ fn latest_scan(state: &AppState) -> Result<Option<ScanResult>, CommandError> {
 #[tauri::command(async)]
 pub fn disks_overview(state: State<'_, AppState>) -> Result<DisksOverview, CommandError> {
     Ok(DisksOverview {
-        volumes: crate::disks::windows::volumes(),
-        physical_disks: crate::disks::windows::physical_disks(),
+        volumes: vitals_win::disks::volumes(),
+        physical_disks: vitals_win::disks::physical_disks(),
         scan: latest_scan(&state)?,
     })
 }

@@ -3,7 +3,6 @@ mod app_paths;
 mod cleanup;
 mod collector;
 mod commands;
-mod disks;
 mod elevated;
 mod import;
 mod local_api;
@@ -11,14 +10,12 @@ mod logging;
 mod mcp;
 mod network;
 mod optimize;
-mod runners;
 mod scan;
 mod sensors;
 mod services;
 mod startup;
 mod storage;
 mod tray;
-mod trust;
 mod updates;
 
 use std::path::{Path, PathBuf};
@@ -185,7 +182,7 @@ fn start_local_api(live_sensors: std::sync::Arc<sensors::LiveSensors>) {
     let sources = local_api::server::Sources {
         sensors: live_sensors,
         start_sampler: sensors::start_live,
-        volumes: disks::windows::volumes,
+        volumes: vitals_win::disks::volumes,
         version: env!("CARGO_PKG_VERSION"),
     };
     if let Err(error) = local_api::server::start(sources) {

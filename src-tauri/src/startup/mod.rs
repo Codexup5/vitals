@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use vitals_ipc::{ChangeOutcome, StartupEntry, StartupSetArgs, StartupSource};
 
-use crate::trust::{self, Verdict};
 use impact::Trace;
+use vitals_core::trust::{self, Verdict};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StartupError {
@@ -294,8 +294,7 @@ pub fn set_enabled(
         apply(change, chrono::Utc::now().timestamp())?;
         return Ok(ChangeOutcome::Done);
     }
-    match vitals_win::elevated::run::<_, Result<(), String>>(elevated::ACTION, change, work_dir)
-    {
+    match vitals_win::elevated::run::<_, Result<(), String>>(elevated::ACTION, change, work_dir) {
         Ok(Ok(())) => Ok(ChangeOutcome::Done),
         Ok(Err(message)) => Err(StartupError::Elevated(message)),
         Err(vitals_win::elevated::ElevatedError::Declined) => Ok(ChangeOutcome::Declined),

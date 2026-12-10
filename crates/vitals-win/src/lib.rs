@@ -8,10 +8,13 @@
     reason = "the panel is the only caller of this crate; a dropped result would be its own bug, not an API misuse"
 )]
 
+pub mod disks;
 pub mod elevated;
 pub mod events;
 pub mod instance;
 pub mod legacy;
 pub mod process;
+pub mod runners;
 pub mod shell;
 pub mod system;
+pub mod trust;

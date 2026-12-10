@@ -11,7 +11,7 @@ use windows::Win32::Storage::FileSystem::{
 use windows::core::HSTRING;
 use wmi::{COMLibrary, WMIConnection};
 
-use super::{PhysicalDisk, Volume, health_from_code, media_from_code};
+use vitals_core::disks::{PhysicalDisk, Volume, health_from_code, media_from_code};
 
 const DRIVE_FIXED: u32 = 3;
 const STORAGE_NAMESPACE: &str = r"root\Microsoft\Windows\Storage";

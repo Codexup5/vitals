@@ -14,7 +14,7 @@ use vitals_ipc::{ChangeOutcome, Service, ServiceSetArgs, ServiceState, Signature
 
 use crate::startup::{env_lookup, expand_env, image_of as command_image, resolve_candidate};
 use crate::storage::{Storage, StorageError};
-use crate::trust::{self, Verdict};
+use vitals_core::trust::{self, Verdict};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ServiceError {

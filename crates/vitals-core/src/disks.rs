@@ -1,8 +1,5 @@
 //! The volumes (C:, D:, F:) with their space, and the physical drives with their health.
 
-#[cfg(windows)]
-pub mod windows;
-
 pub use vitals_ipc::{DiskHealth, PhysicalDisk, Volume};
 
 /// `MSFT_PhysicalDisk.HealthStatus`: 0 healthy, 1 warning, 2 unhealthy, 5 unknown.

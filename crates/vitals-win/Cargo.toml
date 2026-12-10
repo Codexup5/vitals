@@ -21,3 +21,6 @@ wmi = "=0.17.3"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tempfile = "3"

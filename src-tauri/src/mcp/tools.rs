@@ -90,8 +90,8 @@ impl PanelTools {
     fn disk_usage(&self) -> Result<Value, String> {
         let scan = self.latest_scan()?;
         Ok(json!({
-            "volumes": crate::disks::windows::volumes(),
-            "physicalDisks": crate::disks::windows::physical_disks(),
+            "volumes": vitals_win::disks::volumes(),
+            "physicalDisks": vitals_win::disks::physical_disks(),
             "lastScan": scan.map(|scan| json!({
                 "finishedAt": scan.finished_at,
                 "home": scan.home,

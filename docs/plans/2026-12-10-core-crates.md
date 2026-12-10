@@ -176,7 +176,7 @@ before the merge.
   - Executor: implementer
   - Check: `cargo test -p vitals-core --locked`, `cargo test -p vitals-win --locked`, `cargo test -p vitals --test layers --locked`
   - Commit: `refactor(core): move events, system and dumps into the crates`
-- [ ] **6 Move trust, disks and runners into the crates** (D4, D6)
+- [x] **6 Move trust, disks and runners into the crates** (D4, D6)
   - Files: `src-tauri/src/` — the moves of step 6 in D4; startup, services, commands, mcp, local_api, lib.rs and the
     runner watch of alerts switch paths; `crates/vitals-core/` — lib.rs declares trust, disks and runners;
     `crates/vitals-win/` — lib.rs declares trust, disks and runners; the manifest copies tempfile as a

@@ -5,9 +5,6 @@ use std::path::Path;
 
 use vitals_ipc::SignatureState;
 
-#[cfg(windows)]
-pub mod windows;
-
 /// The signature of a file and its signer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verdict {

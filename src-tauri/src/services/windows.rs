@@ -27,7 +27,7 @@ use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR};
 
 use super::{RawService, ServiceError};
 use crate::storage::Storage;
-use crate::trust::{self, Verdict};
+use vitals_core::trust::Verdict;
 
 /// A handle of the service manager or of one service, closed when dropped.
 struct Handle(SC_HANDLE);
@@ -251,7 +251,10 @@ fn verify_files(images: &[Option<PathBuf>]) -> HashMap<PathBuf, (Verdict, Option
                         .map(|path| {
                             (
                                 (*path).clone(),
-                                (trust::windows::verify(path), trust::windows::company(path)),
+                                (
+                                    vitals_win::trust::verify(path),
+                                    vitals_win::trust::company(path),
+                                ),
                             )
                         })
                         .collect::<Vec<_>>()

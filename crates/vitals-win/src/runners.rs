@@ -8,8 +8,10 @@ use std::time::Duration;
 
 use vitals_ipc::{DockerState, GithubAccess, RunnersOverview};
 
-use super::{LocalRunner, containers_of, github_runners, is_listening_in, local_runner, merge};
-use vitals_win::process::{RunError, output};
+use crate::process::{RunError, output};
+use vitals_core::runners::{
+    LocalRunner, containers_of, github_runners, is_listening_in, local_runner, merge,
+};
 
 const GH_TIMEOUT: Duration = Duration::from_secs(10);
 const DOCKER_TIMEOUT: Duration = Duration::from_secs(10);
@@ -90,7 +92,7 @@ fn ask_docker() -> (DockerState, Vec<vitals_ipc::Container>) {
 
 #[cfg(windows)]
 fn running() -> Vec<PathBuf> {
-    vitals_win::system::running_exes()
+    crate::system::running_exes()
 }
 
 #[cfg(not(windows))]
@@ -149,7 +151,7 @@ fn is_ok(program: &str, args: &[&str], timeout: Duration) -> bool {
 #[derive(Debug, Default)]
 pub struct DockerStack;
 
-impl super::mode::Stack for DockerStack {
+impl vitals_core::runners::mode::Stack for DockerStack {
     fn stop_docker(&self) -> bool {
         is_ok("docker", &["desktop", "stop"], DESKTOP_TIMEOUT)
     }

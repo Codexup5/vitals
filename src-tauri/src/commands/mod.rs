@@ -27,9 +27,9 @@ use vitals_ipc::{
 };
 
 use crate::collector;
-use vitals_core::dumps::{self, Dump};
 use crate::storage::queries::EventFilter;
 use crate::storage::{Storage, StorageError};
+use vitals_core::dumps::{self, Dump};
 
 /// Where the database lives; every command opens its own connection, the collector keeps its own.
 #[derive(Debug)]
@@ -41,7 +41,7 @@ pub struct AppState {
     /// The last cleanup preview: a run executes this one, by its id, or nothing
     pub plan: std::sync::Mutex<Option<crate::cleanup::plan::Plan>>,
     pub updates: Arc<crate::updates::job::UpdatesJob>,
-    pub mode: Arc<crate::runners::mode::ModeJob>,
+    pub mode: Arc<vitals_core::runners::mode::ModeJob>,
     pub speed: Arc<crate::network::speed::SpeedJob>,
     /// The devices scan: the button and the hourly scan of the sampler share it
     pub devices: Arc<crate::network::devices::DevicesJob>,
