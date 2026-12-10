@@ -4,7 +4,7 @@ use rusqlite::params;
 use vitals_ipc::{NetSample, Probe};
 
 use super::{Storage, StorageError};
-use crate::network::devices::{Known, Seen, mac_text};
+use vitals_core::network::devices::{Known, Seen, mac_text};
 
 fn probe_from(avg: Option<f64>, loss: Option<f64>, jitter: Option<f64>) -> Option<Probe> {
     loss.map(|loss_pct| Probe {

@@ -12,7 +12,7 @@ use vitals_ipc::local_api::PORT;
 use vitals_ipc::{ApiHealth, ApiSnapshot, ApiStatus, Volume};
 
 use super::{MAX_HEAD, Refusal, Route, json_answer, refusal_answer, route, sse_frame, sse_head};
-use crate::sensors::{LIVE_STEP, LiveSensors};
+use vitals_core::sensors::{LIVE_STEP, LiveSensors};
 
 /// The clients served at once: a ninth gets `503`
 const MAX_CLIENTS: usize = 8;

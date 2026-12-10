@@ -18,12 +18,12 @@ use windows::Win32::System::Performance::{
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows::core::{HSTRING, PCWSTR};
 
-use super::{
+use crate::process::output;
+use crate::system::memory_status;
+use vitals_core::sensors::{
     CpuCounters, FIRST_INTERVAL, GpuReading, LiveSensors, NVIDIA_SMI_FIELDS, SensorReading, cpu_of,
     gpus_of, lhm, run_live,
 };
-use vitals_win::process::output;
-use vitals_win::system::memory_status;
 
 /// `PDH_FMT_NOCAP100` of pdh.h, which the windows crate does not export: the performance passes 100 under boost
 const PDH_FMT_NOCAP100: u32 = 0x0000_8000;

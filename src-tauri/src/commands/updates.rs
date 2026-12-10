@@ -7,7 +7,8 @@ use tauri::State;
 use vitals_ipc::{UpdateTool, UpdateTools, UpdatesStatus};
 
 use super::{AppState, CommandError};
-use crate::updates::{gpu_tool, winget::WingetHost};
+use vitals_core::updates::gpu_tool;
+use vitals_win::updates::winget::WingetHost;
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -43,7 +44,7 @@ pub fn updates_tools() -> UpdateTools {
     UpdateTools {
         has_gpu_tool: gpu_tool(&program_files()).is_some(),
         #[cfg(windows)]
-        firmware: crate::updates::windows::firmware(),
+        firmware: vitals_win::updates::firmware(),
         #[cfg(not(windows))]
         firmware: vitals_ipc::Firmware {
             board: None,

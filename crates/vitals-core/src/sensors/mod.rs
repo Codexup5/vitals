@@ -7,8 +7,6 @@
 //! open is a screen too: it counts as a subscriber while its connection lives.
 
 pub mod lhm;
-#[cfg(windows)]
-pub mod windows;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

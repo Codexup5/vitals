@@ -193,7 +193,7 @@ before the merge.
   - Executor: implementer
   - Check: `cargo test -p vitals --lib --locked network`, `cargo test -p vitals --lib --locked sensors`
   - Commit: `refactor(core): seam the network and sensors Windows calls`
-- [ ] **8 Move network, sensors and updates into the crates** (D4, D6, D9)
+- [x] **8 Move network, sensors and updates into the crates** (D4, D6, D9)
   - Files: `src-tauri/src/` — the moves of step 8 in D4; commands, mcp, local_api, alerts and lib.rs switch paths;
     `src-tauri/data/oui.tsv` — moved into the data folder of vitals-core, the include_str of devices.rs follows;
     `xtask/src/main.rs` — the oui task writes the new folder; `crates/vitals-core/` — the data folder, and lib.rs

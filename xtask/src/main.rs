@@ -5,7 +5,7 @@
 //! - `check` fails on a stale `_tokens.scss`, a design rule or a style rule: the design gates of the kit, in Rust
 //! - `commits <range>` checks the commit headers of a range, `origin/main..HEAD` by default
 //! - `header <text>` checks one header, the title of a pull request
-//! - `oui <oui.csv>` rebuilds `src-tauri/data/oui.tsv` from the IEEE registry of MAC prefixes
+//! - `oui <oui.csv>` rebuilds `crates/vitals-core/data/oui.tsv` from the IEEE registry of MAC prefixes
 
 mod commits;
 mod oui;
@@ -99,7 +99,7 @@ fn commit_headers(range: &str) -> Result<Vec<String>, String> {
 
 fn oui_data(csv: &str) -> Result<Vec<String>, String> {
     let text = fs::read_to_string(csv).map_err(|error| format!("{csv}: {error}"))?;
-    let data = root().join("src-tauri").join("data");
+    let data = root().join("crates").join("vitals-core").join("data");
     fs::create_dir_all(&data).map_err(|error| error.to_string())?;
     fs::write(data.join("oui.tsv"), oui::compact(&text)).map_err(|error| error.to_string())?;
     Ok(Vec::new())

@@ -3,9 +3,9 @@
 
 use std::time::Duration;
 
-use super::job::{Host, NoWinget};
-use super::{InstalledProgram, Package, installed_version, is_open, packages_of};
-use vitals_win::process::{RunError, output};
+use crate::process::{RunError, output};
+use vitals_core::updates::job::{Host, NoWinget};
+use vitals_core::updates::{InstalledProgram, Package, installed_version, is_open, packages_of};
 
 const PROGRAM: &str = "winget";
 /// The listing refreshes winget's sources first; past this the check is reported as failed
@@ -22,7 +22,7 @@ pub struct WingetHost;
 
 #[cfg(windows)]
 fn programs() -> Vec<InstalledProgram> {
-    super::windows::installed_programs()
+    super::installed_programs()
 }
 
 #[cfg(not(windows))]
@@ -32,7 +32,7 @@ fn programs() -> Vec<InstalledProgram> {
 
 #[cfg(windows)]
 fn running() -> Vec<std::path::PathBuf> {
-    vitals_win::system::running_exes()
+    crate::system::running_exes()
 }
 
 #[cfg(not(windows))]

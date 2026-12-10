@@ -4,6 +4,8 @@
     reason = "IP Helper calls of the network screen live in this file"
 )]
 
+pub mod speed;
+
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
@@ -21,8 +23,8 @@ use windows::Win32::Networking::WinSock::{
 
 use vitals_ipc::{Adapter, AdapterKind, NetSample};
 
-use super::devices::{Neighbor, Seen, is_device, subnet_hosts};
-use super::{INTERNET_HOST, RawAdapter, TIMEOUT, burst, ways_out};
+use vitals_core::network::devices::{Neighbor, Seen, is_device, subnet_hosts};
+use vitals_core::network::{INTERNET_HOST, RawAdapter, TIMEOUT, burst, ways_out};
 
 /// `IF_TYPE_ETHERNET_CSMACD` and `IF_TYPE_IEEE80211`
 const ETHERNET: u32 = 6;
@@ -134,6 +136,7 @@ pub const fn is_ethernet(if_type: u32) -> Option<bool> {
 }
 
 /// An ICMP echo handle, closed when dropped.
+#[derive(Debug)]
 pub struct Pinger(HANDLE);
 
 impl Pinger {

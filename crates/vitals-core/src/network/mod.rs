@@ -2,9 +2,6 @@
 //! the gateway and to one internet host every five minutes. A burst gives the mean round trip, the loss and the jitter.
 
 pub mod devices;
-pub mod speed;
-#[cfg(windows)]
-pub mod windows;
 
 use std::net::Ipv4Addr;
 use std::time::Duration;

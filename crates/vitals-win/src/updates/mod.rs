@@ -4,6 +4,8 @@
     reason = "registry calls of the updates screen live in this file"
 )]
 
+pub mod winget;
+
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
@@ -11,7 +13,7 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{HSTRING, PWSTR};
 
-use super::{InstalledProgram, program_folder};
+use vitals_core::updates::{InstalledProgram, program_folder};
 
 const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 const BIOS: &str = r"HARDWARE\DESCRIPTION\System\BIOS";
@@ -133,6 +135,6 @@ pub fn firmware() -> vitals_ipc::Firmware {
     vitals_ipc::Firmware {
         board,
         version: text("BIOSVersion"),
-        released: text("BIOSReleaseDate").and_then(|date| super::iso_date(&date)),
+        released: text("BIOSReleaseDate").and_then(|date| vitals_core::updates::iso_date(&date)),
     }
 }

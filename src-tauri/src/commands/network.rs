@@ -8,7 +8,7 @@ use tauri::State;
 use vitals_ipc::{DevicesOverview, NetworkOverview, SpeedStatus};
 
 use super::{AppState, CommandError, open};
-use crate::network;
+use vitals_core::network;
 
 const DAY_SECONDS: i64 = 24 * 60 * 60;
 
@@ -16,7 +16,7 @@ fn overview_of(state: &AppState) -> Result<NetworkOverview, CommandError> {
     let since = chrono::Utc::now().timestamp() - DAY_SECONDS;
     Ok(NetworkOverview {
         #[cfg(windows)]
-        adapters: network::windows::adapters_out(),
+        adapters: vitals_win::network::adapters_out(),
         #[cfg(not(windows))]
         adapters: Vec::new(),
         samples: open(state)?.net_samples_since(since)?,
@@ -34,7 +34,7 @@ pub fn network_overview(state: State<'_, AppState>) -> Result<NetworkOverview, C
 #[tauri::command(async)]
 pub fn network_probe(state: State<'_, AppState>) -> Result<NetworkOverview, CommandError> {
     #[cfg(windows)]
-    if let Some(sample) = network::windows::sample(chrono::Utc::now().timestamp()) {
+    if let Some(sample) = vitals_win::network::sample(chrono::Utc::now().timestamp()) {
         open(&state)?.put_net_sample(&sample)?;
     }
     overview_of(&state)
@@ -45,7 +45,7 @@ pub fn network_probe(state: State<'_, AppState>) -> Result<NetworkOverview, Comm
 pub fn devices_overview(state: State<'_, AppState>) -> Result<DevicesOverview, CommandError> {
     let known = open(&state)?.known_devices()?;
     #[cfg(windows)]
-    let way_out = network::windows::adapters()
+    let way_out = vitals_win::network::adapters()
         .into_iter()
         .find(|adapter| adapter.gateway.is_some());
     #[cfg(not(windows))]

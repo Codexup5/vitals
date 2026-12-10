@@ -9,7 +9,7 @@ use vitals_ipc::{DayCounts, Group, ScanResult, UpdatesPhase};
 use super::days_of;
 use crate::storage::Storage;
 use crate::storage::queries::EventFilter;
-use crate::updates::job::Host;
+use vitals_core::updates::job::Host;
 
 /// The tools over the panel's database in `%APPDATA%\Vitals`.
 #[derive(Debug)]
@@ -127,7 +127,7 @@ impl PanelTools {
     }
 
     fn updates_list() -> Result<Value, String> {
-        let host = crate::updates::winget::WingetHost;
+        let host = vitals_win::updates::winget::WingetHost;
         match host.list() {
             Err(_) => Err("winget is not installed".to_owned()),
             Ok(None) => Err("winget did not answer".to_owned()),
@@ -144,8 +144,8 @@ impl PanelTools {
         let since = chrono::Utc::now().timestamp() - 24 * 60 * 60;
         let samples = self.open()?.net_samples_since(since).map_err(text)?;
         Ok(json!({
-            "adapters": crate::network::windows::adapters_out(),
-            "internetHost": crate::network::INTERNET_HOST.to_string(),
+            "adapters": vitals_win::network::adapters_out(),
+            "internetHost": vitals_core::network::INTERNET_HOST.to_string(),
             "latest": samples.last(),
             "samplesToday": samples.len(),
             "samples": samples,

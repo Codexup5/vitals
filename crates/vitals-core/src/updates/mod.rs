@@ -3,9 +3,6 @@
 
 pub mod job;
 pub mod table;
-#[cfg(windows)]
-pub mod windows;
-pub mod winget;
 
 use std::path::{Path, PathBuf};
 

@@ -40,13 +40,13 @@ pub struct AppState {
     pub scan: Arc<crate::scan::job::ScanJob>,
     /// The last cleanup preview: a run executes this one, by its id, or nothing
     pub plan: std::sync::Mutex<Option<crate::cleanup::plan::Plan>>,
-    pub updates: Arc<crate::updates::job::UpdatesJob>,
+    pub updates: Arc<vitals_core::updates::job::UpdatesJob>,
     pub mode: Arc<vitals_core::runners::mode::ModeJob>,
-    pub speed: Arc<crate::network::speed::SpeedJob>,
+    pub speed: Arc<vitals_win::network::speed::SpeedJob>,
     /// The devices scan: the button and the hourly scan of the sampler share it
-    pub devices: Arc<crate::network::devices::DevicesJob>,
+    pub devices: Arc<vitals_core::network::devices::DevicesJob>,
     /// The live readings of the sensors screen
-    pub sensors: Arc<crate::sensors::LiveSensors>,
+    pub sensors: Arc<vitals_core::sensors::LiveSensors>,
 }
 
 #[derive(Debug, thiserror::Error)]

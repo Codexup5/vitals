@@ -14,6 +14,9 @@
 pub mod disks;
 pub mod dumps;
 pub mod events;
+pub mod network;
 pub mod runners;
+pub mod sensors;
 pub mod system;
 pub mod trust;
+pub mod updates;

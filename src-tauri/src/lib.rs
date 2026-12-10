@@ -8,15 +8,12 @@ mod import;
 mod local_api;
 mod logging;
 mod mcp;
-mod network;
 mod optimize;
 mod scan;
-mod sensors;
 mod services;
 mod startup;
 mod storage;
 mod tray;
-mod updates;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -24,6 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{Local, Utc};
 use tauri::{AppHandle, Emitter as _, Manager, RunEvent};
+use vitals_core::{network, sensors};
 use vitals_ipc::{Section, SensorPoint};
 
 use crate::collector::Collector;
@@ -181,7 +179,7 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
 fn start_local_api(live_sensors: std::sync::Arc<sensors::LiveSensors>) {
     let sources = local_api::server::Sources {
         sensors: live_sensors,
-        start_sampler: sensors::windows::start_live,
+        start_sampler: vitals_win::sensors::start_live,
         volumes: vitals_win::disks::volumes,
         version: env!("CARGO_PKG_VERSION"),
     };
@@ -391,7 +389,7 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
 /// A scan of the network, kept in the database; a failure is logged, the next scan tries again.
 pub(crate) fn store_devices(db_path: &Path) {
     #[cfg(windows)]
-    let seen = network::windows::scan();
+    let seen = vitals_win::network::scan();
     #[cfg(not(windows))]
     let seen: Vec<network::devices::Seen> = Vec::new();
     let stored = Storage::open(db_path)
@@ -428,7 +426,7 @@ fn start_network_sampler(data_dir: PathBuf, devices: std::sync::Arc<network::dev
                 round = round.wrapping_add(1);
                 let now = Utc::now().timestamp();
                 #[cfg(windows)]
-                if let Some(sample) = network::windows::sample(now)
+                if let Some(sample) = vitals_win::network::sample(now)
                     && let Err(error) = storage.put_net_sample(&sample)
                 {
                     tracing::warn!("the network sample was not saved: {error}");
@@ -462,7 +460,7 @@ fn start_sensor_sampler(data_dir: PathBuf) {
                     return;
                 }
             };
-            let reader = sensors::windows::Reader::open();
+            let reader = vitals_win::sensors::Reader::open();
             std::thread::sleep(sensors::FIRST_INTERVAL);
             loop {
                 let now = Utc::now().timestamp();
