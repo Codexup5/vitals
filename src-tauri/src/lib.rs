@@ -4,9 +4,7 @@ mod cleanup;
 mod collector;
 mod commands;
 mod disks;
-mod dumps;
 mod elevated;
-mod events;
 mod import;
 mod local_api;
 mod logging;
@@ -19,7 +17,6 @@ mod sensors;
 mod services;
 mod startup;
 mod storage;
-mod system;
 mod tray;
 mod trust;
 mod updates;
@@ -166,7 +163,7 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
         devices: std::sync::Arc::clone(&devices),
         sensors: std::sync::Arc::clone(&live_sensors),
     });
-    let is_russian = system::windows::ui_language_is_russian();
+    let is_russian = vitals_win::system::ui_language_is_russian();
     tray::create(app.handle(), is_russian)?;
     #[cfg(windows)]
     settle_autostart(&data_dir.join(storage::DB_FILE));
@@ -266,7 +263,7 @@ fn print_status() -> ExitCode {
         &summary,
         fresh_runners(&storage, now),
         fresh_sensor_sample(&storage, now).as_ref(),
-        system::windows::ui_language_is_russian(),
+        vitals_win::system::ui_language_is_russian(),
     );
     if writeln!(std::io::stdout(), "{line}").is_ok() {
         ExitCode::SUCCESS

@@ -12,8 +12,8 @@ use windows::Win32::System::EventLog::{
 };
 use windows::core::HSTRING;
 
-use super::xml::parse_event;
-use super::{Log, RawEvent};
+use vitals_core::events::xml::parse_event;
+use vitals_core::events::{Log, RawEvent};
 
 const BATCH: usize = 64;
 const WAIT_FOREVER: u32 = u32::MAX;

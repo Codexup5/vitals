@@ -7,7 +7,7 @@ use chrono::NaiveDate;
 use serde::Deserialize;
 
 use crate::storage::{DayCounts, DaySource, Storage, StorageError};
-use crate::system::{DiskFree, Snapshot};
+use vitals_core::system::{DiskFree, Snapshot};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImportError {
@@ -105,7 +105,7 @@ impl HealthDay {
             bios: self.bios.clone(),
             ram_mts: self.ram_mts,
             gpu_driver: self.gpu_driver.as_deref().map(|version| {
-                crate::system::nvidia_release(version).unwrap_or_else(|| version.to_owned())
+                vitals_core::system::nvidia_release(version).unwrap_or_else(|| version.to_owned())
             }),
         })
     }

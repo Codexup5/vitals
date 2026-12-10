@@ -14,8 +14,8 @@ pub use vitals_ipc::DayCounts;
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::events::{EventKind, StoredEvent};
-use crate::system::Snapshot;
+use vitals_core::events::{EventKind, StoredEvent};
+use vitals_core::system::Snapshot;
 
 pub const DB_FILE: &str = "vitals.db";
 const EVENT_RETENTION_DAYS: u64 = 365;
@@ -305,7 +305,7 @@ mod tests {
     use chrono::TimeZone;
 
     use super::*;
-    use crate::events::Log;
+    use vitals_core::events::Log;
 
     fn day(text: &str) -> NaiveDate {
         parse_day(text).unwrap()

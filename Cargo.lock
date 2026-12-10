@@ -4887,6 +4887,12 @@ dependencies = [
 name = "vitals-core"
 version = "0.1.0"
 dependencies = [
+ "chrono",
+ "quick-xml 0.42.0",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
  "vitals-ipc",
 ]
 
@@ -4929,6 +4935,7 @@ dependencies = [
 name = "vitals-win"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4936,6 +4943,7 @@ dependencies = [
  "vitals-core",
  "vitals-ipc",
  "windows 0.62.2",
+ "wmi",
 ]
 
 [[package]]

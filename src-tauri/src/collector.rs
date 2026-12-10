@@ -6,8 +6,7 @@ pub use vitals_ipc::HealthSummary;
 use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
 
 use crate::storage::{DaySource, Storage, StorageError};
-use crate::system::Snapshot;
-use crate::system::{self, SlowFacts};
+use vitals_core::system::{self, SlowFacts, Snapshot};
 
 /// The brief, §12: with the window closed only this light collector runs, every five minutes.
 pub const INTERVAL: Duration = Duration::from_secs(5 * 60);
@@ -21,7 +20,7 @@ pub enum CollectorError {
     Storage(#[from] StorageError),
     #[cfg(windows)]
     #[error(transparent)]
-    EventLog(#[from] crate::events::windows::EventLogError),
+    EventLog(#[from] vitals_win::events::EventLogError),
 }
 
 /// The first day to count again: the last counted day (it may have been partial), or a month back on the first run,
@@ -102,7 +101,8 @@ impl Collector {
     /// One pass: prune, count the days from the event log, take the snapshot, return what the tray shows.
     #[cfg(windows)]
     pub fn run_once(&mut self, now: DateTime<Utc>) -> Result<HealthSummary, CollectorError> {
-        use crate::events::{Log, to_stored, windows as event_log};
+        use vitals_core::events::{Log, to_stored};
+        use vitals_win::events as event_log;
 
         self.storage.prune_events(now)?;
         let today = now.with_timezone(&Local).date_naive();
@@ -135,12 +135,12 @@ impl Collector {
         let slow = match &self.slow {
             Some((at, facts)) if at.elapsed() < SLOW_FACTS_EVERY => facts.clone(),
             _ => {
-                let facts = system::windows::slow_facts();
+                let facts = vitals_win::system::slow_facts();
                 self.slow = Some((Instant::now(), facts.clone()));
                 facts
             }
         };
-        let snapshot = system::to_snapshot(&system::windows::fast_facts(), &slow);
+        let snapshot = system::to_snapshot(&vitals_win::system::fast_facts(), &slow);
         self.storage.put_snapshot(today, now, &snapshot)?;
         self.summary(today)
     }
@@ -153,7 +153,7 @@ impl Collector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::system::DiskFree;
+    use vitals_core::system::DiskFree;
 
     fn day(text: &str) -> NaiveDate {
         NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()

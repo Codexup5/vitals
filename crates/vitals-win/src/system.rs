@@ -24,7 +24,7 @@ use windows::core::HSTRING;
 use windows::core::PWSTR;
 use wmi::{COMLibrary, Variant, WMIConnection};
 
-use super::{FastFacts, SlowFacts, nvidia_release};
+use vitals_core::system::{FastFacts, SlowFacts, nvidia_release};
 
 const DRIVE_FIXED: u32 = 3;
 

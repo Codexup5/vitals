@@ -90,7 +90,7 @@ fn ask_docker() -> (DockerState, Vec<vitals_ipc::Container>) {
 
 #[cfg(windows)]
 fn running() -> Vec<PathBuf> {
-    crate::system::windows::running_exes()
+    vitals_win::system::running_exes()
 }
 
 #[cfg(not(windows))]

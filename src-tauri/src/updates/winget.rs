@@ -32,7 +32,7 @@ fn programs() -> Vec<InstalledProgram> {
 
 #[cfg(windows)]
 fn running() -> Vec<std::path::PathBuf> {
-    crate::system::windows::running_exes()
+    vitals_win::system::running_exes()
 }
 
 #[cfg(not(windows))]

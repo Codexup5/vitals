@@ -10,3 +10,7 @@
     clippy::missing_errors_doc,
     reason = "the panel is the only caller of this crate; a dropped result would be its own bug, not an API misuse"
 )]
+
+pub mod dumps;
+pub mod events;
+pub mod system;

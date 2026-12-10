@@ -168,7 +168,7 @@ before the merge.
   - Risk: critical — the UAC launch of the admin actions (permissions) moves to another crate
   - Check: `cargo test -p vitals-win --locked`, `cargo test -p vitals --lib --locked elevated`, `cargo test -p vitals --test layers --locked`
   - Commit: `refactor(win): move the process runner, UAC launcher and instance`
-- [ ] **5 Move events, system and dumps into the crates** (D4, D6, D9)
+- [x] **5 Move events, system and dumps into the crates** (D4, D6, D9)
   - Files: `src-tauri/src/` — the moves of step 5 in D4; the collector, storage, import, commands, mcp, lib.rs and
     the Windows files that read system::windows switch paths; `crates/vitals-core/` — lib.rs declares events, system
     and dumps; the manifest copies chrono, quick-xml, serde, serde_json, thiserror and tracing; `crates/vitals-win/` —

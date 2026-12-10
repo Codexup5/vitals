@@ -1,8 +1,5 @@
 //! A snapshot of the machine: free disk space, memory and uptime every run, the slow WMI facts once an hour.
 
-#[cfg(windows)]
-pub mod windows;
-
 use serde::{Deserialize, Serialize};
 
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;

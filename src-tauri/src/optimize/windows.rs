@@ -735,7 +735,7 @@ pub fn restart_explorer() -> Result<(), String> {
     )
     .map_err(|error| error.to_string())?;
     std::thread::sleep(Duration::from_secs(2));
-    let is_back = crate::system::windows::running_exes().iter().any(|exe| {
+    let is_back = vitals_win::system::running_exes().iter().any(|exe| {
         exe.file_name()
             .is_some_and(|name| name.eq_ignore_ascii_case("explorer.exe"))
     });

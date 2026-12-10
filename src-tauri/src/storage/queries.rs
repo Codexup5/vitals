@@ -5,8 +5,8 @@ use rusqlite::{OptionalExtension, ToSql, params, params_from_iter};
 pub use vitals_ipc::{DayRow, EventPage, EventRow};
 
 use super::{DayCounts, Storage, StorageError, day_text, parse_day};
-use crate::dumps::BsodTime;
-use crate::events::PLAIN_ERROR;
+use vitals_core::dumps::BsodTime;
+use vitals_core::events::PLAIN_ERROR;
 
 #[derive(Debug, Clone, Default)]
 pub struct EventFilter {
@@ -202,7 +202,7 @@ mod tests {
     use chrono::{TimeZone, Utc};
 
     use super::*;
-    use crate::events::{EventKind, Log, StoredEvent};
+    use vitals_core::events::{EventKind, Log, StoredEvent};
     use crate::storage::DaySource;
 
     fn day(text: &str) -> NaiveDate {

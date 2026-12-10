@@ -19,7 +19,7 @@ use windows::core::{HSTRING, PCWSTR};
 
 use super::{CpuCounters, GpuReading, NVIDIA_SMI_FIELDS, SensorReading, cpu_of, gpus_of, lhm};
 use vitals_win::process::output;
-use crate::system::windows::memory_status;
+use vitals_win::system::memory_status;
 
 /// `PDH_FMT_NOCAP100` of pdh.h, which the windows crate does not export: the performance passes 100 under boost
 const PDH_FMT_NOCAP100: u32 = 0x0000_8000;

@@ -27,7 +27,7 @@ use vitals_ipc::{
 };
 
 use crate::collector;
-use crate::dumps::{self, Dump};
+use vitals_core::dumps::{self, Dump};
 use crate::storage::queries::EventFilter;
 use crate::storage::{Storage, StorageError};
 

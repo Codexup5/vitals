@@ -1,7 +1,5 @@
 //! Windows event log entries the panel keeps: what each one means and which ones are worth a row.
 
-#[cfg(windows)]
-pub mod windows;
 pub mod xml;
 
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};

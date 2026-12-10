@@ -241,11 +241,11 @@ fn check_once(
     let storage = Storage::open(db_path)?;
     let state = read_state(&storage, now)?;
     let found = storage.alert_events_since(state.last_check.unwrap_or(now))?;
-    let free_c_gb = crate::system::windows::fast_facts()
+    let free_c_gb = vitals_win::system::fast_facts()
         .disks
         .iter()
         .find(|(letter, _)| *letter == 'C')
-        .map(|(_, free)| crate::system::round1(gigabytes(*free)));
+        .map(|(_, free)| vitals_core::system::round1(gigabytes(*free)));
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let (runners, counted) = watch_runners();
     if let Some((online, total)) = counted {
@@ -293,7 +293,7 @@ pub fn computer_name() -> String {
 fn watch_runners() -> (Runners, Option<(u32, u32)>) {
     use vitals_ipc::{GithubAccess, RunnerStatus};
 
-    let is_docker_running = crate::system::windows::running_exes().iter().any(|exe| {
+    let is_docker_running = vitals_win::system::running_exes().iter().any(|exe| {
         exe.file_name()
             .is_some_and(|name| name.eq_ignore_ascii_case("Docker Desktop.exe"))
     });
