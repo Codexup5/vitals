@@ -316,7 +316,7 @@ mod tests {
     const CONTEXT_MENU: &str =
         r"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
 
-    /// What the journal of `storage/optimize.rs` keeps, in memory: ids that only grow and are never reused, a drop of
+    /// What the journal of `vitals_store::optimize` keeps, in memory: ids that only grow and are never reused, a drop of
     /// the last row of a run drops the run, a row marked reverted keeps the time of its first revert.
     #[derive(Default)]
     struct Rows {

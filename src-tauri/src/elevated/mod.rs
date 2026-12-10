@@ -80,8 +80,27 @@ mod tests {
 
     #[test]
     fn an_unknown_action_fails_without_reading_a_request() {
-        let args = ["vitals.exe", FLAG, "format-c"].map(str::to_owned);
-        let code = handle(&args).unwrap();
-        assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::FAILURE));
+        let dir = std::env::temp_dir().join(format!("vitals-elevated-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (request, report) = (dir.join("request.json"), dir.join("report.json"));
+        std::fs::write(&request, "{}").unwrap();
+        for name in ["format-c", "optimize", "Clean-Windows-Temp", ""] {
+            let args = [
+                "vitals.exe",
+                FLAG,
+                name,
+                request.to_str().unwrap(),
+                report.to_str().unwrap(),
+            ]
+            .map(str::to_owned);
+            let code = handle(&args).unwrap();
+            assert_eq!(
+                format!("{code:?}"),
+                format!("{:?}", ExitCode::FAILURE),
+                "{name:?}"
+            );
+            assert!(!report.exists(), "{name:?} wrote a report");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

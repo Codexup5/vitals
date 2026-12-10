@@ -1,5 +1,5 @@
 //! The user's own bot and what Telegram answers. The sending itself, through the `curl` that ships with Windows, is
-//! in `windows.rs`.
+//! in `vitals_win::alerts::send`.
 
 use std::path::Path;
 
