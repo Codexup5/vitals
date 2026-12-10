@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use super::execute::{self, Tally, Target};
-pub use vitals_win::elevated::ElevatedError;
+pub use crate::elevated::ElevatedError;
 
 pub const ACTION: &str = "clean-windows-temp";
 
@@ -39,7 +39,7 @@ pub fn perform(request: &str) -> Result<String, String> {
 
 /// Hands a Windows temp target to the elevated exe and reads back what it did.
 pub fn run(target: &Target, work_dir: &Path) -> Result<Tally, ElevatedError> {
-    vitals_win::elevated::run(ACTION, target, work_dir)
+    crate::elevated::run(ACTION, target, work_dir)
 }
 
 #[cfg(test)]

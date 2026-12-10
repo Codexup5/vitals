@@ -9,6 +9,7 @@
 )]
 
 pub mod alerts;
+pub mod cleanup;
 pub mod disks;
 pub mod elevated;
 pub mod events;
@@ -18,6 +19,7 @@ pub mod network;
 pub mod optimize;
 pub mod process;
 pub mod runners;
+pub mod scan;
 pub mod sensors;
 pub mod services;
 pub mod shell;

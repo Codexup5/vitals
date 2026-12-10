@@ -13,7 +13,7 @@ type Perform = fn(&str) -> Result<String, String>;
 
 fn action_of(name: &str) -> Option<Perform> {
     match name {
-        crate::cleanup::elevated::ACTION => Some(crate::cleanup::elevated::perform),
+        vitals_win::cleanup::elevated::ACTION => Some(vitals_win::cleanup::elevated::perform),
         vitals_win::startup::elevated::ACTION => Some(vitals_win::startup::elevated::perform),
         vitals_win::services::elevated::ACTION => Some(vitals_win::services::elevated::perform),
         vitals_core::optimize::elevated::ACTION => Some(vitals_win::optimize::perform),

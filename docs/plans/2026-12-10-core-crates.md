@@ -254,7 +254,7 @@ before the merge.
   - Risk: critical — the check of every optimize-apply write and the journal move (permissions)
   - Check: `cargo test -p vitals-core --locked alerts`, `cargo test -p vitals-core --locked optimize`, `cargo test -p vitals-win --locked`, `cargo test -p vitals --lib --locked elevated`
   - Commit: `refactor(core): move alerts and optimize into the crates`
-- [ ] **14 Move cleanup and the home scan to vitals-win** (D3, D4, D6)
+- [x] **14 Move cleanup and the home scan to vitals-win** (D3, D4, D6)
   - Files: `src-tauri/src/` — the moves of step 14 in D4; elevated/mod.rs dispatches clean-windows-temp to
     vitals_win::cleanup::elevated::perform; commands (AppState, the disks commands) and mcp switch paths;
     `crates/vitals-win/` — lib.rs declares cleanup and scan; `Cargo.lock`

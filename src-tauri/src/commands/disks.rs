@@ -8,7 +8,7 @@ use tauri::State;
 use vitals_ipc::{CleanupPreview, CleanupReport, DisksOverview, ScanResult, ScanStatus};
 
 use super::{AppState, CommandError, open};
-use crate::cleanup::{Places, plan};
+use vitals_win::cleanup::{Places, plan};
 
 fn places() -> Result<Places, CommandError> {
     if let Some(root) = crate::app_paths::e2e_root() {

@@ -38,9 +38,9 @@ pub struct AppState {
     pub db_path: PathBuf,
     /// `%APPDATA%\Vitals`: the cleanup log and the files of an elevated action
     pub data_dir: PathBuf,
-    pub scan: Arc<crate::scan::job::ScanJob>,
+    pub scan: Arc<vitals_win::scan::job::ScanJob>,
     /// The last cleanup preview: a run executes this one, by its id, or nothing
-    pub plan: std::sync::Mutex<Option<crate::cleanup::plan::Plan>>,
+    pub plan: std::sync::Mutex<Option<vitals_win::cleanup::plan::Plan>>,
     pub updates: Arc<vitals_core::updates::job::UpdatesJob>,
     pub mode: Arc<vitals_core::runners::mode::ModeJob>,
     pub speed: Arc<vitals_win::network::speed::SpeedJob>,

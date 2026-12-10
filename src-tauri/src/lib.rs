@@ -1,7 +1,6 @@
 #[cfg(windows)]
 mod alert_check;
 mod app_paths;
-mod cleanup;
 mod collector;
 mod commands;
 mod elevated;
@@ -9,7 +8,6 @@ mod import;
 mod local_api;
 mod logging;
 mod mcp;
-mod scan;
 mod storage;
 mod tray;
 
