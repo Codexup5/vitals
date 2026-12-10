@@ -82,12 +82,15 @@ cargo tauri build   # the release exe and installer
 The gates CI runs are listed in `CLAUDE.md`; the code rules are in `.claude/rules/`, the deliberate deviations in
 `docs/deviations.md`.
 
-| Crate               | What it is                                                                      |
-| ------------------- | ------------------------------------------------------------------------------- |
-| `src-tauri`         | the core: event log, SQLite, WMI, performance counters, the home scan, the tray |
-| `crates/vitals-ipc` | the commands and the types the core and the window exchange                     |
-| `crates/vitals-ui`  | the window: Leptos components, view models, texts, SCSS on tokens               |
-| `xtask`             | styles, design tokens and their checks, commit headers                          |
+| Crate                 | What it is                                                                      |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `src-tauri`           | the Tauri app: commands, tray, `--elevated`, collector, MCP, local API          |
+| `crates/vitals-core`  | the pure domain and the ports as traits, no Windows API, no `unsafe`            |
+| `crates/vitals-win`   | the Windows side: event log, WMI, performance counters, the home scan, `unsafe` |
+| `crates/vitals-store` | SQLite: the schema, the migrations, the history import                          |
+| `crates/vitals-ipc`   | the commands and the types the core and the window exchange                     |
+| `crates/vitals-ui`    | the window: Leptos components, view models, texts, SCSS on tokens               |
+| `xtask`               | styles, design tokens and their checks, commit headers                          |
 
 ## License
 

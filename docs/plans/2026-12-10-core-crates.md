@@ -281,7 +281,7 @@ before the merge.
   - Executor: implementer
   - Check: `cargo test -p vitals --test layers --locked`
   - Commit: `build(core): drop the Windows and SQLite crates from src-tauri`
-- [ ] **17 Describe the crates and close roadmap row C1**
+- [x] **17 Describe the crates and close roadmap row C1**
   - Files: `docs/deviations.md` — the oui row and the Cyrillic row name their new paths, and a new row says that
     rust.md §1 names src-tauri paths while the code lives in the three crates since C1, the canon edit landing with
     C2 (2026-12-10, the owner), and a row for D7: the three new crates allow `must_use_candidate` and
