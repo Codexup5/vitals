@@ -202,8 +202,8 @@ mod tests {
     use chrono::{TimeZone, Utc};
 
     use super::*;
+    use crate::DaySource;
     use vitals_core::events::{EventKind, Log, StoredEvent};
-    use crate::storage::DaySource;
 
     fn day(text: &str) -> NaiveDate {
         parse_day(text).unwrap()

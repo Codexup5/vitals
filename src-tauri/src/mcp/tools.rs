@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 use vitals_ipc::{DayCounts, Group, ScanResult, UpdatesPhase};
 
 use super::days_of;
-use crate::storage::Storage;
-use crate::storage::queries::EventFilter;
 use vitals_core::updates::job::Host;
+use vitals_store::Storage;
+use vitals_store::queries::EventFilter;
 
 /// The tools over the panel's database in `%APPDATA%\Vitals`.
 #[derive(Debug)]

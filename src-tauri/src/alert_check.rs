@@ -4,17 +4,15 @@
 
 use std::path::Path;
 
-use crate::storage::{Storage, StorageError};
 use vitals_core::alerts::{
     AlertTexts, AlertsError, RUNNERS_KEY, Runners, STATE_KEY, append_log, computer_name, deliver,
     evaluate, is_sending, read_state, texts,
 };
+use vitals_store::{Storage, StorageError};
 use vitals_win::alerts as windows;
 
-impl From<StorageError> for AlertsError {
-    fn from(error: StorageError) -> Self {
-        Self::Storage(error.into())
-    }
+fn stored(error: StorageError) -> AlertsError {
+    AlertsError::Storage(error.into())
 }
 
 /// One check after a pass of the collector; it never stops the collector, a failure is logged.
@@ -30,9 +28,11 @@ fn check_once(
     is_russian: bool,
     now: i64,
 ) -> Result<(), AlertsError> {
-    let storage = Storage::open(db_path)?;
+    let storage = Storage::open(db_path).map_err(stored)?;
     let state = read_state(&storage, now)?;
-    let found = storage.alert_events_since(state.last_check.unwrap_or(now))?;
+    let found = storage
+        .alert_events_since(state.last_check.unwrap_or(now))
+        .map_err(stored)?;
     let free_c_gb = vitals_win::system::fast_facts()
         .disks
         .iter()
@@ -42,10 +42,14 @@ fn check_once(
     let (runners, counted) = watch_runners();
     if let Some((online, total)) = counted {
         let seen = serde_json::json!({ "online": online, "total": total, "at": now });
-        storage.set_setting(RUNNERS_KEY, &seen.to_string())?;
+        storage
+            .set_setting(RUNNERS_KEY, &seen.to_string())
+            .map_err(stored)?;
     }
     let (alerts, next) = evaluate(&state, &found, free_c_gb, &runners, now, &today);
-    storage.set_setting(STATE_KEY, &serde_json::to_string(&next)?)?;
+    storage
+        .set_setting(STATE_KEY, &serde_json::to_string(&next)?)
+        .map_err(stored)?;
     if alerts.is_empty() {
         return Ok(());
     }

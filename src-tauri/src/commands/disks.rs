@@ -62,7 +62,7 @@ pub fn scan_start(state: State<'_, AppState>) -> Result<bool, CommandError> {
         let stored = serde_json::to_string(&result)
             .map_err(|error| error.to_string())
             .and_then(|body| {
-                crate::storage::Storage::open(&db_path)
+                vitals_store::Storage::open(&db_path)
                     .and_then(|storage| storage.put_scan(result.finished_at, &body))
                     .map_err(|error| error.to_string())
             });

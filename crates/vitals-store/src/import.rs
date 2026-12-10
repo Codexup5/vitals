@@ -6,7 +6,7 @@ use std::path::Path;
 use chrono::NaiveDate;
 use serde::Deserialize;
 
-use crate::storage::{DayCounts, DaySource, Storage, StorageError};
+use crate::{DayCounts, DaySource, Storage, StorageError};
 use vitals_core::system::{DiskFree, Snapshot};
 
 #[derive(Debug, thiserror::Error)]

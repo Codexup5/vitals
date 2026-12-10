@@ -5,8 +5,8 @@ pub use vitals_ipc::HealthSummary;
 
 use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
 
-use crate::storage::{DaySource, Storage, StorageError};
 use vitals_core::system::{self, SlowFacts, Snapshot};
+use vitals_store::{DaySource, Storage, StorageError};
 
 /// The brief, §12: with the window closed only this light collector runs, every five minutes.
 pub const INTERVAL: Duration = Duration::from_secs(5 * 60);

@@ -262,7 +262,7 @@ before the merge.
   - Risk: critical — the deletion under the brief §3 invariants and the admin action clean-windows-temp move (permissions)
   - Check: `cargo test -p vitals-win --locked cleanup`, `cargo test -p vitals-win --locked scan`, `cargo test -p vitals --lib --locked elevated`
   - Commit: `refactor(win): move cleanup and the home scan into vitals-win`
-- [ ] **15 Move the SQLite storage and the import to vitals-store** (D4, D5, D6)
+- [x] **15 Move the SQLite storage and the import to vitals-store** (D4, D5, D6)
   - Files: `src-tauri/src/` — the moves of step 15 in D4; crate::storage paths become vitals_store paths in the
     collector, commands, mcp, the tray readings, alert_check.rs and lib.rs; `crates/vitals-store/` — lib.rs is the old
     storage/mod.rs under the attributes of D7 and declares the seven submodules and import; the manifest copies

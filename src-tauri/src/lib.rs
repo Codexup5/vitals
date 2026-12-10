@@ -4,11 +4,9 @@ mod app_paths;
 mod collector;
 mod commands;
 mod elevated;
-mod import;
 mod local_api;
 mod logging;
 mod mcp;
-mod storage;
 mod tray;
 
 use std::path::{Path, PathBuf};
@@ -21,7 +19,7 @@ use vitals_core::{network, sensors};
 use vitals_ipc::{Section, SensorPoint};
 
 use crate::collector::Collector;
-use crate::storage::Storage;
+use vitals_store::Storage;
 
 pub const MAIN_WINDOW: &str = "main";
 
@@ -146,7 +144,7 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
     let devices = std::sync::Arc::<network::devices::DevicesJob>::default();
     let live_sensors = std::sync::Arc::<sensors::LiveSensors>::default();
     app.manage(commands::AppState {
-        db_path: data_dir.join(storage::DB_FILE),
+        db_path: data_dir.join(vitals_store::DB_FILE),
         data_dir: data_dir.clone(),
         scan: std::sync::Arc::default(),
         plan: std::sync::Mutex::default(),
@@ -159,7 +157,7 @@ fn start_panel(app: &tauri::App, is_autostart: bool) -> Result<(), Box<dyn std::
     let is_russian = vitals_win::system::ui_language_is_russian();
     tray::create(app.handle(), is_russian)?;
     #[cfg(windows)]
-    settle_autostart(&data_dir.join(storage::DB_FILE));
+    settle_autostart(&data_dir.join(vitals_store::DB_FILE));
     if !is_autostart {
         show_main_window(app.handle())?;
     }
@@ -195,7 +193,7 @@ const FRESH_SECONDS: i64 = 15 * 60;
 fn panel_db() -> Option<PathBuf> {
     app_paths::data_dir_from(std::env::var_os("APPDATA"))
         .ok()
-        .map(|dir| dir.join(storage::DB_FILE))
+        .map(|dir| dir.join(vitals_store::DB_FILE))
         .filter(|path| path.is_file())
 }
 
@@ -341,7 +339,7 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
     let spawned = std::thread::Builder::new()
         .name("collector".to_owned())
         .spawn(move || {
-            let storage = match Storage::open(&data_dir.join(storage::DB_FILE)) {
+            let storage = match Storage::open(&data_dir.join(vitals_store::DB_FILE)) {
                 Ok(storage) => storage,
                 Err(error) => {
                     tracing::error!("the database did not open, the collector is off: {error}");
@@ -349,7 +347,7 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
                 }
             };
             if let Some(path) = legacy_health_json() {
-                match import::import_file(&storage, &path) {
+                match vitals_store::import::import_file(&storage, &path) {
                     Ok(report) => tracing::info!(
                         "health.json: {} days imported, {} skipped",
                         report.imported,
@@ -359,9 +357,9 @@ fn start_collector(app: AppHandle, data_dir: PathBuf, is_russian: bool) {
                 }
             }
             // The tray reads the fresh readings on a connection of its own: the collector keeps the first
-            let reader = Storage::open(&data_dir.join(storage::DB_FILE)).ok();
+            let reader = Storage::open(&data_dir.join(vitals_store::DB_FILE)).ok();
             let mut collector = Collector::new(storage);
-            let db_path = data_dir.join(storage::DB_FILE);
+            let db_path = data_dir.join(vitals_store::DB_FILE);
             loop {
                 match collector.run_once(Utc::now()) {
                     Ok(summary) => {
@@ -406,7 +404,7 @@ fn start_network_sampler(data_dir: PathBuf, devices: std::sync::Arc<network::dev
     let spawned = std::thread::Builder::new()
         .name("network".to_owned())
         .spawn(move || {
-            let storage = match Storage::open(&data_dir.join(storage::DB_FILE)) {
+            let storage = match Storage::open(&data_dir.join(vitals_store::DB_FILE)) {
                 Ok(storage) => storage,
                 Err(error) => {
                     tracing::error!(
@@ -415,7 +413,7 @@ fn start_network_sampler(data_dir: PathBuf, devices: std::sync::Arc<network::dev
                     return;
                 }
             };
-            let db_path = data_dir.join(storage::DB_FILE);
+            let db_path = data_dir.join(vitals_store::DB_FILE);
             let mut round = 0_u32;
             loop {
                 if round.is_multiple_of(SCAN_EVERY) {
@@ -449,7 +447,7 @@ fn start_sensor_sampler(data_dir: PathBuf) {
     let spawned = std::thread::Builder::new()
         .name("sensors".to_owned())
         .spawn(move || {
-            let storage = match Storage::open(&data_dir.join(storage::DB_FILE)) {
+            let storage = match Storage::open(&data_dir.join(vitals_store::DB_FILE)) {
                 Ok(storage) => storage,
                 Err(error) => {
                     tracing::error!(

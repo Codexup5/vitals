@@ -27,10 +27,10 @@ use vitals_ipc::{
 };
 
 use crate::collector;
-use crate::storage::queries::EventFilter;
-use crate::storage::{Storage, StorageError};
 use vitals_core::dumps::{self, Dump};
 use vitals_core::store::StoreError;
+use vitals_store::queries::EventFilter;
+use vitals_store::{Storage, StorageError};
 
 /// Where the database lives; every command opens its own connection, the collector keeps its own.
 #[derive(Debug)]
