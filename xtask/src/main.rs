@@ -156,6 +156,10 @@ fn budgets() -> Result<Vec<String>, String> {
             None => eprintln!("{}: missing, budget {} bytes", item.what, item.budget),
         }
     }
+    // `cargo tauri dev` and `trunk serve` leave a debug build in dist, which the release exe does not embed
+    eprintln!(
+        "the wasm is the last Trunk build in crates/vitals-ui/dist: run cargo tauri build first"
+    );
     Ok(budgets::problems(&measured))
 }
 
