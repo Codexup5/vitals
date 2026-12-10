@@ -289,7 +289,7 @@ moving the window's imports to the domain paths; any change of the crates C1 cre
     then, with the release exe of step 9 and the panel closed, one run with the defaults: the numbers are of the order
     of the baseline (cold about 300 ms, private set about 100 MB) and the script exits 0
   - Commit: `feat(scripts): measure start time and idle cost of the panel`
-- [ ] **11 Canon and docs: four crates, their checks, the budgets** (D10)
+- [x] **11 Canon and docs: four crates, their checks, the budgets** (D10)
   - Files: `.claude/rules/rust.md` — by D10; `.claude/rules/ui.md` — paths and the xtask row by D10; `CLAUDE.md` — by
     D10; `docs/perf-baseline.md` — by D10; `docs/deviations.md` — C1's row about rust.md removed;
     `docs/plans/2026-12-07-roadmap.md` — row C2 by D10

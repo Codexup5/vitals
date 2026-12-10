@@ -1,31 +1,41 @@
 ---
 paths:
   - 'src-tauri/**'
+  - 'crates/vitals-core/**'
+  - 'crates/vitals-win/**'
+  - 'crates/vitals-store/**'
 ---
 
-# Rust canon (src-tauri)
+# Rust canon (the core: vitals-core, vitals-win, vitals-store, src-tauri)
 
-The core of the panel. The window is Rust too since 2026-10-27; its canon is `ui.md`. Every rule below names its machine
-check; a rule without one is checked by review.
+The core of the panel is four crates. The window is Rust too since 2026-10-27; its canon is `ui.md`. Every rule below
+names its machine check; a rule without one is checked by review.
 
 ## 0. The criterion
 
-Architecture is the cost of the next change. A module of the panel (events, disks,
-updates…) is one Rust module whose domain logic is testable without Windows, and a thin layer that talks to Windows.
+Architecture is the cost of the next change. A module of the panel (events, disks, updates…) is one Rust module of
+`vitals-core` whose domain logic is testable without Windows, and a thin layer in `vitals-win` or `vitals-store` that
+talks to Windows or to SQLite. The crate boundaries are pinned by `src-tauri/tests/layers.rs` (`cargo test`).
 
 ## 1. Layout
 
-| Where                         | What lives there                                                                                   |
-| ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| `src/main.rs`                 | `vitals_lib::run()` only                                                                           |
-| `src/lib.rs`                  | the Tauri builder: plugins, setup, window events, the command list                                 |
-| `src/<domain>/mod.rs`         | the domain: types, pure functions, its error enum — no `tauri::` import, so `cargo test` covers it |
-| `src/<domain>/windows.rs`     | the Windows side of the domain (EventLog, registry, WMI): the only place with `unsafe`             |
-| `src/commands/<domain>.rs`    | `#[tauri::command]` functions: argument check, a call into the domain, the error mapped for the UI |
-| `src/tray.rs`, `app_paths.rs` | the tray icon and menu; `%APPDATA%\Vitals`, the only place the panel writes personal data          |
+| Where                                   | What lives there                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `crates/vitals-core`                    | types, pure functions, the error enums and the ports (traits): plain `std`, no Windows, no SQLite, no `tauri` |
+| `crates/vitals-win`                     | the `windows` and `wmi` crates, every `unsafe` block, every `std::os::windows` extension, every started process |
+| `crates/vitals-store`                   | `rusqlite`, the schema, the queries and the port impls of the database                                        |
+| `src-tauri/src/main.rs`                 | `vitals_lib::run()` only                                                                                      |
+| `src-tauri/src/lib.rs`                  | the Tauri builder: plugins, setup, window events, the command list (`generate_handler!`)                      |
+| `src-tauri/src/commands/<domain>.rs`    | `#[tauri::command]` functions: argument check, a call into the core, the error mapped for the UI              |
+| `src-tauri/src/tray.rs`, `app_paths.rs` | the tray icon and menu; `%APPDATA%\Vitals`, the only place the panel writes personal data                     |
+| `src-tauri/src/logging.rs`              | the log file                                                                                                  |
+| `src-tauri/src/collector.rs`, `alert_check.rs` | the background collector and the alert check                                                           |
+| `src-tauri/src/elevated/mod.rs`         | `vitals.exe --elevated <action>`                                                                              |
+| `src-tauri/src/mcp/`, `local_api/`      | the MCP server over stdio and the loopback HTTP listener                                                      |
 
-A command is thin: no logic a test would need lives in it. A command added means a permission in
-`capabilities/default.json`, nothing broader than the command needs.
+A command is thin: no logic a test would need lives in it. A command added means its constant in `vitals_ipc` (and in
+`command::ALL`), its function in `generate_handler!` and its `allow-<command>` in `capabilities/default.json`, nothing
+broader than the command needs — `cargo xtask check`.
 
 ## 2. Errors
 
@@ -37,8 +47,12 @@ A command is thin: no logic a test would need lives in it. A command added means
 
 ## 3. Safety of actions
 
-- `unsafe` only in a `windows.rs` wrapper, each block with a `// SAFETY:` comment (`unsafe_code` deny at the crate;
-  the wrapper module allows it by an `#[allow(unsafe_code)]` with a reason; clippy `undocumented_unsafe_blocks` deny).
+- `unsafe` only in `crates/vitals-win`, each block with a `// SAFETY:` comment: `src-tauri/tests/layers.rs`
+  (`cargo test`), `#![forbid(unsafe_code)]` in core, store and src-tauri, the workspace lint (`unsafe_code` deny, clippy
+  `undocumented_unsafe_blocks` deny; each Windows file of `vitals-win` allows the first with a reason).
+- The forbidden dependencies of each crate (core: no `windows`, `wmi`, `rusqlite`, `tauri`; store: no `windows`,
+  `wmi`, `tauri`; win: no `rusqlite`, `tauri`; src-tauri: no `windows`, `wmi`, `rusqlite`) and the source patterns
+  outside `vitals-win` (`std::os::windows`, `Command::new`, `windows::Win32`, `wmi::`) — `src-tauri/tests/layers.rs`.
 - The panel runs as a normal user. An admin action is `vitals.exe --elevated <action>` under UAC for that action only;
   a refusal means the action does not run (the brief, §1 p.10).
 - Deleting files follows the brief §3; its invariants are `cargo test` cases before any "Clean" button ships: the
@@ -59,6 +73,8 @@ A command is thin: no logic a test would need lives in it. A command added means
 | clippy `pedantic` plus the deny list of the workspace  | `cargo clippy --workspace --all-targets --locked -- -D warnings`            |
 | Domain logic has tests next to it (`#[cfg(test)] mod`) | `cargo test --workspace --locked`, review                                   |
 | A lint is not silenced by a config edit                | review: an `#[allow]` names its reason, a `Cargo.toml` lint change is asked |
+| The exe, the installer and the `.wasm` stay in their size budgets | `cargo xtask budgets` (CI job `budgets`)                           |
+| Start time and idle cost stay in their budgets         | `scripts/measure.ps1`, review (measured, not gated)                         |
 
 CI runs every gate of `ui.md` §5. Names: modules and functions snake_case, types PascalCase, a function is verb + noun;
 empty words (`data`, `info`, `utils`, `manager`) are not names. A comment only for a non-obvious algorithm or a

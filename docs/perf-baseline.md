@@ -1,7 +1,7 @@
 # Performance baseline
 
 Measured on 2026-12-07 on OLEGPC (24 logical cores, 64 GB), main at `30c9b6c` (v0.1 + 11a), before the UI rewrite
-(UI-1) and the core restructure (C). The budgets made from these numbers become `cargo xtask` gates in stage C (#35).
+(UI-1) and the core restructure (C). The budgets made from these numbers are in the section Budgets below.
 
 ## Sizes — `cargo tauri build`
 
@@ -50,8 +50,13 @@ The process tree of `vitals.exe` (CIM `Win32_Process` parents), 7 processes: `vi
 Private working set from `Win32_PerfFormattedData_PerfProc_Process.WorkingSetPrivate`; CPU from the change of
 `TotalProcessorTime` over 60 s. The samplers of network and sensors and the collector ran as usual.
 
-## Proposed budgets for stage C
+## Budgets
 
-- exe ≤ 9 MiB, installer ≤ 4 MiB, `.wasm` ≤ 2 MiB raw;
+Gates, checked by `cargo xtask budgets` after `cargo tauri build` (CI job `budgets`, on every pull request):
+
+- `vitals.exe` ≤ 9 MiB, the NSIS installer ≤ 4 MiB, the window `.wasm` ≤ 2 MiB raw.
+
+Measured, not gated, by `scripts/measure.ps1` (the method above; read the result in review):
+
 - window shown ≤ 400 ms cold;
 - idle private working set ≤ 120 MB, idle CPU ≤ 0.1 % over 60 s.

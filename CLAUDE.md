@@ -18,10 +18,12 @@ overrides the brief's React line, and the kit's web-react canon no longer applie
 cargo tauri dev                 # the panel with hot reload (Trunk serves the window on 127.0.0.1:3000)
 cargo tauri build               # the release exe and the NSIS installer in target/release
 cargo fmt --all -- --check      # the gates, as CI runs them
-cargo xtask check               #   design tokens, a stale _tokens.scss, the style rules
+cargo xtask check               #   the design and permission checks: tokens, a stale _tokens.scss, the style rules, one permission per command
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings
 cargo test --workspace --locked
+cargo xtask budgets             # after cargo tauri build: the exe, installer and .wasm against their size budgets
+powershell -NoProfile -File scripts/measure.ps1   # start time and idle cost of the release exe (measured, not gated)
 ```
 
 Tools: the `wasm32-unknown-unknown` target (`rustup target add`), Trunk 0.21 and the Tauri CLI 2 (`cargo install trunk
@@ -29,7 +31,7 @@ Tools: the `wasm32-unknown-unknown` target (`rustup target add`), Trunk 0.21 and
 
 | Where                     | What is there                                                              |
 | ------------------------- | -------------------------------------------------------------------------- |
-| `.claude/rules/rust.md`   | the core canon: layout, errors, `unsafe`, safety of actions, gates         |
+| `.claude/rules/rust.md`   | the core canon: the four crates, errors, `unsafe`, safety of actions, gates |
 | `.claude/rules/ui.md`     | the window canon: views and components, texts, state, styles, design rules |
 | `src-tauri/capabilities/` | what the window may call: one permission per command                       |
 | `docs/deviations.md`      | every deliberate deviation, with its reason                                |
