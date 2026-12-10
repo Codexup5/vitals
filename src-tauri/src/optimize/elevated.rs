@@ -105,24 +105,6 @@ pub fn perform_with(
     })
 }
 
-/// The elevated process: the request in, the report or the reason out.
-pub fn perform(request: &str) -> Result<String, String> {
-    let request: ElevatedRequest =
-        serde_json::from_str(request).map_err(|error| error.to_string())?;
-    let report = run(&request).map_err(|error| error.to_string());
-    serde_json::to_string(&report).map_err(|error| error.to_string())
-}
-
-#[cfg(windows)]
-fn run(request: &ElevatedRequest) -> Result<ElevatedReport, OptimizeError> {
-    perform_with(&mut super::windows::Admin, request)
-}
-
-#[cfg(not(windows))]
-fn run(_: &ElevatedRequest) -> Result<ElevatedReport, OptimizeError> {
-    Err(OptimizeError::Refused("only on Windows".to_owned()))
-}
-
 #[cfg(test)]
 mod tests {
     use vitals_ipc::TweakId;

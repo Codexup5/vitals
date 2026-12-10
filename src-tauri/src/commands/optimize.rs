@@ -22,7 +22,7 @@ fn exclusive() -> Result<std::sync::MutexGuard<'static, ()>, CommandError> {
 impl From<OptimizeError> for CommandError {
     fn from(error: OptimizeError) -> Self {
         match error {
-            OptimizeError::Storage(error) => error.into(),
+            OptimizeError::Storage(error) => Self::Storage(error),
             OptimizeError::Unknown(_) | OptimizeError::Refused(_) => {
                 Self::Invalid(error.to_string())
             }

@@ -233,7 +233,7 @@ before the merge.
   - Executor: implementer
   - Check: `cargo test -p vitals --lib --locked alerts`
   - Commit: `refactor(core): seam alerts, add the Settings port`
-- [ ] **12 Seam optimize, add the Journal port** (D5, D6, D8, D10)
+- [x] **12 Seam optimize, add the Journal port** (D5, D6, D8, D10)
   - Files: `src-tauri/src/` — optimize/mod.rs defines Journal (D5), takes StoredChange and StoredRun from
     storage/optimize.rs, and OptimizeError::Storage holds a StoreError; storage/optimize.rs implements Journal; apply
     and revert of optimize/apply.rs take an impl Journal; the nine tests of optimize/apply.rs use a FakeJournal of

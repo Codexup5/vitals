@@ -12,8 +12,7 @@ use vitals_ipc::{
 use super::catalog::tweak;
 use super::elevated::{ElevatedReport, ElevatedRequest};
 use super::plan::plan_of;
-use super::{Change, Hive, OptimizeError, Put, Reader, RegWrite};
-use crate::storage::Storage;
+use super::{Change, Hive, Journal, OptimizeError, Put, Reader, RegWrite};
 
 /// Why the elevated half of a run did not happen.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -236,7 +235,7 @@ const fn untouched(outcome: ChangeOutcome) -> ApplyOutcome {
 /// Applies the checked settings: the plan is made again from the machine as it is now.
 pub fn apply(
     machine: &mut dyn Machine,
-    storage: &Storage,
+    storage: &impl Journal,
     facts: &HardwareFacts,
     args: &PreviewArgs,
     now: i64,
@@ -271,7 +270,7 @@ pub fn apply(
 /// Puts back what a run changed and is not reverted yet, the last change first.
 pub fn revert(
     machine: &mut dyn Machine,
-    storage: &Storage,
+    storage: &impl Journal,
     run: i64,
     now: i64,
 ) -> Result<ApplyOutcome, OptimizeError> {
@@ -301,19 +300,140 @@ pub fn revert(
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::collections::HashMap;
 
+    use vitals_core::store::StoreError;
     use vitals_ipc::{ChangeOutcome, Effect, ItemResult, RestorePoint};
 
     use super::super::plan::tests::{FakeReader, olegpc};
     use super::super::plan::{BALANCED, HIGH_PERFORMANCE};
-    use super::super::{Data, Hive, Location, Put, Unread};
+    use super::super::{Data, Hive, Location, Put, StoredChange, StoredRun, Unread};
     use super::*;
 
     const ADVANCED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
     const MOUSE: &str = r"Control Panel\Mouse";
     const CONTEXT_MENU: &str =
         r"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
+
+    /// What the journal of `storage/optimize.rs` keeps, in memory: ids that only grow and are never reused, a drop of
+    /// the last row of a run drops the run, a row marked reverted keeps the time of its first revert.
+    #[derive(Default)]
+    struct Rows {
+        last_run: i64,
+        last_row: i64,
+        /// `(run, time)` in the order they were opened
+        runs: Vec<(i64, i64)>,
+        /// `(run, change)` in the order they were put, so by row id
+        changes: Vec<(i64, StoredChange)>,
+    }
+
+    #[derive(Default)]
+    struct FakeJournal {
+        rows: RefCell<Rows>,
+    }
+
+    impl FakeJournal {
+        fn stored(rows: &Rows, run: i64, time: i64) -> StoredRun {
+            StoredRun {
+                run,
+                time,
+                changes: rows
+                    .changes
+                    .iter()
+                    .filter(|(of, _)| *of == run)
+                    .map(|(_, change)| change.clone())
+                    .collect(),
+            }
+        }
+
+        /// Every run, the newest first.
+        #[allow(
+            clippy::unnecessary_wraps,
+            reason = "the same shape as the store's `optimize_runs`"
+        )]
+        fn optimize_runs(&self) -> Result<Vec<StoredRun>, StoreError> {
+            let rows = self.rows.borrow();
+            Ok(rows
+                .runs
+                .iter()
+                .rev()
+                .map(|&(run, time)| Self::stored(&rows, run, time))
+                .collect())
+        }
+    }
+
+    impl Journal for FakeJournal {
+        fn begin_optimize_run(&self, time: i64) -> Result<i64, StoreError> {
+            let mut rows = self.rows.borrow_mut();
+            rows.last_run += 1;
+            let run = rows.last_run;
+            rows.runs.push((run, time));
+            Ok(run)
+        }
+
+        fn put_optimize_change(
+            &self,
+            run: i64,
+            id: TweakId,
+            change: &Change,
+        ) -> Result<i64, StoreError> {
+            let mut rows = self.rows.borrow_mut();
+            rows.last_row += 1;
+            let row = rows.last_row;
+            rows.changes.push((
+                run,
+                StoredChange {
+                    row,
+                    id,
+                    change: change.clone(),
+                    reverted_at: None,
+                },
+            ));
+            Ok(row)
+        }
+
+        fn drop_optimize_changes(&self, rows: &[i64]) -> Result<(), StoreError> {
+            let mut state = self.rows.borrow_mut();
+            let mut runs = Vec::new();
+            for row in rows {
+                runs.extend(
+                    state
+                        .changes
+                        .iter()
+                        .find(|(_, change)| change.row == *row)
+                        .map(|(run, _)| *run),
+                );
+                state.changes.retain(|(_, change)| change.row != *row);
+            }
+            // Only the runs these rows belonged to: another run may be open and still empty
+            for run in runs {
+                if !state.changes.iter().any(|(of, _)| *of == run) {
+                    state.runs.retain(|(one, _)| *one != run);
+                }
+            }
+            Ok(())
+        }
+
+        fn mark_reverted(&self, rows: &[i64], time: i64) -> Result<(), StoreError> {
+            let mut state = self.rows.borrow_mut();
+            for (_, change) in &mut state.changes {
+                if rows.contains(&change.row) && change.reverted_at.is_none() {
+                    change.reverted_at = Some(time);
+                }
+            }
+            Ok(())
+        }
+
+        fn optimize_run(&self, run: i64) -> Result<Option<StoredRun>, StoreError> {
+            let rows = self.rows.borrow();
+            Ok(rows
+                .runs
+                .iter()
+                .find(|(one, _)| *one == run)
+                .map(|&(run, time)| Self::stored(&rows, run, time)))
+        }
+    }
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Prompt {
@@ -334,14 +454,14 @@ mod tests {
     /// A machine in memory that checks, at every write, that the journal already holds it.
     struct FakeMachine<'a> {
         reader: FakeReader,
-        storage: &'a Storage,
+        storage: &'a FakeJournal,
         prompt: Prompt,
         events: Vec<Event>,
         failing: Option<&'static str>,
     }
 
     impl<'a> FakeMachine<'a> {
-        fn new(reader: FakeReader, storage: &'a Storage) -> Self {
+        fn new(reader: FakeReader, storage: &'a FakeJournal) -> Self {
             Self {
                 reader,
                 storage,
@@ -502,7 +622,7 @@ mod tests {
 
     #[test]
     fn a_run_without_an_admin_item_never_elevates() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut machine = FakeMachine::new(before(), &storage);
         let outcome = apply(
             &mut machine,
@@ -526,7 +646,7 @@ mod tests {
 
     #[test]
     fn one_elevation_holds_every_admin_write_and_no_hkcu_one() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut machine = FakeMachine::new(before(), &storage);
         let outcome = apply(
             &mut machine,
@@ -569,7 +689,7 @@ mod tests {
 
     #[test]
     fn no_at_the_prompt_changes_nothing_at_all() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut machine = FakeMachine::new(before(), &storage);
         machine.prompt = Prompt::No;
         let was = snapshot(&machine);
@@ -583,7 +703,7 @@ mod tests {
 
     #[test]
     fn a_revert_brings_back_every_value_and_a_second_one_changes_nothing() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut machine = FakeMachine::new(before(), &storage);
         let was = snapshot(&machine);
         let outcome = apply(&mut machine, &storage, &olegpc(), &checked(&MIXED), 100).unwrap();
@@ -629,7 +749,7 @@ mod tests {
 
     #[test]
     fn a_revert_goes_backwards() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut machine = FakeMachine::new(before(), &storage);
         let run = apply(
             &mut machine,
@@ -656,7 +776,7 @@ mod tests {
 
     #[test]
     fn a_failed_write_fails_its_item_and_leaves_no_journal_row() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut machine = FakeMachine::new(before(), &storage);
         machine.failing = Some("AutoGameModeEnabled");
         let outcome = apply(
@@ -691,7 +811,7 @@ mod tests {
 
     #[test]
     fn a_broken_elevation_fails_the_admin_items_and_keeps_the_user_ones() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut machine = FakeMachine::new(before(), &storage);
         machine.prompt = Prompt::Broken;
         let outcome = apply(
@@ -718,7 +838,7 @@ mod tests {
 
     #[test]
     fn a_lost_elevation_keeps_its_journal_rows() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut machine = FakeMachine::new(before(), &storage);
         machine.prompt = Prompt::Lost;
         let outcome = apply(
@@ -747,7 +867,7 @@ mod tests {
 
     #[test]
     fn nothing_to_do_opens_no_run() {
-        let storage = Storage::in_memory().unwrap();
+        let storage = FakeJournal::default();
         let mut reader = before();
         reader.set(Hive::User, ADVANCED, "HideFileExt", Data::Dword(0));
         let mut machine = FakeMachine::new(reader, &storage);

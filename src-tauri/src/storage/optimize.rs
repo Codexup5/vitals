@@ -2,29 +2,11 @@
 //! A revert puts back the old value of each row of a run and marks the row; a marked row is never reverted again.
 
 use rusqlite::{OptionalExtension, params};
+use vitals_core::store::StoreError;
 use vitals_ipc::TweakId;
 
 use super::{Storage, StorageError};
-use crate::optimize::Change;
-
-/// A change of the journal, as stored.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoredChange {
-    pub row: i64,
-    pub id: TweakId,
-    pub change: Change,
-    /// Unix seconds
-    pub reverted_at: Option<i64>,
-}
-
-/// A run of the journal, its changes in the order they were written.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoredRun {
-    pub run: i64,
-    /// Unix seconds
-    pub time: i64,
-    pub changes: Vec<StoredChange>,
-}
+use crate::optimize::{Change, Journal, StoredChange, StoredRun};
 
 impl Storage {
     /// Opens a run; its changes are put one by one before each is written.
@@ -160,6 +142,33 @@ impl Storage {
                 }
             })
             .collect())
+    }
+}
+
+impl Journal for Storage {
+    fn begin_optimize_run(&self, time: i64) -> Result<i64, StoreError> {
+        Ok(Self::begin_optimize_run(self, time)?)
+    }
+
+    fn put_optimize_change(
+        &self,
+        run: i64,
+        id: TweakId,
+        change: &Change,
+    ) -> Result<i64, StoreError> {
+        Ok(Self::put_optimize_change(self, run, id, change)?)
+    }
+
+    fn drop_optimize_changes(&self, rows: &[i64]) -> Result<(), StoreError> {
+        Ok(Self::drop_optimize_changes(self, rows)?)
+    }
+
+    fn mark_reverted(&self, rows: &[i64], time: i64) -> Result<(), StoreError> {
+        Ok(Self::mark_reverted(self, rows, time)?)
+    }
+
+    fn optimize_run(&self, run: i64) -> Result<Option<StoredRun>, StoreError> {
+        Ok(Self::optimize_run(self, run)?)
     }
 }
 

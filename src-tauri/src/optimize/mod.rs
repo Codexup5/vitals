@@ -11,9 +11,8 @@ pub mod plan;
 pub mod windows;
 
 use serde::{Deserialize, Serialize};
+use vitals_core::store::StoreError;
 use vitals_ipc::{Condition, Effect, Focus, Rights, TweakId};
-
-use crate::storage::StorageError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OptimizeError {
@@ -22,7 +21,7 @@ pub enum OptimizeError {
     #[error("{0}")]
     Refused(String),
     #[error(transparent)]
-    Storage(#[from] StorageError),
+    Storage(#[from] StoreError),
 }
 
 /// The registry hive of a value: the user's own or the machine's.
@@ -217,6 +216,42 @@ pub enum Change {
         old: String,
         new: String,
     },
+}
+
+/// A change of the journal, as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredChange {
+    pub row: i64,
+    pub id: TweakId,
+    pub change: Change,
+    /// Unix seconds
+    pub reverted_at: Option<i64>,
+}
+
+/// A run of the journal, its changes in the order they were written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredRun {
+    pub run: i64,
+    /// Unix seconds
+    pub time: i64,
+    pub changes: Vec<StoredChange>,
+}
+
+/// The journal a run writes before it changes anything and a revert reads: the store implements it.
+pub trait Journal {
+    /// Opens a run; its changes are put one by one before each is written.
+    fn begin_optimize_run(&self, time: i64) -> Result<i64, StoreError>;
+    fn put_optimize_change(
+        &self,
+        run: i64,
+        id: TweakId,
+        change: &Change,
+    ) -> Result<i64, StoreError>;
+    /// Forgets changes that were never written; a run left without changes goes with them.
+    fn drop_optimize_changes(&self, rows: &[i64]) -> Result<(), StoreError>;
+    /// Marks changes as put back; a change already marked keeps the time of its first revert.
+    fn mark_reverted(&self, rows: &[i64], time: i64) -> Result<(), StoreError>;
+    fn optimize_run(&self, run: i64) -> Result<Option<StoredRun>, StoreError>;
 }
 
 /// What the optimizer reads of the machine: values and the power scheme.

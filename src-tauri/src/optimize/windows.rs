@@ -40,9 +40,9 @@ use windows::core::{GUID, HSTRING, PWSTR};
 use wmi::{COMLibrary, WMIConnection, WMIDateTime};
 
 use super::apply::{Elevation, Machine};
-use super::elevated::{AdminMachine, ElevatedReport, ElevatedRequest};
+use super::elevated::{AdminMachine, ElevatedReport, ElevatedRequest, perform_with};
 use super::plan::HIGH_PERFORMANCE;
-use super::{Data, Hive, Location, Put, Reader, RegWrite, Unread};
+use super::{Data, Hive, Location, OptimizeError, Put, Reader, RegWrite, Unread};
 
 const PROCESSOR: &str = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
 const CURRENT_VERSION: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
@@ -720,6 +720,18 @@ impl AdminMachine for Admin {
             (_, None) => RestorePoint::Unconfirmed,
         }
     }
+}
+
+/// The elevated process: the request in, the report or the reason out.
+pub fn perform(request: &str) -> Result<String, String> {
+    let request: ElevatedRequest =
+        serde_json::from_str(request).map_err(|error| error.to_string())?;
+    let report = run(&request).map_err(|error| error.to_string());
+    serde_json::to_string(&report).map_err(|error| error.to_string())
+}
+
+fn run(request: &ElevatedRequest) -> Result<ElevatedReport, OptimizeError> {
+    perform_with(&mut Admin, request)
 }
 
 /// Restarts the shell so Explorer's settings show: `taskkill` ends it and Windows starts it again; if it does not
