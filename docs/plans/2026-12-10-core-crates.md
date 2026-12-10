@@ -136,7 +136,7 @@ before the merge.
   - Executor: implementer
   - Check: `cargo test -p vitals --test layers --locked`
   - Commit: `build(core): add the vitals-core, vitals-win and vitals-store crates`
-- [ ] **2 Pin the database schema and the admin actions** (D10)
+- [x] **2 Pin the database schema and the admin actions** (D10)
   - Files: `src-tauri/src/storage/schema.rs` — a test: a fresh in-memory database after migrate has user_version 9
     and exactly the tables and indexes of Acceptance item 7, the names written in the test, not read from
     MIGRATIONS; `src-tauri/src/elevated/mod.rs` — a test: action_of is Some for exactly the four names of Acceptance

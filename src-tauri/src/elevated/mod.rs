@@ -131,4 +131,26 @@ mod tests {
             .is_some()
         );
     }
+
+    #[test]
+    fn exactly_four_actions_are_known() {
+        for name in [
+            "clean-windows-temp",
+            "startup-approve",
+            "service-start",
+            "optimize-apply",
+        ] {
+            assert!(action_of(name).is_some(), "{name}");
+        }
+        for name in ["format-c", "optimize", "Clean-Windows-Temp", ""] {
+            assert!(action_of(name).is_none(), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_action_fails_without_reading_a_request() {
+        let args = ["vitals.exe", FLAG, "format-c"].map(str::to_owned);
+        let code = handle(&args).unwrap();
+        assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::FAILURE));
+    }
 }

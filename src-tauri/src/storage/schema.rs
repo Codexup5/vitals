@@ -126,6 +126,48 @@ mod tests {
     }
 
     #[test]
+    fn a_fresh_database_has_the_schema_of_the_released_panel() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 9);
+        let names = |kind: &str| -> Vec<String> {
+            let mut statement = conn
+                .prepare(
+                    "SELECT name FROM sqlite_master WHERE type = ?1 AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
+                     ORDER BY name",
+                )
+                .unwrap();
+            statement
+                .query_map([kind], |row| row.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        let mut tables = [
+            "events",
+            "days",
+            "snapshots",
+            "scans",
+            "net_samples",
+            "devices",
+            "service_changes",
+            "settings",
+            "sensor_samples",
+            "optimize_runs",
+            "optimize_changes",
+        ];
+        tables.sort_unstable();
+        assert_eq!(names("table"), tables);
+        assert_eq!(
+            names("index"),
+            ["events_day", "events_time", "optimize_changes_run"]
+        );
+    }
+
+    #[test]
     fn connections_that_open_at_once_apply_each_step_once() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("vitals.db");
