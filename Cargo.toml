@@ -43,6 +43,10 @@ module_name_repetitions = "allow"
 [profile.dev]
 debug = "line-tables-only"
 
+# dependencies carry no debug info in dev: it was most of a target/debug grown to 43 GB; our crates keep line tables
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true
