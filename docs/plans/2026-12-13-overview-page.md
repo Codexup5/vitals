@@ -285,7 +285,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
   - After: 1.1
   - Check: `cargo test -p vitals-ui --locked views::overview`
   - Commit: `test(ui): pin the overview tiles of the one answer`
-- [ ] **1.8 Switch the Overview to the one command** (D1, D5, D6)
+- [x] **1.8 Switch the Overview to the one command** (D1, D5, D6)
   - Files: `crates/vitals-ui/src/views/overview.rs` — the bodies of 1.7; remove the eight `*_tile` functions,
     `overview_view`, `answered`, `drives_tone`, `used_percent`, `SENSORS_FRESH_SECONDS` and their tests (their cases
     now live in `vitals_core::overview` and the tests of 1.7); `tone_word` takes the UI `Tone` with Accent → `tone_todo`;

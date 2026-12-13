@@ -74,8 +74,15 @@ pub struct OverviewPage {
     pub title: &'static str,
     /// The words of the tone pill: a tone is never colour alone
     pub tone_ok: &'static str,
+    pub tone_todo: &'static str,
     pub tone_warn: &'static str,
     pub tone_danger: &'static str,
+    /// What the runners tile says of Docker when the runners were not counted, and when they were
+    pub runners_docker_on: &'static str,
+    pub runners_docker_off: &'static str,
+    pub runners_not_checked: &'static str,
+    /// The hint of the updates tile while winget works
+    pub updates_busy: &'static str,
     /// "N sections did not answer", the banner over the tiles that stand
     pub partial: fn(usize) -> String,
     pub errors_hint: fn(u32) -> String,
@@ -815,8 +822,13 @@ pub static RU: Texts = Texts {
     overview: OverviewPage {
         title: "Обзор",
         tone_ok: "В норме",
+        tone_todo: "К применению",
         tone_warn: "Внимание",
         tone_danger: "Проблема",
+        runners_docker_on: "Docker запущен",
+        runners_docker_off: "Не проверялись: Docker выключен",
+        runners_not_checked: "Ещё не проверялись",
+        updates_busy: "winget работает…",
         partial: |count| {
             let (word, verb) = match (count % 10, count % 100) {
                 (_, 11..=14) => ("разделов", "не ответили"),
@@ -1660,8 +1672,13 @@ pub static EN: Texts = Texts {
     overview: OverviewPage {
         title: "Overview",
         tone_ok: "OK",
+        tone_todo: "To do",
         tone_warn: "Attention",
         tone_danger: "Problem",
+        runners_docker_on: "Docker is running",
+        runners_docker_off: "Not checked: Docker is off",
+        runners_not_checked: "Not checked yet",
+        updates_busy: "winget is working…",
         partial: |count| {
             if count == 1 {
                 "1 section did not answer".to_owned()

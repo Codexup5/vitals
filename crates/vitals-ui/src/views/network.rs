@@ -99,7 +99,7 @@ pub(crate) fn probe_value(probe: Option<&Probe>, locale: Locale) -> String {
 }
 
 /// No reply is a problem, a lost packet is a warning, a clean burst is fine.
-pub(crate) fn probe_tone(probe: &Probe) -> Tone {
+fn probe_tone(probe: &Probe) -> Tone {
     if probe.avg_ms.is_none() {
         Tone::Danger
     } else if probe.loss_pct > 0.0 {

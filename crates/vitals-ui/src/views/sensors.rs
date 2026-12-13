@@ -200,7 +200,7 @@ pub(crate) fn gpu_tone(temp_c: f64) -> Tone {
     tone_of(temp_c, GPU_WARM_C, GPU_HOT_C)
 }
 
-pub(crate) fn cpu_tone(temp_c: f64) -> Tone {
+fn cpu_tone(temp_c: f64) -> Tone {
     tone_of(temp_c, CPU_WARM_C, CPU_HOT_C)
 }
 

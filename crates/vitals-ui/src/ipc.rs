@@ -37,6 +37,18 @@ impl IpcError {
         Self { kind, message }
     }
 
+    /// The error a command reported, as one part of an answer carries it.
+    pub fn from_body(body: &CommandErrorBody) -> Self {
+        Self::new(
+            match body.kind {
+                CommandErrorKind::Storage => IpcErrorKind::Storage,
+                CommandErrorKind::Invalid => IpcErrorKind::Invalid,
+                CommandErrorKind::Io => IpcErrorKind::Io,
+            },
+            body.message.clone(),
+        )
+    }
+
     /// What happened and what to do, by the kind of the failure.
     pub fn text(&self, locale: Locale) -> &'static str {
         let texts = &locale.texts().common;
@@ -52,14 +64,10 @@ impl IpcError {
 /// The error a command reported, or the core not answering at all.
 fn from_rejection(command: &str, rejection: Result<CommandErrorBody, String>) -> IpcError {
     match rejection {
-        Ok(body) => IpcError::new(
-            match body.kind {
-                CommandErrorKind::Storage => IpcErrorKind::Storage,
-                CommandErrorKind::Invalid => IpcErrorKind::Invalid,
-                CommandErrorKind::Io => IpcErrorKind::Io,
-            },
-            format!("{command}: {}", body.message),
-        ),
+        Ok(body) => IpcError {
+            message: format!("{command}: {}", body.message),
+            ..IpcError::from_body(&body)
+        },
         Err(raw) => IpcError::new(IpcErrorKind::Unavailable, format!("{command}: {raw}")),
     }
 }
