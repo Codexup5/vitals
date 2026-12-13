@@ -164,7 +164,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
 
 ## Phase 1 — the overview command and the window on it
 
-- [ ] **1.1 Add the overview contract and share the temperature bars** (D1, D5)
+- [x] **1.1 Add the overview contract and share the temperature bars** (D1, D5)
   - Files: `crates/vitals-ipc/src/overview.rs` — create: `command::OVERVIEW`, `Tone` with `is_attention`, `PartId`,
     `Part<T>`, `Overview`, the eight parts, `SystemVolume`, `RunnerCount`, exactly as D1, with doc comments; no
     tests yet (1.5); `crates/vitals-ipc/src/lib.rs` — `pub mod overview;`, `pub use overview::*;`,

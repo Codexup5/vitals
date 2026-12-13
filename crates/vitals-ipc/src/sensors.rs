@@ -11,6 +11,13 @@ pub mod command {
 /// The widest history of the sensors a command accepts: the core keeps a month.
 pub const MAX_SENSOR_HOURS: u32 = 30 * 24;
 
+/// NVIDIA cards slow down near 90 °C; from 80 the case is worth a look
+pub const GPU_WARM_C: f64 = 80.0;
+pub const GPU_HOT_C: f64 = 90.0;
+/// Ryzen 7000 and 9000 boost up to 95 °C by design and Intel throttles at 100: from 95 the processor is at its limit
+pub const CPU_WARM_C: f64 = 85.0;
+pub const CPU_HOT_C: f64 = 95.0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SensorsHistoryArgs {
     pub hours: u32,
