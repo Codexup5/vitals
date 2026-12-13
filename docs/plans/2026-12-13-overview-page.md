@@ -267,7 +267,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
   - After: 1.3, 1.4, 1.5
   - Check: `cargo test -p vitals-ipc --locked`, `cargo test -p vitals --locked --test capabilities`
   - Commit: `feat(app): add the overview command`
-- [ ] **1.7 Pin the overview tiles read from the one answer** (D6, D7)
+- [x] **1.7 Pin the overview tiles read from the one answer** (D6, D7)
   - Files: `crates/vitals-ui/src/views/overview.rs` — next to today's code, which stays used until 1.8, add the stubs
     `pub fn screen_of(answer: Option<Result<&Overview, &'static str>>, locale: Locale) -> OverviewView` and
     `pub fn part_text(body: &CommandErrorBody, locale: Locale) -> &'static str`, each

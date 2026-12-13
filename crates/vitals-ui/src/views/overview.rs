@@ -5,9 +5,9 @@
 
 use vitals_ipc::ImpactLevel;
 use vitals_ipc::{
-    DiskHealth, DisksOverview, DockerState, Focus, HealthOverview, NetworkOverview,
-    OptimizeOverview, RunnerStatus, RunnersOverview, SensorPoint, StartupOverview, TweakState,
-    UpdatesStatus, Volume,
+    CommandErrorBody, DiskHealth, DisksOverview, DockerState, Focus, HealthOverview,
+    NetworkOverview, OptimizeOverview, Overview, RunnerStatus, RunnersOverview, SensorPoint,
+    StartupOverview, TweakState, UpdatesStatus, Volume,
 };
 
 use crate::format;
@@ -394,6 +394,17 @@ pub fn overview_view(
     OverviewView::Ready(tiles)
 }
 
+/// The screen over the one answer of the overview command: a tile per part, in the order of `Module::ALL`, with the
+/// tone and the words the core decided. `None` is the answer not yet here.
+pub fn screen_of(answer: Option<Result<&Overview, &'static str>>, locale: Locale) -> OverviewView {
+    unimplemented!("overview view: {answer:?} {locale:?}")
+}
+
+/// What a failed part says, by the kind of its failure.
+pub fn part_text(body: &CommandErrorBody, locale: Locale) -> &'static str {
+    unimplemented!("overview view: {body:?} {locale:?}")
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -402,6 +413,10 @@ mod tests {
         Adapter, Container, DayCounts, DayRow, GithubAccess, HardwareFacts, HealthSummary,
         NetSample, PhysicalDisk, Probe, Rights, Runner, SignatureState, StartupEntry,
         StartupImpact, StartupSource, TweakId, TweakRow, UpdatesPhase, ValueChange,
+    };
+    use vitals_ipc::{
+        CommandErrorKind, DisksPart, ErrorsPart, NetworkPart, OptimizePart, RunnerCount,
+        RunnersPart, SensorsPart, StartupPart, SystemVolume, Tone as Wire, UpdatesPart,
     };
     use vitals_ipc::{CpuVendor, Effect};
 
@@ -990,5 +1005,441 @@ mod tests {
         assert_eq!(tone_word(Tone::Warn, Locale::Ru), "Внимание");
         assert_eq!(tone_word(Tone::Danger, Locale::Ru), "Проблема");
         assert_eq!(tone_word(Tone::Danger, EN), "Problem");
+    }
+
+    fn failed(kind: CommandErrorKind) -> CommandErrorBody {
+        CommandErrorBody {
+            kind,
+            message: "raw".to_owned(),
+        }
+    }
+
+    /// An answer in which every part reads well, with the readings of the tests above.
+    fn quiet() -> Overview {
+        Overview {
+            errors: Ok(ErrorsPart {
+                days_without_crash: Some(12),
+                has_history: true,
+                crash_like: 0,
+                tone: Some(Wire::Ok),
+            }),
+            disks: Ok(DisksPart {
+                volume: Some(SystemVolume {
+                    letter: "C".to_owned(),
+                    free_bytes: 50 * GIB,
+                    used_pct: 75,
+                }),
+                tone: Some(Wire::Ok),
+            }),
+            runners: Some(Ok(RunnersPart {
+                counted: Some(RunnerCount {
+                    online: 2,
+                    total: 2,
+                }),
+                is_docker_running: true,
+                tone: Some(Wire::Ok),
+            })),
+            sensors: Ok(SensorsPart {
+                sample: Some(SensorPoint {
+                    gpu_temp_c: Some(55.0),
+                    ram_used_pct: Some(41.0),
+                    ..point(400, Some(71.4), Some(30.0))
+                }),
+                tone: Some(Wire::Ok),
+            }),
+            startup: Ok(StartupPart {
+                listed: 3,
+                starting: 2,
+                heavy: 1,
+                tone: Some(Wire::Warn),
+            }),
+            updates: Ok(UpdatesPart {
+                pending: 0,
+                is_busy: false,
+                checked_at: None,
+                no_winget: false,
+                tone: None,
+            }),
+            network: Ok(NetworkPart {
+                internet: Some(Probe {
+                    avg_ms: Some(12.0),
+                    loss_pct: 0.0,
+                    jitter_ms: Some(1.5),
+                }),
+                tone: Some(Wire::Ok),
+            }),
+            optimize: Ok(OptimizePart {
+                todo: 2,
+                held: 1,
+                offered: 3,
+                tone: Some(Wire::Todo),
+            }),
+            attention: Vec::new(),
+        }
+    }
+
+    fn cards(view: &OverviewView) -> &[TileCard] {
+        match view {
+            OverviewView::Ready(tiles) | OverviewView::Partial { tiles, .. } => tiles,
+            other => panic!("no tiles: {other:?}"),
+        }
+    }
+
+    /// The tile of a module in the screen of an answer.
+    fn read(overview: &Overview, module: Module, locale: Locale) -> TileView {
+        let view = screen_of(Some(Ok(overview)), locale);
+        cards(&view)
+            .iter()
+            .find(|card| card.module == module)
+            .map_or_else(
+                || panic!("no tile for {module:?}"),
+                |card| card.view.clone(),
+            )
+    }
+
+    #[test]
+    fn the_errors_part_reads_the_days_and_the_events() {
+        let view = read(&quiet(), Module::Errors, EN);
+        assert_eq!(tile(&view).reading, "12");
+        assert_eq!(tile(&view).hint, "Crash-like events in 30 days: 0");
+        assert_eq!(tone_of(&view), Some(Tone::Ok));
+        assert_eq!(tile(&view).tone.map(|tone| tone.1), Some("OK"));
+
+        let mut noisy = quiet();
+        noisy.errors = Ok(ErrorsPart {
+            days_without_crash: Some(3),
+            has_history: true,
+            crash_like: 7,
+            tone: Some(Wire::Warn),
+        });
+        let view = read(&noisy, Module::Errors, EN);
+        assert_eq!(tile(&view).hint, "Crash-like events in 30 days: 7");
+        assert_eq!(tone_of(&view), Some(Tone::Warn));
+        assert_eq!(tile(&view).tone.map(|tone| tone.1), Some("Attention"));
+    }
+
+    #[test]
+    fn the_errors_part_without_a_count_reads_a_dash_and_without_history_is_empty() {
+        let mut none = quiet();
+        none.errors = Ok(ErrorsPart {
+            days_without_crash: None,
+            has_history: true,
+            crash_like: 0,
+            tone: None,
+        });
+        let view = read(&none, Module::Errors, EN);
+        assert_eq!(tile(&view).reading, "—");
+        assert_eq!(tone_of(&view), None);
+        let mut fresh = quiet();
+        fresh.errors = Ok(ErrorsPart {
+            days_without_crash: None,
+            has_history: false,
+            crash_like: 0,
+            tone: None,
+        });
+        assert_eq!(read(&fresh, Module::Errors, EN), TileView::Empty);
+    }
+
+    #[test]
+    fn the_disks_part_reads_the_system_volume() {
+        let view = read(&quiet(), Module::Disks, EN);
+        assert_eq!(tile(&view).reading, "50.0 GB");
+        assert_eq!(tile(&view).hint, "Used 75 %");
+        assert_eq!(tone_of(&view), Some(Tone::Ok));
+        let mut none = quiet();
+        none.disks = Ok(DisksPart {
+            volume: None,
+            tone: None,
+        });
+        assert_eq!(read(&none, Module::Disks, EN), TileView::Empty);
+    }
+
+    #[test]
+    fn the_runners_part_counts_the_online_and_says_what_docker_does() {
+        let view = read(&quiet(), Module::Runners, EN);
+        assert_eq!(tile(&view).reading, "2/2");
+        assert_eq!(tile(&view).hint, "Docker is running");
+        assert_eq!(tone_of(&view), Some(Tone::Ok));
+
+        let not_counted = |is_docker_running| {
+            let mut overview = quiet();
+            overview.runners = Some(Ok(RunnersPart {
+                counted: None,
+                is_docker_running,
+                tone: None,
+            }));
+            read(&overview, Module::Runners, EN)
+        };
+        let off = not_counted(false);
+        assert_eq!(tile(&off).reading, "—");
+        assert_eq!(tile(&off).hint, "Not checked: Docker is off");
+        assert_eq!(tone_of(&off), None);
+        let on = not_counted(true);
+        assert_eq!(tile(&on).reading, "—");
+        assert_eq!(tile(&on).hint, "Not checked yet");
+    }
+
+    #[test]
+    fn the_sensors_part_reads_the_temperature_with_the_card() {
+        let view = read(&quiet(), Module::Sensors, EN);
+        assert_eq!(tile(&view).reading, "71 °C");
+        assert_eq!(tile(&view).hint, "GPU 55 °C");
+        assert_eq!(tone_of(&view), Some(Tone::Ok));
+    }
+
+    #[test]
+    fn the_sensors_part_reads_the_load_and_the_memory_without_a_temperature() {
+        let mut overview = quiet();
+        overview.sensors = Ok(SensorsPart {
+            sample: Some(SensorPoint {
+                ram_used_pct: Some(41.0),
+                ..point(0, None, Some(30.0))
+            }),
+            tone: None,
+        });
+        let view = read(&overview, Module::Sensors, EN);
+        assert_eq!(tile(&view).reading, "30 %");
+        assert_eq!(tile(&view).hint, "RAM used 41 %");
+        assert_eq!(tone_of(&view), None);
+        overview.sensors = Ok(SensorsPart {
+            sample: None,
+            tone: None,
+        });
+        assert_eq!(read(&overview, Module::Sensors, EN), TileView::Empty);
+    }
+
+    #[test]
+    fn the_startup_part_counts_what_starts_and_what_weighs_much() {
+        let view = read(&quiet(), Module::Startup, EN);
+        assert_eq!(tile(&view).reading, "2");
+        assert_eq!(tile(&view).hint, "1 with high impact");
+        assert_eq!(tone_of(&view), Some(Tone::Warn));
+        let mut none = quiet();
+        none.startup = Ok(StartupPart {
+            listed: 0,
+            starting: 0,
+            heavy: 0,
+            tone: None,
+        });
+        assert_eq!(read(&none, Module::Startup, EN), TileView::Empty);
+    }
+
+    #[test]
+    fn the_updates_part_counts_the_packages_and_is_empty_without_winget() {
+        let mut overview = quiet();
+        overview.updates = Ok(UpdatesPart {
+            pending: 3,
+            is_busy: false,
+            checked_at: Some(1_765_000_000),
+            no_winget: false,
+            tone: Some(Wire::Todo),
+        });
+        let view = read(&overview, Module::Updates, EN);
+        assert_eq!(tile(&view).reading, "3");
+        assert_eq!(tone_of(&view), Some(Tone::Accent));
+        let never = read(&quiet(), Module::Updates, EN);
+        assert_eq!(tile(&never).reading, "0");
+        assert_eq!(tile(&never).hint, EN.texts().updates.never_checked);
+        assert_eq!(tone_of(&never), None);
+        overview.updates = Ok(UpdatesPart {
+            pending: 0,
+            is_busy: false,
+            checked_at: None,
+            no_winget: true,
+            tone: None,
+        });
+        assert_eq!(read(&overview, Module::Updates, EN), TileView::Empty);
+    }
+
+    #[test]
+    fn the_network_part_reads_the_probe() {
+        let view = read(&quiet(), Module::Network, EN);
+        assert_eq!(tile(&view).reading, "12.0 ms");
+        assert_eq!(tile(&view).hint, "loss 0 % · jitter 1.5 ms");
+        assert_eq!(tone_of(&view), Some(Tone::Ok));
+        let mut none = quiet();
+        none.network = Ok(NetworkPart {
+            internet: None,
+            tone: None,
+        });
+        assert_eq!(read(&none, Module::Network, EN), TileView::Empty);
+    }
+
+    #[test]
+    fn the_optimize_part_counts_the_settings_still_to_apply() {
+        let view = read(&quiet(), Module::Optimize, EN);
+        assert_eq!(tile(&view).reading, "2");
+        assert_eq!(tile(&view).hint, "1 of 3 base settings hold");
+        assert_eq!(tone_of(&view), Some(Tone::Accent));
+        let mut held = quiet();
+        held.optimize = Ok(OptimizePart {
+            todo: 0,
+            held: 1,
+            offered: 1,
+            tone: Some(Wire::Ok),
+        });
+        let view = read(&held, Module::Optimize, EN);
+        assert_eq!(tile(&view).reading, "0");
+        assert_eq!(tone_of(&view), Some(Tone::Ok));
+    }
+
+    #[test]
+    fn the_tones_map_to_the_ui_tones_and_their_words() {
+        let words = |locale: Locale| {
+            [Wire::Ok, Wire::Todo, Wire::Warn, Wire::Danger].map(|wire| {
+                let mut overview = quiet();
+                overview.optimize = Ok(OptimizePart {
+                    todo: 1,
+                    held: 0,
+                    offered: 1,
+                    tone: Some(wire),
+                });
+                let view = read(&overview, Module::Optimize, locale);
+                tile(&view).tone.expect("a tone")
+            })
+        };
+        assert_eq!(
+            words(EN),
+            [
+                (Tone::Ok, "OK"),
+                (Tone::Accent, "To do"),
+                (Tone::Warn, "Attention"),
+                (Tone::Danger, "Problem"),
+            ]
+        );
+        assert_eq!(
+            words(Locale::Ru),
+            [
+                (Tone::Ok, "В норме"),
+                (Tone::Accent, "К применению"),
+                (Tone::Warn, "Внимание"),
+                (Tone::Danger, "Проблема"),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_screen_loads_without_an_answer_and_fails_with_the_message_of_the_call() {
+        assert_eq!(screen_of(None, EN), OverviewView::Loading);
+        assert_eq!(
+            screen_of(Some(Err("down")), EN),
+            OverviewView::Error("down")
+        );
+    }
+
+    #[test]
+    fn the_screen_keeps_the_tiles_in_the_order_of_the_modules() {
+        let view = screen_of(Some(Ok(&quiet())), EN);
+        assert!(matches!(view, OverviewView::Ready(_)));
+        let modules: Vec<Module> = cards(&view).iter().map(|card| card.module).collect();
+        assert_eq!(modules, Module::ALL);
+    }
+
+    #[test]
+    fn the_screen_without_runners_has_seven_tiles() {
+        let mut overview = quiet();
+        overview.runners = None;
+        let view = screen_of(Some(Ok(&overview)), EN);
+        assert!(matches!(view, OverviewView::Ready(_)));
+        let modules: Vec<Module> = cards(&view).iter().map(|card| card.module).collect();
+        assert_eq!(modules.len(), 7);
+        assert!(!modules.contains(&Module::Runners));
+    }
+
+    #[test]
+    fn empty_parts_are_tiles_and_not_failures() {
+        let mut overview = quiet();
+        overview.errors = Ok(ErrorsPart {
+            days_without_crash: None,
+            has_history: false,
+            crash_like: 0,
+            tone: None,
+        });
+        overview.disks = Ok(DisksPart {
+            volume: None,
+            tone: None,
+        });
+        overview.sensors = Ok(SensorsPart {
+            sample: None,
+            tone: None,
+        });
+        let view = screen_of(Some(Ok(&overview)), EN);
+        assert!(matches!(view, OverviewView::Ready(_)));
+        let empty = cards(&view)
+            .iter()
+            .filter(|card| card.view == TileView::Empty)
+            .count();
+        assert_eq!(empty, 3);
+    }
+
+    #[test]
+    fn the_screen_fails_with_the_first_text_when_every_part_failed() {
+        let mut overview = quiet();
+        overview.errors = Err(failed(CommandErrorKind::Storage));
+        overview.disks = Err(failed(CommandErrorKind::Io));
+        overview.runners = Some(Err(failed(CommandErrorKind::Io)));
+        overview.sensors = Err(failed(CommandErrorKind::Io));
+        overview.startup = Err(failed(CommandErrorKind::Io));
+        overview.updates = Err(failed(CommandErrorKind::Io));
+        overview.network = Err(failed(CommandErrorKind::Io));
+        overview.optimize = Err(failed(CommandErrorKind::Io));
+        assert_eq!(
+            screen_of(Some(Ok(&overview)), EN),
+            OverviewView::Error(EN.texts().common.storage)
+        );
+        overview.runners = None;
+        assert_eq!(
+            screen_of(Some(Ok(&overview)), EN),
+            OverviewView::Error(EN.texts().common.storage)
+        );
+    }
+
+    #[test]
+    fn the_screen_is_partial_with_the_count_of_the_failed_parts() {
+        let mut overview = quiet();
+        overview.disks = Err(failed(CommandErrorKind::Io));
+        overview.network = Err(failed(CommandErrorKind::Storage));
+        let view = screen_of(Some(Ok(&overview)), EN);
+        let OverviewView::Partial {
+            tiles,
+            failed: count,
+            message,
+        } = &view
+        else {
+            panic!("not partial: {view:?}");
+        };
+        assert_eq!(*count, 2);
+        assert_eq!(message, "2 sections did not answer");
+        assert_eq!(tiles.len(), 8);
+        assert_eq!(
+            read(&overview, Module::Disks, EN),
+            TileView::Error(EN.texts().common.unexpected)
+        );
+        assert_eq!(
+            read(&overview, Module::Network, EN),
+            TileView::Error(EN.texts().common.storage)
+        );
+        assert_eq!(tile(&read(&overview, Module::Errors, EN)).reading, "12");
+    }
+
+    #[test]
+    fn a_failed_part_says_what_its_kind_means() {
+        let texts = &EN.texts().common;
+        assert_eq!(
+            part_text(&failed(CommandErrorKind::Storage), EN),
+            texts.storage
+        );
+        assert_eq!(
+            part_text(&failed(CommandErrorKind::Io), EN),
+            texts.unexpected
+        );
+        assert_eq!(
+            part_text(&failed(CommandErrorKind::Invalid), EN),
+            texts.unexpected
+        );
+        assert_eq!(
+            part_text(&failed(CommandErrorKind::Storage), Locale::Ru),
+            Locale::Ru.texts().common.storage
+        );
     }
 }
