@@ -84,11 +84,7 @@ fn gigabytes(bytes: u64) -> f64 {
 fn watch_runners() -> (Runners, Option<(u32, u32)>) {
     use vitals_ipc::{GithubAccess, RunnerStatus};
 
-    let is_docker_running = vitals_win::system::running_exes().iter().any(|exe| {
-        exe.file_name()
-            .is_some_and(|name| name.eq_ignore_ascii_case("Docker Desktop.exe"))
-    });
-    if !is_docker_running {
+    if !vitals_win::runners::is_docker_running() {
         return (Runners::DockerOff, None);
     }
     let overview = vitals_win::runners::overview();

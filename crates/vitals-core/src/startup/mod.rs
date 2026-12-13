@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use vitals_ipc::{StartupEntry, StartupSource};
 
+use crate::overview;
 use crate::trust::{self, Verdict};
 use impact::Trace;
 
@@ -223,6 +224,30 @@ pub struct Facts<'a> {
     pub company: Option<String>,
 }
 
+/// A program that is off did not start by itself: a trace of it is the user opening it.
+fn impact_if_on(
+    is_enabled: bool,
+    image: Option<&Path>,
+    traces: &[Trace],
+) -> Option<vitals_ipc::StartupImpact> {
+    image
+        .filter(|_| is_enabled)
+        .and_then(|image| impact::impact_of(traces, image))
+}
+
+/// What the overview needs of a program: whether it starts and how much it costs, with no signature read.
+pub fn weight_of(
+    approved: Option<&[u8]>,
+    image: Option<&Path>,
+    traces: &[Trace],
+) -> overview::StartupWeight {
+    let (is_enabled, _) = approved_state(approved);
+    overview::StartupWeight {
+        is_enabled,
+        level: impact_if_on(is_enabled, image, traces).map(|impact| impact.level),
+    }
+}
+
 pub fn entry_of(
     listed: Listed,
     facts: Facts<'_>,
@@ -234,12 +259,7 @@ pub fn entry_of(
         .image
         .as_deref()
         .is_some_and(|image| trust::is_part_of_windows(image, windows_dir, &facts.verdict));
-    // A program that is off did not start by itself: a trace of it is the user opening it
-    let impact = facts
-        .image
-        .as_deref()
-        .filter(|_| is_enabled)
-        .and_then(|image| impact::impact_of(traces, image));
+    let impact = impact_if_on(is_enabled, facts.image.as_deref(), traces);
     StartupEntry {
         source: listed.source,
         name: listed.name,
@@ -421,6 +441,14 @@ mod tests {
         sort_entries(&mut entries);
         let names: Vec<_> = entries.iter().map(|entry| entry.name.as_str()).collect();
         assert_eq!(names, ["a-high", "b-low", "unmeasured", "off"]);
+    }
+
+    #[test]
+    fn a_weight_is_on_by_its_mark_and_has_no_level_without_a_trace() {
+        let off = approved_mark(false, 0);
+        assert!(weight_of(None, None, &[]).is_enabled);
+        assert!(!weight_of(Some(&off), None, &[]).is_enabled);
+        assert_eq!(weight_of(None, None, &[]).level, None);
     }
 
     #[test]

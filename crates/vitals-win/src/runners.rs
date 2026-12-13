@@ -60,6 +60,14 @@ pub fn is_present() -> bool {
     find_on_path("docker.exe", &path).is_some() || !local_runners(&system_drive()).is_empty()
 }
 
+/// Whether Docker Desktop runs, read from the process list; `docker` is not started.
+pub fn is_docker_running() -> bool {
+    running().iter().any(|exe| {
+        exe.file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("Docker Desktop.exe"))
+    })
+}
+
 enum Github {
     Runners(Vec<vitals_ipc::Runner>),
     NoGh,

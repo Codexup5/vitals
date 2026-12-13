@@ -222,7 +222,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
   - After: 1.2
   - Check: `cargo test -p vitals-core --locked overview`
   - Commit: `feat(core): compute the overview tones and attention`
-- [ ] **1.4 Read the startup weights and Docker state without slow probes** (D4)
+- [x] **1.4 Read the startup weights and Docker state without slow probes** (D4)
   - Files: `crates/vitals-core/src/startup/mod.rs` — `pub fn weight_of(approved: Option<&[u8]>, image: Option<&Path>,
     traces: &[Trace]) -> overview::StartupWeight`, the "on" and impact rule of `entry_of`, which now calls it (its
     behaviour unchanged); `crates/vitals-win/src/startup/mod.rs` — `pub fn weights() -> Vec<StartupWeight>`: the
