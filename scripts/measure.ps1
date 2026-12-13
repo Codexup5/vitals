@@ -40,6 +40,8 @@ if (-not (Test-Path -LiteralPath $Exe)) {
     Write-Output "No release exe at ${Exe}: run cargo tauri build first."
     exit 0
 }
+# CreateProcess resolves a relative path against the process directory, not the PowerShell location
+$Exe = (Resolve-Path -LiteralPath $Exe).Path
 if (Get-Process -Name 'vitals' -ErrorAction SilentlyContinue) {
     Write-Output 'A vitals process is running: close the panel (and its tray icon) and run again.'
     exit 0
@@ -83,6 +85,8 @@ public static class VitalsJob {
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool CloseHandle(IntPtr handle);
     [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool TerminateProcess(IntPtr process, uint exitCode);
+    [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool QueryInformationJobObject(IntPtr job, int infoClass, out BasicAccounting info, int length,
         IntPtr returned);
 
@@ -96,8 +100,14 @@ public static class VitalsJob {
         ProcessInformation info;
         if (!CreateProcess(exe, "\"" + exe + "\"", IntPtr.Zero, IntPtr.Zero, false, CreateSuspended, IntPtr.Zero,
                 directory, ref startup, out info)) throw new System.ComponentModel.Win32Exception();
-        if (!AssignProcessToJobObject(Job, info.process)) throw new System.ComponentModel.Win32Exception();
-        ResumeThread(info.thread);
+        // A panel left suspended would block every later run, so a failure here ends it before throwing
+        if (!AssignProcessToJobObject(Job, info.process) || ResumeThread(info.thread) == -1) {
+            var error = new System.ComponentModel.Win32Exception();
+            TerminateProcess(info.process, 1);
+            CloseHandle(info.thread);
+            CloseHandle(info.process);
+            throw error;
+        }
         CloseHandle(info.thread);
         CloseHandle(info.process);
         return info.processId;
