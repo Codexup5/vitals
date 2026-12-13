@@ -249,7 +249,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
   - After: 1.1
   - Check: `cargo test -p vitals-ipc --locked`, `cargo test -p vitals --locked --test capabilities`
   - Commit: `test(app): pin the overview command and its permission`
-- [ ] **1.6 Add the overview command** (D1, D3, D4)
+- [x] **1.6 Add the overview command** (D1, D3, D4)
   - Files: `src-tauri/src/commands/overview.rs` — create: `#[tauri::command(async)] pub fn overview(state:
     State<'_, AppState>) -> Overview`. It gathers the eight sources of D4 in `std::thread::scope`, each into its part
     through `vitals_core::overview`. `runners` is `None` when `is_present()` is false. A join failure becomes

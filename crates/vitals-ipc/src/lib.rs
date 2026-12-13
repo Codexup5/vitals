@@ -97,5 +97,6 @@ pub mod command {
         OPTIMIZE_JOURNAL,
         OPTIMIZE_REVERT,
         EXPLORER_RESTART,
+        OVERVIEW,
     ];
 }
