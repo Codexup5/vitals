@@ -176,7 +176,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
   - Executor: implementer
   - Check: `cargo test -p vitals-ipc --locked`, `cargo test -p vitals-ui --locked views::sensors`
   - Commit: `feat(ipc): add the overview contract and share the temperature bars`
-- [ ] **1.2 Pin the overview tones in the core** (D2, D3, D7)
+- [x] **1.2 Pin the overview tones in the core** (D2, D3, D7)
   - Files: `crates/vitals-core/src/overview.rs` — create with the final signatures, each body
     `unimplemented!("overview: {args:?}")` naming its parameters: `pub const FRESH_SECONDS: i64 = 900`,
     `pub const CRASH_DAYS: u32 = 30`, `is_fresh(time, now) -> bool`,

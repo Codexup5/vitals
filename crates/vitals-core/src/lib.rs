@@ -17,6 +17,7 @@ pub mod dumps;
 pub mod events;
 pub mod network;
 pub mod optimize;
+pub mod overview;
 pub mod runners;
 pub mod sensors;
 pub mod services;
