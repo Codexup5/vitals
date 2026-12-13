@@ -72,8 +72,8 @@ Same machine, `chore/cleanup` at `1e86317` (main after C2), cold `cargo tauri bu
 
 Runs: 325 (cold), 186, 86, 184, 159 ms. Every number is within its budget, but three are regressions to look into, not
 fixed here: the idle CPU (0.001 % → 0.039 % of 24 cores, 35 times the baseline), the idle private working set (0.3 MB
-under the 120 MB budget) and the median start (+32 %). The cause is not established. *Resolved: see the next
-section.*
+under the 120 MB budget) and the median start (+32 %). The cause is not established. *Resolved for the CPU
+and the memory, see the next section; the start is not a regression there.*
 
 ## Cause and fix, 2026-12-13
 
@@ -115,8 +115,9 @@ minute, not its typical cost.
 In the running panel the fix starts no process in 60 s on Overview; the Sensors page still starts processes, `nvidia-smi`
 among them (18 in 20 s), so live sampling works there.
 
-Conclusions: the memory and CPU regressions came from the live poll, and the fix is back to the baseline. There is no
-start regression: the 184 ms median of the re-measure was load on the machine. The 563 ms of the re-measure was mostly
+Conclusions: the memory and CPU regressions came from the live poll, and the fix is back to the baseline. The start runs
+disagree with each other (main faster than base at settle 300 s, slower at 320 s), and the fix starts as fast as the
+base in both, so no start regression is left to chase. The 563 ms of the re-measure was mostly
 the collector tick plus the live poll. The collector tick, about 600 ms every 5 minutes, is the panel's own cost and
 stays; replacing `nvidia-smi` with NVML is on the roadmap (P5).
 
@@ -126,7 +127,8 @@ Gates, checked by `cargo xtask budgets` after `cargo tauri build` (CI job `budge
 
 - `vitals.exe` ≤ 9 MiB, the NSIS installer ≤ 4 MiB, the window `.wasm` ≤ 2 MiB raw.
 
-Measured, not gated, by `scripts/measure.ps1` (the method above; read the result in review):
+Measured, not gated, by `scripts/measure.ps1` (the Job Object method of 2026-12-13, not the first one; read the result
+in review):
 
 - window shown ≤ 400 ms cold;
 - idle private working set ≤ 120 MB, idle CPU ≤ 0.1 % over 60 s.
