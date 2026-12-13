@@ -27,7 +27,7 @@ Acceptance is checked without phase 2.
   D2 of this plan; `crates/vitals-ui/src/views/overview.rs` tests at `1fa8bb9`
 - (phase 1) The attention list of the answer holds the parts whose tone is Warn or Danger, and only those. Danger comes
   first, then Warn, each in the module order (errors, disks, runners, sensors, startup, updates, network, optimize). A
-  Todo of Optimization never counts as attention. For the tones `[errors Warn, disks Danger, startup Warn, optimize
+  Todo (Optimization, and Updates since Q1) never counts as attention. For the tones `[errors Warn, disks Danger, startup Warn, optimize
   Todo, network Ok, sensors none]` the list is `[disks, errors, startup]`. Oracle: spec — the owner's decisions 5 and 6
   (D3 of this plan)
 - (phase 1) A failing source fails only its own part (`{"Err":{"kind":…,"message":…}}`) and the other parts still
@@ -98,19 +98,22 @@ Acceptance is checked without phase 2.
     is crashes + bsod + whea + gpu_reset + app_crashes over the last `CRASH_DAYS = 30` days, today included.
   - disks: any Unhealthy → Danger; any Warning → Warn; non-empty and all Healthy → Ok; else `None`. The volume is the
     system drive (`SystemDrive` without its colon, `C` when unset), or the first fixed volume; without any volume the
-    tone is `None`. `used_pct` is rounded half up and capped at 100; a total of 0 gives 0.
+    tone is `None`. `used_pct` is rounded half up and capped at 100; a total of 0 gives 0. Owner's answer to Q2: the
+    system volume's free space below `vitals_core::alerts::DISK_MIN_GB` GiB (the alerts' unit, `free / 2^30 < 50`)
+    raises the tone to at least Warn, also when no drive is listed; Danger from health stays Danger.
   - runners: not counted → `None`; total 0 → `None`; online == total → Ok; online 0 → Danger; else Warn.
   - sensors: no sample, or one older than `FRESH_SECONDS = 900` → no sample and `None`. With a sample, the CPU
     temperature decides: ≥ `CPU_HOT_C` (95) → Danger, ≥ `CPU_WARM_C` (85) → Warn, else Ok. A sample without a
     temperature gives `None`.
   - startup: none listed → `None`; any enabled High-impact program → Warn; else Ok.
-  - updates: `no_winget` → `None`; pending > 0 → Warn; checked once → Ok; never checked → `None`.
+  - updates: `no_winget` → `None`; pending > 0 → Todo (owner's answer to Q1: like Optimization, never attention);
+    checked once → Ok; never checked → `None`.
   - network: no sample of the last 24 h → `None`; no reply → Danger; loss > 0 → Warn; else Ok.
   - optimize: todo > 0 → Todo; else Ok. `todo` counts the Base rows with no `unmet` that are `is_default` and Todo
     (today's `default_checks(_, &[])`), `held` counts the Base rows with no `unmet` that are Done, and `offered`
     counts the Base rows with no `unmet`.
 
-  No threshold is added or changed here; open questions Q1 and Q2 ask about two.
+  Two rules change on the owner's answers to Q1 and Q2 (updates Todo, low free space Warn); no other threshold moves.
 - **D3 Attention is decided in the core.** `vitals_core::overview::attention_of(&[(PartId, Option<Tone>)]) ->
   Vec<PartId>` keeps Warn and Danger, puts Danger first and keeps the given order within each tone. The command passes
   the answered parts in module order, and the window draws the list it gets. Phase 1 already carries it, so phase 2
@@ -156,7 +159,8 @@ Acceptance is checked without phase 2.
   is committed for it.
 
 **Out of scope:** the other pages' rebuilds and their tones, NVML (P5), live metrics on the Overview, design canvas
-work (the owner runs the rounds), new thresholds (Q1, Q2), the alerts check's runner rule (Q3).
+work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_GB`, the alerts check's runner rule
+(Q3, kept as is).
 
 ## Phase 1 — the overview command and the window on it
 
@@ -191,13 +195,14 @@ work (the owner runs the rounds), new thresholds (Q1, Q2), the alerts check's ru
     (0, crash 1) → Danger; bsod, whea and gpu_reset count, nv_container, iommu and errors do not; no history → `None`.
     disks: D 100/90 GiB and C 200/50 GiB, one Healthy drive, "C" → C, 50 GiB free, 75 %, Ok; only D and no drive → D,
     10 %, `None`; no volume → `None`; drives [H,U,W] Danger, [H,W] Warn, [H,H] Ok, [H,Unknown] `None`, [] `None`;
-    used 3/2 → 33, 3/1 → 67, 0/0 → 0, total 10 free 20 → 0.
+    used 3/2 → 33, 3/1 → 67, 0/0 → 0, total 10 free 20 → 0; C with 49 GiB free and [H] → Warn, C with 50 GiB free
+    and [H] → Ok, C with 49 GiB free and no drive → Warn, C with 49 GiB free and [U] → Danger (new rows, Q2).
     runners: 2/2 Ok, 1/2 Warn, 0/2 Danger, 0/0 `None`, not counted `None`; `runners_seen`
     `{"online":2,"total":3,"at":1000}` at 1900 → 2/3, at 1901 → `None`, `not json` → `None`.
     sensors: 71.4 °C at its own time → sample kept, Ok; 84.9 Ok; 85.0 Warn; 95.0 Danger; load only → `None`; sample
     at 1000 read at 1900 kept, at 1901 dropped with `None`; no sample → `None`.
     startup: [on High, on Low, off High] → 3 listed, 2 starting, 1 heavy, Warn; [on, no impact] → Ok; [] → `None`.
-    updates: 3 pending checked → Warn; 0 checked → Ok; 0 never → `None`; `no_winget` → `None`; phase Checking →
+    updates: 3 pending checked → Todo (was Warn, Q1); 0 checked → Ok; 0 never → `None`; `no_winget` → `None`; phase Checking →
     `is_busy`.
     network: 12 ms 0 % → Ok; 40 ms 10 % → Warn; no reply 100 % → Danger; no sample → `None`.
     optimize: FileExtensions Base Done, ClassicContextMenu Base Todo, EndTask Base Todo, GameMode Games Todo, all
@@ -365,19 +370,19 @@ tones and the attention list.
 
 ## Risks and questions
 
-- **Q1 Updates and Startup make the verdict rarely "all OK".** Today any pending package and any high-impact startup
+- **Q1 — answered 2026-12-13: updates Todo, startup stays Warn.** Updates and Startup make the verdict rarely "all OK".** Today any pending package and any high-impact startup
   program are Warn, and Warn is attention (decision 5). Options: (a) keep them Warn, the default of this plan; (b)
   make them Todo like Optimization, which never counts. Recommendation: (b) for updates, (a) for startup. Phase 1 keeps
   (a) for both until the owner says.
-- **Q2 A nearly full C: does not count today.** The disks tone reads only drive health, while the alerts warn below
+- **Q2 — answered 2026-12-13: free < `DISK_MIN_GB` → Warn.** A nearly full C: did not count. The disks tone reads only drive health, while the alerts warn below
   `vitals_core::alerts::DISK_MIN_GB` (50 GB). Options: (a) keep, the default; (b) free < `DISK_MIN_GB` → Warn, reusing
   the one bar. Recommendation: (b), as a one-line change to D2 before 1.2.
-- **Q3 Runners are counted only while Docker Desktop runs.** The cache is written by the alerts check, which watches
+- **Q3 — answered 2026-12-13: accepted as is.** Runners are counted only while Docker Desktop runs. The cache is written by the alerts check, which watches
   runners only then, so with Docker off the tile says "Not checked: Docker is off". That holds even for a native runner
   in `C:\actions-runner`, which may be online. Options: (a) accept, the default; (b) let the check write the counts
   whatever Docker's state, which also changes when Telegram is told. Asking `gh` from the overview is ruled out by
   decision 2.
-- **Q4 Rule shapes remain in three section views** (`probe_tone` in Network, the drive health in Disks,
+- **Q4 — accepted with the plan, 2026-12-13.** Rule shapes remain in three section views (`probe_tone` in Network, the drive health in Disks,
   `CHART_KINDS` for the crash-like sum in Errors). The numbers are shared (D5), but those rules are written twice until
   those pages are rebuilt in R. Confirm this is acceptable for the transition.
 - Risk: `physical_disks()` (WMI) is the slowest source left without a cache. It runs in parallel and the window's
