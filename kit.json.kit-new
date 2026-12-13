@@ -1,0 +1,269 @@
+{
+  "gates": {
+    "edit": [
+      {
+        "id": "rustfmt",
+        "match": "**/*.rs",
+        "blocking": false,
+        "run": [
+          "rustfmt",
+          "--edition",
+          "2024",
+          "{file}"
+        ]
+      }
+    ],
+    "stop": [
+      {
+        "id": "clippy",
+        "fromPath": true,
+        "when": [
+          "**/*.rs",
+          "**/Cargo.toml"
+        ],
+        "run": [
+          "cargo",
+          "clippy",
+          "--workspace",
+          "--all-targets",
+          "--locked",
+          "--",
+          "-D",
+          "warnings"
+        ]
+      },
+      {
+        "id": "design",
+        "fromPath": true,
+        "when": [
+          "crates/vitals-ui/styles/**",
+          "crates/vitals-ui/tokens/**",
+          "xtask/**"
+        ],
+        "run": [
+          "cargo",
+          "xtask",
+          "check"
+        ]
+      }
+    ],
+    "step": [
+      {
+        "id": "clippy",
+        "fromPath": true,
+        "when": [
+          "**/*.rs",
+          "**/Cargo.toml"
+        ],
+        "run": [
+          "cargo",
+          "clippy",
+          "--workspace",
+          "--all-targets",
+          "--locked",
+          "--",
+          "-D",
+          "warnings"
+        ]
+      },
+      {
+        "id": "clippy-wasm",
+        "fromPath": true,
+        "when": [
+          "crates/vitals-ui/**",
+          "crates/vitals-ipc/**"
+        ],
+        "run": [
+          "cargo",
+          "clippy",
+          "-p",
+          "vitals-ui",
+          "--target",
+          "wasm32-unknown-unknown",
+          "--locked",
+          "--",
+          "-D",
+          "warnings"
+        ]
+      },
+      {
+        "id": "design",
+        "fromPath": true,
+        "when": [
+          "crates/vitals-ui/styles/**",
+          "crates/vitals-ui/tokens/**",
+          "xtask/**"
+        ],
+        "run": [
+          "cargo",
+          "xtask",
+          "check"
+        ]
+      },
+      {
+        "id": "test",
+        "fromPath": true,
+        "when": [
+          "**/*.rs"
+        ],
+        "skipInTestStep": true,
+        "run": [
+          "cargo",
+          "test",
+          "--workspace",
+          "--locked"
+        ]
+      }
+    ],
+    "verify": [
+      {
+        "id": "fmt",
+        "fromPath": true,
+        "run": [
+          "cargo",
+          "fmt",
+          "--all",
+          "--",
+          "--check"
+        ]
+      },
+      {
+        "id": "design",
+        "fromPath": true,
+        "run": [
+          "cargo",
+          "xtask",
+          "check"
+        ]
+      },
+      {
+        "id": "clippy",
+        "fromPath": true,
+        "run": [
+          "cargo",
+          "clippy",
+          "--workspace",
+          "--all-targets",
+          "--locked",
+          "--",
+          "-D",
+          "warnings"
+        ]
+      },
+      {
+        "id": "clippy-wasm",
+        "fromPath": true,
+        "run": [
+          "cargo",
+          "clippy",
+          "-p",
+          "vitals-ui",
+          "--target",
+          "wasm32-unknown-unknown",
+          "--locked",
+          "--",
+          "-D",
+          "warnings"
+        ]
+      },
+      {
+        "id": "test",
+        "fromPath": true,
+        "run": [
+          "cargo",
+          "test",
+          "--workspace",
+          "--locked"
+        ]
+      }
+    ]
+  },
+  "naming": "project",
+  "ci": {
+    "provider": "none"
+  },
+  "cyrillic": {
+    "allow": [
+      "crates/vitals-ui/src/texts.rs",
+      "src-tauri/src/tray.rs",
+      "crates/vitals-core/src/alerts/texts.rs"
+    ]
+  },
+  "canon": [
+    "**/.claude/rules/**",
+    "**/CLAUDE.md",
+    "**/kit.json",
+    "**/.claude/settings.json",
+    "Cargo.toml",
+    "clippy.toml",
+    "**/Trunk.toml"
+  ],
+  "forbid": [
+    {
+      "id": "skip",
+      "pattern": "[.](skip|todo)([.]each|If)?[(]",
+      "match": [
+        "**/*.{ts,tsx,js,mjs}"
+      ]
+    },
+    {
+      "id": "only",
+      "pattern": "[.]only([.]each)?[(]",
+      "match": [
+        "**/*.{ts,tsx,js,mjs}"
+      ]
+    },
+    {
+      "id": "eslint-disable",
+      "pattern": "eslint-disable",
+      "match": [
+        "**/*.{ts,tsx,js,mjs}"
+      ]
+    },
+    {
+      "id": "ts-ignore",
+      "pattern": "@ts-ignore",
+      "match": [
+        "**/*.{ts,tsx,js,mjs}"
+      ]
+    },
+    {
+      "id": "ts-expect-error",
+      "pattern": "@ts-expect-error",
+      "match": [
+        "**/*.{ts,tsx,js,mjs}"
+      ]
+    },
+    {
+      "id": "ts-nocheck",
+      "pattern": "@ts-nocheck",
+      "match": [
+        "**/*.{ts,tsx,js,mjs}"
+      ]
+    }
+  ],
+  "profiles": {
+    "default": {
+      "mcp": [
+        "playwright"
+      ],
+      "connectors": false,
+      "model": "opus",
+      "effort": "xhigh"
+    }
+  },
+  "design": {
+    "url": "https://claude.ai/artifact/B5FDZn6Jr89hesTRic1K8P"
+  },
+  "blueprint": {
+    "url": "https://claude.ai/artifact/K45LFY5W9ujdQ2cTeaPjsU",
+    "spec": "docs/design/board-spec.json"
+  },
+  "frozen": [
+    "**/*.test.*",
+    "**/*_spec.lua",
+    "**/test_*.py",
+    "**/*_test.py",
+    "**/*_test.go"
+  ]
+}
