@@ -1,5 +1,6 @@
 //! The overview screen: the first screen of the window, one tile per module. Each tile has its own resource, so a slow
-//! or failed command holds back only its tile. The sensors tile refetches every two seconds while the screen is open.
+//! or failed command holds back only its tile. The sensors tile reads the stored samples of the collector and reads
+//! them again every minute while the screen is open.
 //!
 //! The tiles are keyed and each one reads its own memo, so a refetch redraws the words of one tile and the links keep
 //! the focus.
@@ -11,7 +12,7 @@ use leptos_router::components::A;
 use serde::de::DeserializeOwned;
 use vitals_ipc::{
     DisksOverview, HealthOverview, HealthOverviewArgs, NetworkOverview, OptimizeOverview,
-    RunnersOverview, SensorsLive, StartupOverview, UpdatesStatus, command,
+    RunnersOverview, SensorPoint, SensorsHistoryArgs, StartupOverview, UpdatesStatus, command,
 };
 
 use super::icons::{Glyph, Icon, icon_of};
@@ -25,8 +26,15 @@ use crate::views::overview::{
     runners_tile, sensors_tile, startup_tile, updates_tile,
 };
 
-/// The live interval of the sensors screen
-const SENSORS_POLL: Duration = Duration::from_secs(2);
+/// How often the sensors tile reads the stored samples again; the collector adds one every five minutes. The tile never
+/// asks the live sampler: the overview stays open idle, and every live sample starts `nvidia-smi`
+/// (`docs/perf-baseline.md`).
+const SENSORS_REFRESH: Duration = Duration::from_secs(60);
+/// When the sensors tile reads once more after the screen opens: on a fresh start the collector writes its first
+/// sample about a second after the window shows
+const SENSORS_FIRST_REFRESH: Duration = Duration::from_secs(5);
+/// The hours of stored samples the sensors tile reads its latest one from
+const SENSORS_HOURS: u32 = 1;
 /// The days the errors tile counts
 const ERRORS_DAYS: u32 = 30;
 /// The volume the disks tile reads first
@@ -56,6 +64,23 @@ fn fetch<T: DeserializeOwned + 'static>(command: &'static str) -> Answer<T> {
     LocalResource::new(move || async move { ipc::call(command, &()).await })
 }
 
+/// The stored samples of the sensors, read again every minute while the screen is open
+fn stored_sensors() -> Answer<Vec<SensorPoint>> {
+    let sensors: Answer<Vec<SensorPoint>> = LocalResource::new(|| async {
+        let args = SensorsHistoryArgs {
+            hours: SENSORS_HOURS,
+        };
+        ipc::call(command::SENSORS_HISTORY, &args).await
+    });
+    if let Ok(refresh) = set_interval_with_handle(move || sensors.refetch(), SENSORS_REFRESH) {
+        on_cleanup(move || refresh.clear());
+    }
+    if let Ok(first) = set_timeout_with_handle(move || sensors.refetch(), SENSORS_FIRST_REFRESH) {
+        on_cleanup(move || first.clear());
+    }
+    sensors
+}
+
 /// The tile of a module in a screen, if the screen has one
 fn tile_of(screen: &OverviewView, module: Module) -> Option<TileView> {
     match screen {
@@ -80,16 +105,13 @@ pub fn OverviewPage() -> impl IntoView {
     });
     let disks: Answer<DisksOverview> = fetch(command::DISKS_OVERVIEW);
     let runners: Answer<RunnersOverview> = fetch(command::RUNNERS_OVERVIEW);
-    let sensors: Answer<SensorsLive> = fetch(command::SENSORS_LIVE);
+    let sensors = stored_sensors();
     let startup: Answer<StartupOverview> = fetch(command::STARTUP_OVERVIEW);
     let updates: Answer<UpdatesStatus> = fetch(command::UPDATES_STATUS);
     let network: Answer<NetworkOverview> = fetch(command::NETWORK_OVERVIEW);
     let optimize: Answer<OptimizeOverview> = fetch(command::OPTIMIZE_OVERVIEW);
     let present: Answer<bool> = fetch(command::RUNNERS_PRESENT);
 
-    if let Ok(poll) = set_interval_with_handle(move || sensors.refetch(), SENSORS_POLL) {
-        on_cleanup(move || poll.clear());
-    }
     let retry = move || {
         errors.refetch();
         disks.refetch();
@@ -115,7 +137,11 @@ pub fn OverviewPage() -> impl IntoView {
                     Module::Errors => errors_tile(read(errors.as_ref(), locale), locale),
                     Module::Disks => disks_tile(read(disks.as_ref(), locale), SYSTEM_DRIVE, locale),
                     Module::Runners => runners_tile(read(runners.as_ref(), locale), locale),
-                    Module::Sensors => sensors_tile(read(sensors.as_ref(), locale), locale),
+                    Module::Sensors => sensors_tile(
+                        read(sensors.as_ref(), locale).map(|points| points.map(Vec::as_slice)),
+                        chrono::Utc::now().timestamp(),
+                        locale,
+                    ),
                     Module::Startup => startup_tile(read(startup.as_ref(), locale), locale),
                     Module::Updates => updates_tile(read(updates.as_ref(), locale), locale),
                     Module::Network => network_tile(read(network.as_ref(), locale), locale),

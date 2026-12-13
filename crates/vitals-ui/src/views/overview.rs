@@ -6,7 +6,7 @@
 use vitals_ipc::ImpactLevel;
 use vitals_ipc::{
     DiskHealth, DisksOverview, DockerState, Focus, HealthOverview, NetworkOverview,
-    OptimizeOverview, RunnerStatus, RunnersOverview, SensorsLive, StartupOverview, TweakState,
+    OptimizeOverview, RunnerStatus, RunnersOverview, SensorPoint, StartupOverview, TweakState,
     UpdatesStatus, Volume,
 };
 
@@ -77,7 +77,7 @@ fn ready(reading: String, hint: String, tone: Option<Tone>, locale: Locale) -> T
 }
 
 /// The answer of a command, or the tile that stands for the lack of it.
-fn answered<'a, T>(answer: Option<Result<&'a T, &'static str>>) -> Result<&'a T, TileView> {
+fn answered<'a, T: ?Sized>(answer: Option<Result<&'a T, &'static str>>) -> Result<&'a T, TileView> {
     match answer {
         None => Err(TileView::Loading),
         Some(Err(message)) => Err(TileView::Error(message)),
@@ -215,34 +215,40 @@ pub fn runners_tile(
     ready(format!("{online}/{total}"), hint, tone, locale)
 }
 
-/// The processor temperature, or its load when the PC gives no temperature; the hint is the card or the memory.
+/// The age past which a stored sensor sample is no current reading: three collector samples, as the tray judges it
+pub const SENSORS_FRESH_SECONDS: i64 = 15 * 60;
+
+/// The processor temperature, or its load when the PC gives no temperature; the hint is the card or the memory. It
+/// reads the latest stored sample (oldest first) while it is fresh at `now`, Unix seconds.
 pub fn sensors_tile(
-    answer: Option<Result<&SensorsLive, &'static str>>,
+    answer: Option<Result<&[SensorPoint], &'static str>>,
+    now: i64,
     locale: Locale,
 ) -> TileView {
-    let live = match answered(answer) {
-        Ok(live) => live,
+    let points = match answered(answer) {
+        Ok(points) => points,
         Err(tile) => return tile,
     };
-    let Some(reading) = live.reading.as_ref() else {
+    let Some(latest) = points
+        .last()
+        .filter(|latest| now - latest.time <= SENSORS_FRESH_SECONDS)
+    else {
         return TileView::Empty;
     };
     let texts = &locale.texts().overview;
     let missing = locale.texts().common.missing;
-    let (value, tone) = match (reading.cpu.temp_c, reading.cpu.load_pct) {
+    let (value, tone) = match (latest.cpu_temp_c, latest.cpu_load_pct) {
         (Some(temp), _) => (celsius(temp), Some(cpu_tone(temp))),
         (None, Some(load)) => (percent(load), None),
         (None, None) => (missing.to_owned(), None),
     };
-    let hint = reading
-        .gpus
-        .first()
-        .and_then(|gpu| gpu.temp_c)
+    let hint = latest
+        .gpu_temp_c
         .map(|temp| (texts.sensors_gpu_hint)(&celsius(temp)))
         .or_else(|| {
-            reading
-                .ram_used_bytes
-                .map(|used| (texts.sensors_ram_hint)(&format::bytes(used, locale)))
+            latest
+                .ram_used_pct
+                .map(|used| (texts.sensors_ram_hint)(&percent(used)))
         })
         .unwrap_or_else(|| missing.to_owned());
     ready(value, hint, tone, locale)
@@ -393,10 +399,9 @@ mod tests {
     use std::path::PathBuf;
 
     use vitals_ipc::{
-        Adapter, Container, CpuReading, DayCounts, DayRow, GithubAccess, GpuReading, HardwareFacts,
-        HealthSummary, NetSample, PhysicalDisk, Probe, Rights, Runner, SensorReading,
-        SignatureState, StartupEntry, StartupImpact, StartupSource, TweakId, TweakRow,
-        UpdatesPhase, ValueChange,
+        Adapter, Container, DayCounts, DayRow, GithubAccess, HardwareFacts, HealthSummary,
+        NetSample, PhysicalDisk, Probe, Rights, Runner, SignatureState, StartupEntry,
+        StartupImpact, StartupSource, TweakId, TweakRow, UpdatesPhase, ValueChange,
     };
     use vitals_ipc::{CpuVendor, Effect};
 
@@ -621,87 +626,75 @@ mod tests {
         assert_eq!(tile(&view).hint, EN.texts().runners.docker_stopped);
     }
 
-    fn reading(cpu: CpuReading, gpus: Vec<GpuReading>, ram: Option<u64>) -> SensorsLive {
-        SensorsLive {
-            reading: Some(SensorReading {
-                time: 0,
-                cpu,
-                ram_used_bytes: ram,
-                ram_total_bytes: None,
-                gpus,
-                fans: Vec::new(),
-                has_lhm: true,
-            }),
-            points: Vec::new(),
-        }
-    }
-
-    fn cpu(temp_c: Option<f64>, load_pct: Option<f64>) -> CpuReading {
-        CpuReading {
-            name: None,
-            load_pct,
-            mhz: None,
-            base_mhz: None,
-            temp_c,
-            power_w: None,
-        }
-    }
-
-    fn gpu(temp_c: Option<f64>) -> GpuReading {
-        GpuReading {
-            name: "GPU".to_owned(),
-            temp_c,
-            load_pct: None,
-            power_w: None,
-            power_limit_w: None,
-            fan_pct: None,
-            core_mhz: None,
-            memory_mhz: None,
-            vram_used_mb: None,
-            vram_total_mb: None,
+    fn point(time: i64, cpu_temp_c: Option<f64>, cpu_load_pct: Option<f64>) -> SensorPoint {
+        SensorPoint {
+            time,
+            cpu_load_pct,
+            cpu_mhz: None,
+            ram_used_pct: None,
+            gpu_temp_c: None,
+            gpu_load_pct: None,
+            gpu_power_w: None,
+            cpu_temp_c,
         }
     }
 
     #[test]
-    fn the_sensors_tile_reads_the_temperature_with_the_tone_of_the_section() {
-        let live = reading(
-            cpu(Some(71.4), Some(30.0)),
-            vec![gpu(Some(55.0))],
-            Some(2 * GIB),
-        );
-        let view = sensors_tile(Some(Ok(&live)), EN);
+    fn the_sensors_tile_reads_the_latest_sample_with_the_tone_of_the_section() {
+        let older = point(100, Some(40.0), None);
+        let latest = SensorPoint {
+            gpu_temp_c: Some(55.0),
+            ram_used_pct: Some(41.0),
+            ..point(400, Some(71.4), Some(30.0))
+        };
+        let view = sensors_tile(Some(Ok(&[older, latest])), 400, EN);
         assert_eq!(tile(&view).reading, "71 °C");
         assert_eq!(tile(&view).hint, "GPU 55 °C");
         assert_eq!(tone_of(&view), Some(Tone::Ok));
-        let hot = reading(cpu(Some(85.0), None), Vec::new(), None);
-        assert_eq!(tone_of(&sensors_tile(Some(Ok(&hot)), EN)), Some(Tone::Warn));
-        let limit = reading(cpu(Some(95.0), None), Vec::new(), None);
+        let hot = [point(0, Some(85.0), None)];
         assert_eq!(
-            tone_of(&sensors_tile(Some(Ok(&limit)), EN)),
+            tone_of(&sensors_tile(Some(Ok(&hot)), 0, EN)),
+            Some(Tone::Warn)
+        );
+        let limit = [point(0, Some(95.0), None)];
+        assert_eq!(
+            tone_of(&sensors_tile(Some(Ok(&limit)), 0, EN)),
             Some(Tone::Danger)
         );
     }
 
     #[test]
     fn the_sensors_tile_reads_the_load_and_the_memory_without_a_temperature() {
-        let live = reading(cpu(None, Some(30.0)), vec![gpu(None)], Some(2 * GIB));
-        let view = sensors_tile(Some(Ok(&live)), EN);
+        let latest = SensorPoint {
+            ram_used_pct: Some(41.0),
+            ..point(0, None, Some(30.0))
+        };
+        let view = sensors_tile(Some(Ok(&[latest])), 0, EN);
         assert_eq!(tile(&view).reading, "30 %");
-        assert_eq!(tile(&view).hint, "RAM used 2.0 GB");
+        assert_eq!(tile(&view).hint, "RAM used 41 %");
         assert_eq!(tone_of(&view), None);
-        let nothing = reading(cpu(None, None), Vec::new(), None);
-        let view = sensors_tile(Some(Ok(&nothing)), EN);
+        let view = sensors_tile(Some(Ok(&[point(0, None, None)])), 0, EN);
         assert_eq!(tile(&view).reading, "—");
         assert_eq!(tile(&view).hint, "—");
     }
 
     #[test]
-    fn the_sensors_tile_is_empty_before_the_first_reading() {
-        let live = SensorsLive {
-            reading: None,
-            points: Vec::new(),
-        };
-        assert_eq!(sensors_tile(Some(Ok(&live)), EN), TileView::Empty);
+    fn the_sensors_tile_is_empty_before_the_first_sample() {
+        assert_eq!(sensors_tile(Some(Ok(&[])), 0, EN), TileView::Empty);
+    }
+
+    #[test]
+    fn the_sensors_tile_is_empty_when_the_latest_sample_is_stale() {
+        let sample = [point(1_000, Some(50.0), None)];
+        let fresh = 1_000 + SENSORS_FRESH_SECONDS;
+        assert_eq!(
+            tile(&sensors_tile(Some(Ok(&sample)), fresh, EN)).reading,
+            "50 °C"
+        );
+        assert_eq!(
+            sensors_tile(Some(Ok(&sample)), fresh + 1, EN),
+            TileView::Empty
+        );
     }
 
     fn entry(is_enabled: bool, level: Option<ImpactLevel>) -> StartupEntry {
@@ -896,7 +889,7 @@ mod tests {
         assert_eq!(errors_tile(None, EN), TileView::Loading);
         assert_eq!(disks_tile(None, "C", EN), TileView::Loading);
         assert_eq!(runners_tile(None, EN), TileView::Loading);
-        assert_eq!(sensors_tile(None, EN), TileView::Loading);
+        assert_eq!(sensors_tile(None, 0, EN), TileView::Loading);
         assert_eq!(startup_tile(None, EN), TileView::Loading);
         assert_eq!(updates_tile(None, EN), TileView::Loading);
         assert_eq!(network_tile(None, EN), TileView::Loading);
