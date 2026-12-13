@@ -305,7 +305,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
   - After: 1.6, 1.7
   - Check: `cargo test -p vitals-ui --locked`
   - Commit: `feat(ui): read the overview from the one command`
-- [ ] **1.9 Walk the phase 1 page and measure idle** (D6, D8)
+- [x] **1.9 Walk the phase 1 page and measure idle** (D6, D8)
   - Files: `docs/perf-baseline.md` — a section "Overview on one command, 2026-12-..": the `measure.ps1` table (start
     cold and median, private working set, idle CPU over 60 s) against 63 ms / 100.6 MB, and the line in "Cause and
     fix" that says the tile re-reads every 60 s now says it reads on open only

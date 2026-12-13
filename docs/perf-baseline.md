@@ -84,8 +84,9 @@ those short-lived children. A 10 s poll was tried and did not help (1172 vs 1297
 stops between asks. The local API on 8087 and `vitals.exe` itself cost about 0 ms. The same poll also caused the
 memory regression.
 
-**Fix.** The tile reads the latest stored sample through `sensors_history { hours: 1 }` and refreshes every 60 s (cpu
-temperature or load, gpu temperature, RAM). Live sampling is left to the Sensors page.
+**Fix.** The tile reads the latest stored sample (cpu temperature or load, gpu temperature, RAM), at first through
+`sensors_history { hours: 1 }` every 60 s; since the overview command (next section) it reads it once, when the page
+opens, inside `overview`. Live sampling is left to the Sensors page.
 
 **Method change in `scripts/measure.ps1`.** The panel is started suspended inside a Job Object, and the idle CPU comes
 from the job's accounting, so exited children such as `nvidia-smi` count. The default settle is now 320 s, not 300 s:
@@ -120,6 +121,29 @@ disagree with each other (main faster than base at settle 300 s, slower at 320 s
 base in both, so no start regression is left to chase. The 563 ms of the re-measure was mostly
 the collector tick plus the live poll. The collector tick, about 600 ms every 5 minutes, is the panel's own cost and
 stays; replacing `nvidia-smi` with NVML is on the roadmap (P5).
+
+## Overview on one command, 2026-12-13
+
+`feat/overview-page` at `3d810d5`: the Overview page makes one call, `overview`, on open and on Retry, with no timer;
+the nine calls and the 60 s sensors re-read are gone. Same machine, `cargo tauri build`, then `scripts/measure.ps1`
+with its defaults (5 starts, settle 320 s, CPU over 60 s), against the fix of the previous section.
+
+| What                            |              Fix |   Overview, one call |     Change |
+| ------------------------------- | ---------------: | -------------------: | ---------: |
+| Start, cold                     |           143 ms |               165 ms |     +22 ms |
+| Start, median of 5              |            56 ms |                49 ms |      −7 ms |
+| Idle private working set, all 7 |         100.6 MB |              96.7 MB |    −3.9 MB |
+| of it `vitals.exe`              |                — |              13.9 MB |            |
+| Idle CPU over 60 s, all 7       |  63 ms (0.004 %) |       0 ms (0.000 %) |     −63 ms |
+| `vitals.exe`                    |                — |          8 395 264 B |            |
+| NSIS installer                  |                — |          3 576 408 B |            |
+| window `.wasm`                  |                — |          1 750 405 B |            |
+
+Runs: 165 (cold), 49, 53, 49, 44 ms. Every number is within its budget (`cargo xtask budgets` green). The 0 ms is one
+quiet minute, as with base `30c9b6c` above, not a promise of zero; the point is that the open Overview adds nothing.
+
+In the dev panel, an invoke counter put in over CDP and the page entered from Settings: one `overview` and no other
+call in 120 s; Retry after a failed answer makes one more `overview`.
 
 ## Budgets
 
