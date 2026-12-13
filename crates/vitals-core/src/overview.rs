@@ -3,10 +3,13 @@
 //! Every function is pure: the command reads the sources and hands the values here, the window draws what comes back.
 
 use vitals_ipc::{
-    DayRow, DiskHealth, DisksPart, ErrorsPart, ImpactLevel, NetworkPart, OptimizePart, PartId,
-    Probe, RunnerCount, RunnersPart, SensorPoint, SensorsPart, StartupPart, Tone, TweakRow,
-    UpdatesPart, UpdatesStatus, Volume,
+    CPU_HOT_C, CPU_WARM_C, DayRow, DiskHealth, DisksPart, ErrorsPart, Focus, ImpactLevel,
+    NetworkPart, OptimizePart, PartId, Probe, RunnerCount, RunnersPart, SensorPoint, SensorsPart,
+    StartupPart, SystemVolume, Tone, TweakRow, TweakState, UpdatesPart, UpdatesPhase,
+    UpdatesStatus, Volume,
 };
+
+use crate::alerts::DISK_MIN_GB;
 
 /// The age past which a stored runner count or sensor sample is no current reading: three collector samples
 pub const FRESH_SECONDS: i64 = 900;
@@ -14,43 +17,147 @@ pub const FRESH_SECONDS: i64 = 900;
 /// The days the crash-like count looks back over, today included
 pub const CRASH_DAYS: u32 = 30;
 
+const GIB: u64 = 1024 * 1024 * 1024;
+
+/// A count that fits the wire type; a longer list is capped, never wrapped.
+fn count_of(len: usize) -> u32 {
+    u32::try_from(len).unwrap_or(u32::MAX)
+}
+
 /// A reading taken at `time` still counts at `now`, both Unix seconds.
 pub fn is_fresh(time: i64, now: i64) -> bool {
-    unimplemented!("overview: {time:?} {now:?}")
+    now.saturating_sub(time) <= FRESH_SECONDS
 }
 
 /// The crash streak and the crash-like events of the last [`CRASH_DAYS`] days.
+///
+/// `days` are the rows of that window: the caller reads them, this sums what they hold.
 pub fn errors_part(
     days_without_crash: Option<i64>,
     has_history: bool,
     days: &[DayRow],
 ) -> ErrorsPart {
-    unimplemented!("overview: {days_without_crash:?} {has_history:?} {days:?}")
+    let crash_like = days
+        .iter()
+        .map(|row| {
+            let counts = &row.counts;
+            counts
+                .crashes
+                .saturating_add(counts.bsod)
+                .saturating_add(counts.whea)
+                .saturating_add(counts.gpu_reset)
+                .saturating_add(counts.app_crashes)
+        })
+        .fold(0_u32, u32::saturating_add);
+    let tone = if !has_history {
+        None
+    } else if days_without_crash == Some(0) {
+        Some(Tone::Danger)
+    } else if crash_like > 0 {
+        Some(Tone::Warn)
+    } else {
+        Some(Tone::Ok)
+    };
+    ErrorsPart {
+        days_without_crash,
+        has_history,
+        crash_like,
+        tone,
+    }
+}
+
+/// The share of a volume in use, 0 to 100, rounded half up.
+fn used_pct(total: u64, free: u64) -> u8 {
+    if total == 0 {
+        return 0;
+    }
+    let used = u128::from(total.saturating_sub(free));
+    let total = u128::from(total);
+    let pct = ((used * 100 + total / 2) / total).min(100);
+    u8::try_from(pct).unwrap_or(100)
 }
 
 /// The system volume with its free space, and the tone of the drives and of the free space.
 pub fn disks_part(volumes: &[Volume], drives: &[DiskHealth], system_drive: &str) -> DisksPart {
-    unimplemented!("overview: {volumes:?} {drives:?} {system_drive:?}")
+    let chosen = volumes
+        .iter()
+        .find(|volume| volume.letter.eq_ignore_ascii_case(system_drive))
+        .or_else(|| volumes.first());
+    let volume = chosen.map(|volume| SystemVolume {
+        letter: volume.letter.clone(),
+        free_bytes: volume.free_bytes,
+        used_pct: used_pct(volume.total_bytes, volume.free_bytes),
+    });
+    let from_health = if drives.contains(&DiskHealth::Unhealthy) {
+        Some(Tone::Danger)
+    } else if drives.contains(&DiskHealth::Warning) {
+        Some(Tone::Warn)
+    } else if !drives.is_empty() && drives.iter().all(|health| *health == DiskHealth::Healthy) {
+        Some(Tone::Ok)
+    } else {
+        None
+    };
+    let is_low = chosen.is_some_and(|volume| volume.free_bytes < u64::from(DISK_MIN_GB) * GIB);
+    let tone = match from_health {
+        _ if chosen.is_none() => None,
+        Some(Tone::Danger) => Some(Tone::Danger),
+        _ if is_low => Some(Tone::Warn),
+        other => other,
+    };
+    DisksPart { volume, tone }
 }
 
 /// The runner count of the alerts check's cache, when it was written within [`FRESH_SECONDS`] of `now`.
 pub fn runners_seen(text: &str, now: i64) -> Option<RunnerCount> {
-    unimplemented!("overview: {text:?} {now:?}")
+    let seen: serde_json::Value = serde_json::from_str(text).ok()?;
+    let at = seen.get("at")?.as_i64()?;
+    let count = |key: &str| {
+        seen.get(key)?
+            .as_u64()
+            .and_then(|value| u32::try_from(value).ok())
+    };
+    is_fresh(at, now).then_some(RunnerCount {
+        online: count("online")?,
+        total: count("total")?,
+    })
 }
 
 /// The runners with the Docker state and their tone.
 pub fn runners_part(counted: Option<RunnerCount>, is_docker_running: bool) -> RunnersPart {
-    unimplemented!("overview: {counted:?} {is_docker_running:?}")
+    let tone = counted.and_then(|count| {
+        if count.total == 0 {
+            None
+        } else if count.online == count.total {
+            Some(Tone::Ok)
+        } else if count.online == 0 {
+            Some(Tone::Danger)
+        } else {
+            Some(Tone::Warn)
+        }
+    });
+    RunnersPart {
+        counted,
+        is_docker_running,
+        tone,
+    }
 }
 
 /// The latest sensor sample while it is fresh, with the tone of the processor temperature.
 pub fn sensors_part(latest: Option<SensorPoint>, now: i64) -> SensorsPart {
-    unimplemented!("overview: {latest:?} {now:?}")
+    let sample = latest.filter(|point| is_fresh(point.time, now));
+    let tone = sample.and_then(|point| point.cpu_temp_c).map(cpu_temp_tone);
+    SensorsPart { sample, tone }
 }
 
 /// The tone of a processor temperature in degrees Celsius.
 pub fn cpu_temp_tone(temp_c: f64) -> Tone {
-    unimplemented!("overview: {temp_c:?}")
+    if temp_c >= CPU_HOT_C {
+        Tone::Danger
+    } else if temp_c >= CPU_WARM_C {
+        Tone::Warn
+    } else {
+        Tone::Ok
+    }
 }
 
 /// What the overview needs of a startup program: whether it starts with Windows and how much it costs.
@@ -62,32 +169,95 @@ pub struct StartupWeight {
 
 /// The programs that start with Windows and how many of them weigh much.
 pub fn startup_part(weights: &[StartupWeight]) -> StartupPart {
-    unimplemented!("overview: {weights:?}")
+    let starting = weights.iter().filter(|weight| weight.is_enabled).count();
+    let heavy = weights
+        .iter()
+        .filter(|weight| weight.is_enabled && weight.level == Some(ImpactLevel::High))
+        .count();
+    let tone = if weights.is_empty() {
+        None
+    } else if heavy > 0 {
+        Some(Tone::Warn)
+    } else {
+        Some(Tone::Ok)
+    };
+    StartupPart {
+        listed: count_of(weights.len()),
+        starting: count_of(starting),
+        heavy: count_of(heavy),
+        tone,
+    }
 }
 
 /// The updates waiting and their tone: a pending update is something to do, never an attention.
 pub fn updates_part(status: &UpdatesStatus) -> UpdatesPart {
-    unimplemented!("overview: {status:?}")
+    let pending = status.packages.len();
+    let tone = if status.no_winget {
+        None
+    } else if pending > 0 {
+        Some(Tone::Todo)
+    } else if status.checked_at.is_some() {
+        Some(Tone::Ok)
+    } else {
+        None
+    };
+    UpdatesPart {
+        pending: count_of(pending),
+        is_busy: status.phase != UpdatesPhase::Idle,
+        checked_at: status.checked_at,
+        no_winget: status.no_winget,
+        tone,
+    }
 }
 
 /// The last probe of the internet and its tone.
 pub fn network_part(latest: Option<&Probe>) -> NetworkPart {
-    unimplemented!("overview: {latest:?}")
+    NetworkPart {
+        internet: latest.copied(),
+        tone: latest.map(probe_tone),
+    }
 }
 
 /// No reply is a problem, a lost packet is a warning, a clean burst is fine.
 pub fn probe_tone(probe: &Probe) -> Tone {
-    unimplemented!("overview: {probe:?}")
+    if probe.avg_ms.is_none() {
+        Tone::Danger
+    } else if probe.loss_pct > 0.0 {
+        Tone::Warn
+    } else {
+        Tone::Ok
+    }
 }
 
 /// The base settings still to apply, those that hold, and those on offer.
 pub fn optimize_part(rows: &[TweakRow]) -> OptimizePart {
-    unimplemented!("overview: {rows:?}")
+    let offered_rows = || {
+        rows.iter()
+            .filter(|row| row.focus == Focus::Base && row.unmet.is_none())
+    };
+    let todo = offered_rows()
+        .filter(|row| row.is_default && row.state == TweakState::Todo)
+        .count();
+    let held = offered_rows()
+        .filter(|row| row.state == TweakState::Done)
+        .count();
+    OptimizePart {
+        todo: count_of(todo),
+        held: count_of(held),
+        offered: count_of(offered_rows().count()),
+        tone: Some(if todo > 0 { Tone::Todo } else { Tone::Ok }),
+    }
 }
 
 /// The parts that need attention: warnings and dangers, the dangers first, each in the given order.
 pub fn attention_of(tones: &[(PartId, Option<Tone>)]) -> Vec<PartId> {
-    unimplemented!("overview: {tones:?}")
+    let of_tone = |wanted: Tone| {
+        tones
+            .iter()
+            .filter(move |(_, tone)| *tone == Some(wanted))
+            .map(|(part, _)| *part)
+    };
+    of_tone(Tone::Danger).chain(of_tone(Tone::Warn)).collect()
 }
 
 #[cfg(test)]

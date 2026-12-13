@@ -214,7 +214,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
   - After: 1.1
   - Check: `cargo test -p vitals-core --locked overview`
   - Commit: `test(core): pin the overview tones and attention`
-- [ ] **1.3 Compute the overview tones in the core** (D2, D3, D4)
+- [x] **1.3 Compute the overview tones in the core** (D2, D3, D4)
   - Files: `crates/vitals-core/src/overview.rs` — the bodies of 1.2: the bars from `vitals_ipc::CPU_WARM_C` and
     `CPU_HOT_C`; `runners_seen` reads the JSON `alert_check` writes (`online`, `total`, `at`) with `serde_json`,
     without `unwrap`; no new threshold
