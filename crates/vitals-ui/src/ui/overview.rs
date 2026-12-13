@@ -30,6 +30,9 @@ use crate::views::overview::{
 /// asks the live sampler: the overview stays open idle, and every live sample starts `nvidia-smi`
 /// (`docs/perf-baseline.md`).
 const SENSORS_REFRESH: Duration = Duration::from_secs(60);
+/// When the sensors tile reads once more after the screen opens: on a fresh start the collector writes its first
+/// sample about a second after the window shows
+const SENSORS_FIRST_REFRESH: Duration = Duration::from_secs(5);
 /// The hours of stored samples the sensors tile reads its latest one from
 const SENSORS_HOURS: u32 = 1;
 /// The days the errors tile counts
@@ -71,6 +74,9 @@ fn stored_sensors() -> Answer<Vec<SensorPoint>> {
     });
     if let Ok(refresh) = set_interval_with_handle(move || sensors.refetch(), SENSORS_REFRESH) {
         on_cleanup(move || refresh.clear());
+    }
+    if let Ok(first) = set_timeout_with_handle(move || sensors.refetch(), SENSORS_FIRST_REFRESH) {
+        on_cleanup(move || first.clear());
     }
     sensors
 }
@@ -133,6 +139,7 @@ pub fn OverviewPage() -> impl IntoView {
                     Module::Runners => runners_tile(read(runners.as_ref(), locale), locale),
                     Module::Sensors => sensors_tile(
                         read(sensors.as_ref(), locale).map(|points| points.map(Vec::as_slice)),
+                        chrono::Utc::now().timestamp(),
                         locale,
                     ),
                     Module::Startup => startup_tile(read(startup.as_ref(), locale), locale),

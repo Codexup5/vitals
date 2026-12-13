@@ -215,18 +215,24 @@ pub fn runners_tile(
     ready(format!("{online}/{total}"), hint, tone, locale)
 }
 
+/// The age past which a stored sensor sample is no current reading: three collector samples, as the tray judges it
+pub const SENSORS_FRESH_SECONDS: i64 = 15 * 60;
+
 /// The processor temperature, or its load when the PC gives no temperature; the hint is the card or the memory. It
-/// reads the latest stored sample of the collector (oldest first), never the live sampler: the overview stays open
-/// idle, and every live sample starts `nvidia-smi` (`docs/perf-baseline.md`).
+/// reads the latest stored sample (oldest first) while it is fresh at `now`, Unix seconds.
 pub fn sensors_tile(
     answer: Option<Result<&[SensorPoint], &'static str>>,
+    now: i64,
     locale: Locale,
 ) -> TileView {
     let points = match answered(answer) {
         Ok(points) => points,
         Err(tile) => return tile,
     };
-    let Some(latest) = points.last() else {
+    let Some(latest) = points
+        .last()
+        .filter(|latest| now - latest.time <= SENSORS_FRESH_SECONDS)
+    else {
         return TileView::Empty;
     };
     let texts = &locale.texts().overview;
@@ -641,15 +647,18 @@ mod tests {
             ram_used_pct: Some(41.0),
             ..point(400, Some(71.4), Some(30.0))
         };
-        let view = sensors_tile(Some(Ok(&[older, latest])), EN);
+        let view = sensors_tile(Some(Ok(&[older, latest])), 400, EN);
         assert_eq!(tile(&view).reading, "71 °C");
         assert_eq!(tile(&view).hint, "GPU 55 °C");
         assert_eq!(tone_of(&view), Some(Tone::Ok));
         let hot = [point(0, Some(85.0), None)];
-        assert_eq!(tone_of(&sensors_tile(Some(Ok(&hot)), EN)), Some(Tone::Warn));
+        assert_eq!(
+            tone_of(&sensors_tile(Some(Ok(&hot)), 0, EN)),
+            Some(Tone::Warn)
+        );
         let limit = [point(0, Some(95.0), None)];
         assert_eq!(
-            tone_of(&sensors_tile(Some(Ok(&limit)), EN)),
+            tone_of(&sensors_tile(Some(Ok(&limit)), 0, EN)),
             Some(Tone::Danger)
         );
     }
@@ -660,18 +669,32 @@ mod tests {
             ram_used_pct: Some(41.0),
             ..point(0, None, Some(30.0))
         };
-        let view = sensors_tile(Some(Ok(&[latest])), EN);
+        let view = sensors_tile(Some(Ok(&[latest])), 0, EN);
         assert_eq!(tile(&view).reading, "30 %");
         assert_eq!(tile(&view).hint, "RAM used 41 %");
         assert_eq!(tone_of(&view), None);
-        let view = sensors_tile(Some(Ok(&[point(0, None, None)])), EN);
+        let view = sensors_tile(Some(Ok(&[point(0, None, None)])), 0, EN);
         assert_eq!(tile(&view).reading, "—");
         assert_eq!(tile(&view).hint, "—");
     }
 
     #[test]
     fn the_sensors_tile_is_empty_before_the_first_sample() {
-        assert_eq!(sensors_tile(Some(Ok(&[])), EN), TileView::Empty);
+        assert_eq!(sensors_tile(Some(Ok(&[])), 0, EN), TileView::Empty);
+    }
+
+    #[test]
+    fn the_sensors_tile_is_empty_when_the_latest_sample_is_stale() {
+        let sample = [point(1_000, Some(50.0), None)];
+        let fresh = 1_000 + SENSORS_FRESH_SECONDS;
+        assert_eq!(
+            tile(&sensors_tile(Some(Ok(&sample)), fresh, EN)).reading,
+            "50 °C"
+        );
+        assert_eq!(
+            sensors_tile(Some(Ok(&sample)), fresh + 1, EN),
+            TileView::Empty
+        );
     }
 
     fn entry(is_enabled: bool, level: Option<ImpactLevel>) -> StartupEntry {
@@ -866,7 +889,7 @@ mod tests {
         assert_eq!(errors_tile(None, EN), TileView::Loading);
         assert_eq!(disks_tile(None, "C", EN), TileView::Loading);
         assert_eq!(runners_tile(None, EN), TileView::Loading);
-        assert_eq!(sensors_tile(None, EN), TileView::Loading);
+        assert_eq!(sensors_tile(None, 0, EN), TileView::Loading);
         assert_eq!(startup_tile(None, EN), TileView::Loading);
         assert_eq!(updates_tile(None, EN), TileView::Loading);
         assert_eq!(network_tile(None, EN), TileView::Loading);
