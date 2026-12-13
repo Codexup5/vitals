@@ -72,7 +72,53 @@ Same machine, `chore/cleanup` at `1e86317` (main after C2), cold `cargo tauri bu
 
 Runs: 325 (cold), 186, 86, 184, 159 ms. Every number is within its budget, but three are regressions to look into, not
 fixed here: the idle CPU (0.001 % → 0.039 % of 24 cores, 35 times the baseline), the idle private working set (0.3 MB
-under the 120 MB budget) and the median start (+32 %). The cause is not established.
+under the 120 MB budget) and the median start (+32 %). The cause is not established. *Resolved: see the next
+section.*
+
+## Cause and fix, 2026-12-13
+
+**Cause.** UI-1 made Overview the first screen, and its sensors tile asked `sensors_live` every 2 s. Each ask keeps the
+core's live sampler running for 15 s more (`IDLE` in `vitals_core::sensors`), so it never stopped, and every live
+sample starts `nvidia-smi.exe`, about 32 ms of CPU each. The old method snapshot the process tree once and never saw
+those short-lived children. A 10 s poll was tried and did not help (1172 vs 1297 ms over 60 s): the sampler still never
+stops between asks. The local API on 8087 and `vitals.exe` itself cost about 0 ms. The same poll also caused the
+memory regression.
+
+**Fix.** The tile reads the latest stored sample through `sensors_history { hours: 1 }` and refreshes every 60 s (cpu
+temperature or load, gpu temperature, RAM). Live sampling is left to the Sensors page.
+
+**Method change in `scripts/measure.ps1`.** The panel is started suspended inside a Job Object, and the idle CPU comes
+from the job's accounting, so exited children such as `nvidia-smi` count. The default settle is now 320 s, not 300 s:
+the collector samples every 5 minutes (~600 ms of CPU, about 301 s after start), and a 300 s window caught that tick
+or missed it by a second.
+
+Release builds of the same tree, base `30c9b6c`, main before the fix, the fix. With settle 300 s (the window includes
+the collector tick):
+
+| Build        | Start median | Private working set |        Idle CPU over 60 s |
+| ------------ | -----------: | ------------------: | ------------------------: |
+| base 30c9b6c |        82 ms |            102.3 MB |                    641 ms |
+| main         |        50 ms |   120.4 MB (over)   | 1609 ms (0.112 %, over)   |
+| fix          |        51 ms |            102.3 MB |                    891 ms |
+
+With the new default, settle 320 s (no collector tick in the window):
+
+| Build        | Start cold | Start median | Private working set |       Idle CPU over 60 s |
+| ------------ | ---------: | -----------: | ------------------: | -----------------------: |
+| base 30c9b6c |     125 ms |        49 ms |            101.7 MB |                     0 ms |
+| main         |     283 ms |       102 ms |   120.2 MB (over)   | 1516 ms (0.105 %, over)  |
+| fix          |     143 ms |        56 ms |            100.6 MB |     63 ms (0.004 %)      |
+
+A window at 60–120 s, no tick: base 47 and 78 ms, fix 109 and 78 ms. The exact 0 ms of base above is one quiet
+minute, not its typical cost.
+
+In the running panel the fix starts no process in 60 s on Overview; the Sensors page still starts processes, `nvidia-smi`
+among them (18 in 20 s), so live sampling works there.
+
+Conclusions: the memory and CPU regressions came from the live poll, and the fix is back to the baseline. There is no
+start regression: the 184 ms median of the re-measure was load on the machine. The 563 ms of the re-measure was mostly
+the collector tick plus the live poll. The collector tick, about 600 ms every 5 minutes, is the panel's own cost and
+stays; replacing `nvidia-smi` with NVML is on the roadmap (P5).
 
 ## Budgets
 
