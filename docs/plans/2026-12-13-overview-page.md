@@ -233,7 +233,7 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
   - After: 1.3
   - Check: `cargo test -p vitals-core --locked startup`
   - Commit: `feat(win): read startup weights and Docker state cheaply`
-- [ ] **1.5 Pin the overview command, its permission and its wire shape** (D1, D7)
+- [x] **1.5 Pin the overview command, its permission and its wire shape** (D1, D7)
   - Files: `src-tauri/tests/capabilities.rs` — `allow-overview` added to the expected set;
     `crates/vitals-ipc/tests/contract_paths.rs` — `(command::OVERVIEW, "overview")` in `PINNED` (49), `Overview`
     imported from the crate root (`type_ends_with`), and in `shared_values_keep_their_numbers` `CPU_WARM_C` 85.0,

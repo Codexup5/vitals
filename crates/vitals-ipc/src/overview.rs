@@ -187,3 +187,73 @@ pub struct OptimizePart {
     /// `None`: nothing to judge
     pub tone: Option<Tone>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shell::CommandErrorKind;
+
+    #[test]
+    fn is_attention() {
+        assert!(!Tone::Ok.is_attention());
+        assert!(!Tone::Todo.is_attention());
+        assert!(Tone::Warn.is_attention());
+        assert!(Tone::Danger.is_attention());
+    }
+
+    fn fixture() -> Overview {
+        Overview {
+            errors: Err(CommandErrorBody {
+                kind: CommandErrorKind::Storage,
+                message: "locked".to_owned(),
+            }),
+            disks: Ok(DisksPart {
+                volume: Some(SystemVolume {
+                    letter: "C".to_owned(),
+                    free_bytes: 250,
+                    used_pct: 75,
+                }),
+                tone: Some(Tone::Ok),
+            }),
+            runners: None,
+            sensors: Ok(SensorsPart {
+                sample: None,
+                tone: None,
+            }),
+            startup: Ok(StartupPart {
+                listed: 3,
+                starting: 2,
+                heavy: 1,
+                tone: Some(Tone::Warn),
+            }),
+            updates: Ok(UpdatesPart {
+                pending: 0,
+                is_busy: false,
+                checked_at: None,
+                no_winget: true,
+                tone: None,
+            }),
+            network: Ok(NetworkPart {
+                internet: None,
+                tone: None,
+            }),
+            optimize: Ok(OptimizePart {
+                todo: 2,
+                held: 1,
+                offered: 3,
+                tone: Some(Tone::Todo),
+            }),
+            attention: vec![PartId::Startup],
+        }
+    }
+
+    const JSON: &str = r#"{"errors":{"Err":{"kind":"storage","message":"locked"}},"disks":{"Ok":{"volume":{"letter":"C","freeBytes":250,"usedPct":75},"tone":"ok"}},"runners":null,"sensors":{"Ok":{"sample":null,"tone":null}},"startup":{"Ok":{"listed":3,"starting":2,"heavy":1,"tone":"warn"}},"updates":{"Ok":{"pending":0,"isBusy":false,"checkedAt":null,"noWinget":true,"tone":null}},"network":{"Ok":{"internet":null,"tone":null}},"optimize":{"Ok":{"todo":2,"held":1,"offered":3,"tone":"todo"}},"attention":["startup"]}"#;
+
+    #[test]
+    fn overview_serializes_exactly_and_reads_back() {
+        let overview = fixture();
+        assert_eq!(serde_json::to_string(&overview).unwrap(), JSON);
+        let back: Overview = serde_json::from_str(JSON).unwrap();
+        assert_eq!(back, overview);
+    }
+}
