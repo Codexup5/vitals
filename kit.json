@@ -184,7 +184,8 @@
         "language": "rust",
         "pm": "cargo",
         "formatter": "rustfmt",
-        "ui": "leptos"
+        "ui": "leptos",
+        "tests": "logic"
       }
     ]
   }
