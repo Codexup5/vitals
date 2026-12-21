@@ -1,15 +1,13 @@
 {
-  "format": 3,
-  "kit": "1.18.0",
+  "format": 4,
+  "kit": "2.1.2",
   "template": "any",
   "packs": {},
   "reference": false,
   "ci": "none",
   "files": {
-    ".claude/rules/kit.md": "42497fe3b50ac49411bf7c45df870862292042eea22e0fddf1cfd953248849c0",
-    "kit.json": "73544ca005172de1745cbd90d6b3e87e4572a6cf1ffc80c2d3411473ff0836f0"
+    ".claude/rules/kit.md": "9d222cd9e0a06128db96c071b82fac00ec26390b158a773f2a1332ede12fc642"
   },
   "seeds": {},
-  "sections": {},
   "scripts": {}
 }

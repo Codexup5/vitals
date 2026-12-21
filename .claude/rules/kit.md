@@ -1,6 +1,6 @@
 # Kit process
 
-The kit writes this file and create-kit update replaces it while it is untouched.
+The kit writes this file and kit-update replaces it while it is untouched.
 
 ## Task → skill
 
@@ -17,8 +17,6 @@ The kit writes this file and create-kit update replaces it while it is untouched
 | Worktree branch: start, finish  | `kit:branch`                         |
 | Commit                          | `kit:commit`                         |
 | Dockerfile, compose, image      | `kit:docker`                         |
-| Publish or refresh the page     | `kit:blueprint`                      |
-| Choose design variants          | `kit:configurator`                   |
 | Roll kit onto a live project    | `kit:adopt`                          |
 
 ## Agents and models
@@ -38,16 +36,16 @@ nor a kit mode.
 - **Before code — the intake, then `grill-me`**: restate the task in `.claude/logs/intake/<session>.md` (Request, Files,
   Check); edits and writing commands wait for the user's yes in any mode. `grill-me`: one file — no questions; a new
   abstraction, 5+ files, a canon deviation — questions with options and a recommendation.
-- **Kit mode**: `canon` by default; `fast`: no questioning, post-edit runs prettier only; `strict`: questioning one
+- **Kit mode**: `canon` by default; `fast`: no questioning, post-edit runs the formatter only; `strict`: questioning one
   level deeper, Stop adds related tests; `explore`: a prototype, no questioning, Stop reports without blocking; `max`:
   as canon, every agent on xhigh (`kit-config models --mode max`).
 - **Tests mode**: `tests` of `kit.json`: `on` for an existing project, `risk` for a new one. Under `risk` a plan step
   that touches a `testsRequired` file or is critical gets a test step first; under `on` and `risk` the oracle and
   mutation run in `strict` only; `later` and `off` turn the test gates and the oracle off (`later` leaves a test-lane
   card per feature); existing tests keep running.
-- Only the user changes a mode: `! kit-config mode <mode>` or `! kit-config tests <mode>` at the computer, or the
-  exact message `kit: <mode>` or `kit: tests <mode>`; an agent's Bash call is denied, a Bash change rolled back; never
-  switch one yourself, not even on a red gate. "Done" in any mode — by the last item.
+- Only the user changes a mode: `! kit-config mode <mode>` or `! kit-config tests <mode>` at the computer, the exact
+  message `kit: <mode>` or `kit: tests <mode>`, or a `/kit:start` button; an agent's switch is denied or rolled back;
+  never do it yourself, even on a red gate. "Done" in any mode — by the last item.
 - **Language**: `language` of `~/.claude/kit/settings.json`, `en` by default; `ru` puts the AskUserQuestion dialogs and
   each turn's final message in Russian, the rest English; `kit-config language <en|ru>` or the exact message
   `kit: language <en|ru>`; not a gate.
@@ -64,7 +62,8 @@ nor a kit mode.
 
 The kit runs these checks itself: do not run them again by hand or in an agent, fix what they report.
 
-- Stop (end of every answer): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo xtask check`
-- Step (every /kit:ship step): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings`, `cargo xtask check`, `cargo test --workspace --locked`
+- Edit (after every edit): `rustfmt --edition 2024 {file}`
+- Stop (end of every answer): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo xtask check`, `kit-debt check csp -- kit-csp check --format json`
+- Step (every /kit:ship step): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings`, `cargo xtask check`, `cargo test --workspace --locked`, `kit-debt check csp -- kit-csp check --format json`
 - Verify (kit-verify): `cargo fmt --all -- --check`, `cargo xtask check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings`, `cargo test --workspace --locked`
-- Forbidden in added lines: ignore
+- Forbidden in added lines: ignore, rust-ignore

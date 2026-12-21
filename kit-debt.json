@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "tools": {
+    "csp": {},
+    "tests": {
+      "crates/vitals-ui/src/texts.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/chart.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/disks.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/errors.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/layout.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/network.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/optimize.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/overview.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/runners.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/sensors.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/startup.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/updates.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-ui/src/ui/widgets.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/disks.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/elevated/mod.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/elevated/windows.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/events.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/network/mod.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/sensors.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/services/mod.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/shell.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/startup/mod.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/system.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/trust.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/updates/mod.rs": {
+        "tests/uncovered": 1
+      },
+      "crates/vitals-win/src/updates/winget.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/alert_check.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/alerts.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/disks.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/mod.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/network.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/optimize.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/overview.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/runners.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/sensors.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/startup.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/commands/updates.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/lib.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/logging.rs": {
+        "tests/uncovered": 1
+      },
+      "src-tauri/src/mcp/tools.rs": {
+        "tests/uncovered": 1
+      }
+    }
+  }
+}

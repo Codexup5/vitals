@@ -11,7 +11,9 @@
   },
   "enabledPlugins": {
     "kit@kit": true,
-    "relay@kit": true
+    "relay@kit": true,
+    "board@kit": true,
+    "configurator@kit": true
   },
   "permissions": {
     "allow": [
@@ -70,7 +72,10 @@
       "Bash(cargo xtask *)",
       "Bash(cargo check*)",
       "Bash(cargo build*)",
-      "Bash(trunk build*)"
+      "Bash(trunk build*)",
+      "Bash(kit-verify --delta)",
+      "Bash(kit-update --dry-run)",
+      "Bash(kit-update adopt --dry-run)"
     ],
     "deny": [
       "PowerShell",
