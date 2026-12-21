@@ -99,6 +99,9 @@
       "src-tauri/src/commands/optimize.rs": {
         "tests/uncovered": 1
       },
+      "src-tauri/src/commands/overview.rs": {
+        "tests/uncovered": 1
+      },
       "src-tauri/src/commands/runners.rs": {
         "tests/uncovered": 1
       },
