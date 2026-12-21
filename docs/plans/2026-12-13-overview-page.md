@@ -119,7 +119,8 @@ alone, and its Acceptance is checked without phase 2.
   the answered parts in module order, and the window draws the list it gets. Phase 1 already carries it, so phase 2
   only draws it. The owner placed the tone and attention logic in the core, so the UI does not count.
 - **D4 Sources: caches, cheap reads, in parallel.** The command (`#[tauri::command(async)]`) gathers each part on its
-  own thread of `std::thread::scope`; a thread that dies becomes `Err` with kind `io` for that part only. Each thread
+  own thread of `std::thread::scope`; a thread that dies becomes `Err` with kind `io` for that part only (a panic
+  only in a debug build: the release aborts, `panic = "abort"`). The drives have 10 s, then their part is `Err`. Each thread
   opens its own `Storage`, as every command does. The sources:
   - errors: `collector::summary_from` plus `days_between` and `first_day`.
   - disks: `vitals_win::disks::volumes()` and `physical_disks()`, WMI, as the tile does today. This is the one source
@@ -391,6 +392,8 @@ tones and the attention list.
   `window.__TAURI__`; failing that, a local edit of the `invoke` shim of `ipc.rs` for the walk only, never committed.
 - Risk: `cargo test -p vitals` needs `crates/vitals-ui/dist` (`docs/known-issues.md`): `trunk build` in
   `crates/vitals-ui` first on a fresh checkout.
+- Risk, for phase 2: `physical_disks()` answers an empty list when WMI fails, so the disks part is `Ok` with no tone. The
+  verdict must not say "all OK" while a part has no tone for a reason it cannot name: 2.1 pins that case.
 - Risk: with the timer gone, a cold start may open on an empty sensors tile. The collector writes its first sample
   about a second after the window shows, and the old 5 s re-read is gone. Retry shows the sample in phase 1, and
   Refresh does in phase 2.

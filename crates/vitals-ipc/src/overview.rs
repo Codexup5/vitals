@@ -66,7 +66,7 @@ pub struct Overview {
     pub updates: Part<UpdatesPart>,
     pub network: Part<NetworkPart>,
     pub optimize: Part<OptimizePart>,
-    /// The parts whose tone is a warning or a danger, in the order of [`PartId`]
+    /// The parts whose tone is a warning or a danger: the dangers first, each in the order of [`PartId`]
     pub attention: Vec<PartId>,
 }
 
@@ -180,7 +180,7 @@ pub struct NetworkPart {
 pub struct OptimizePart {
     /// Tweaks still to apply
     pub todo: u32,
-    /// Tweaks the owner chose to keep
+    /// Base settings already in place
     pub held: u32,
     /// Tweaks the screen offers in all
     pub offered: u32,

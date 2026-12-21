@@ -25,7 +25,6 @@ pub struct TileReady {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TileView {
-    Loading,
     Error(&'static str),
     Empty,
     Ready(TileReady),
@@ -105,10 +104,9 @@ fn runners_tile(part: &RunnersPart, locale: Locale) -> TileView {
     let texts = &locale.texts().overview;
     let missing = locale.texts().common.missing;
     let hint = match (part.counted, part.is_docker_running) {
+        (_, false) => texts.runners_docker_off,
         (Some(_), true) => texts.runners_docker_on,
         (None, true) => texts.runners_not_checked,
-        (None, false) => texts.runners_docker_off,
-        (Some(_), false) => missing,
     };
     ready(
         part.counted.map_or_else(

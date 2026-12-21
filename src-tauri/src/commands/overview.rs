@@ -3,7 +3,9 @@
 //! Each part is its own `Result`, so one failing source leaves the rest shown. The tones and the attention list come
 //! from `vitals_core::overview`; nothing here judges a value.
 
+use std::sync::mpsc;
 use std::thread::ScopedJoinHandle;
+use std::time::Duration;
 
 use chrono::{Days, Local, Utc};
 use tauri::State;
@@ -11,13 +13,15 @@ use vitals_core::alerts::RUNNERS_KEY;
 use vitals_core::overview::{self, CRASH_DAYS};
 use vitals_ipc::{
     CommandErrorBody, CommandErrorKind, DisksPart, ErrorsPart, NetworkPart, OptimizePart, Overview,
-    Part, PartId, RunnersPart, SensorsPart, StartupPart, Tone, UpdatesPart,
+    Part, RunnersPart, SensorsPart, StartupPart, UpdatesPart,
 };
 
 use super::{AppState, CommandError, open};
 use crate::collector;
 
 const DAY_SECONDS: i64 = 24 * 60 * 60;
+/// Under the 15 s after which the window gives up on the whole answer
+const DISKS_DEADLINE: Duration = Duration::from_secs(10);
 
 /// The answer of a part whose thread ended without one.
 fn stopped(part: &str) -> CommandErrorBody {
@@ -27,21 +31,12 @@ fn stopped(part: &str) -> CommandErrorBody {
     }
 }
 
-/// The part a thread read, or the reason it has none.
+/// The part a thread read, or the reason it has none. A panic reaches this only in a debug build: the release aborts.
 fn joined<T>(handle: ScopedJoinHandle<'_, Result<T, CommandError>>, part: &str) -> Part<T> {
     match handle.join() {
         Ok(read) => read.map_err(|error| CommandErrorBody::from(&error)),
         Err(_) => Err(stopped(part)),
     }
-}
-
-/// The part of the attention list for one answered part: nothing for a part that failed.
-fn tone_of<T>(
-    id: PartId,
-    part: &Part<T>,
-    tone: impl Fn(&T) -> Option<Tone>,
-) -> Option<(PartId, Option<Tone>)> {
-    part.as_ref().ok().map(|part| (id, tone(part)))
 }
 
 fn errors_of(state: &AppState) -> Result<ErrorsPart, CommandError> {
@@ -58,6 +53,21 @@ fn errors_of(state: &AppState) -> Result<ErrorsPart, CommandError> {
         has_history,
         &days,
     ))
+}
+
+/// The drives, or an error once [`DISKS_DEADLINE`] is over: a failing drive can hold its WMI query for long, and the
+/// other parts do not wait for it. The thread is left to end on its own.
+fn disks_in_time() -> Result<DisksPart, CommandError> {
+    let (sender, receiver) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("overview-disks".to_owned())
+        .spawn(move || {
+            // Nobody waits any more once the deadline is over
+            let _ = sender.send(disks_of());
+        })?;
+    receiver
+        .recv_timeout(DISKS_DEADLINE)
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::TimedOut, error).into())
 }
 
 fn disks_of() -> DisksPart {
@@ -137,7 +147,7 @@ pub fn overview(state: State<'_, AppState>) -> Overview {
     let now = Utc::now().timestamp();
     std::thread::scope(|scope| {
         let errors = scope.spawn(|| errors_of(state));
-        let disks = scope.spawn(|| Ok(disks_of()));
+        let disks = scope.spawn(disks_in_time);
         let runners = scope.spawn(|| runners_of(state, now));
         let sensors = scope.spawn(|| sensors_of(state, now));
         let startup = scope.spawn(|| Ok(startup_of()));
@@ -152,22 +162,7 @@ pub fn overview(state: State<'_, AppState>) -> Overview {
         let updates: Part<UpdatesPart> = joined(updates, "updates");
         let network = joined(network, "network");
         let optimize = joined(optimize, "optimize");
-        let tones: Vec<_> = [
-            tone_of(PartId::Errors, &errors, |part| part.tone),
-            tone_of(PartId::Disks, &disks, |part| part.tone),
-            runners
-                .as_ref()
-                .and_then(|part| tone_of(PartId::Runners, part, |part| part.tone)),
-            tone_of(PartId::Sensors, &sensors, |part| part.tone),
-            tone_of(PartId::Startup, &startup, |part| part.tone),
-            tone_of(PartId::Updates, &updates, |part| part.tone),
-            tone_of(PartId::Network, &network, |part| part.tone),
-            tone_of(PartId::Optimize, &optimize, |part| part.tone),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        Overview {
+        overview::with_attention(Overview {
             errors,
             disks,
             runners,
@@ -176,7 +171,7 @@ pub fn overview(state: State<'_, AppState>) -> Overview {
             updates,
             network,
             optimize,
-            attention: overview::attention_of(&tones),
-        }
+            attention: Vec::new(),
+        })
     })
 }

@@ -8,6 +8,7 @@ use vitals_core::alerts::{
     AlertTexts, AlertsError, RUNNERS_KEY, Runners, STATE_KEY, append_log, computer_name, deliver,
     evaluate, is_sending, read_state, texts,
 };
+use vitals_core::overview::count_runners;
 use vitals_store::{Storage, StorageError};
 use vitals_win::alerts as windows;
 
@@ -97,12 +98,11 @@ fn watch_runners() -> (Runners, Option<(u32, u32)>) {
         .filter(|runner| runner.status == Some(RunnerStatus::Offline))
         .map(|runner| runner.name.clone())
         .collect();
-    let total = u32::try_from(overview.runners.len()).unwrap_or(u32::MAX);
-    let online = total.saturating_sub(u32::try_from(offline.len()).unwrap_or(u32::MAX));
+    let count = count_runners(overview.runners.iter().map(|runner| runner.status));
     let runners = if offline.is_empty() {
         Runners::Online
     } else {
         Runners::Offline(offline)
     };
-    (runners, Some((online, total)))
+    (runners, Some((count.online, count.total)))
 }

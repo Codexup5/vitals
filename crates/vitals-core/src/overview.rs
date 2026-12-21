@@ -4,9 +4,9 @@
 
 use vitals_ipc::{
     CPU_HOT_C, CPU_WARM_C, DayRow, DiskHealth, DisksPart, ErrorsPart, Focus, ImpactLevel,
-    NetworkPart, OptimizePart, PartId, Probe, RunnerCount, RunnersPart, SensorPoint, SensorsPart,
-    StartupPart, SystemVolume, Tone, TweakRow, TweakState, UpdatesPart, UpdatesPhase,
-    UpdatesStatus, Volume,
+    NetworkPart, OptimizePart, Overview, Part, PartId, Probe, RunnerCount, RunnerStatus,
+    RunnersPart, SensorPoint, SensorsPart, StartupPart, SystemVolume, Tone, TweakRow, TweakState,
+    UpdatesPart, UpdatesPhase, UpdatesStatus, Volume,
 };
 
 use crate::alerts::DISK_MIN_GB;
@@ -122,8 +122,24 @@ pub fn runners_seen(text: &str, now: i64) -> Option<RunnerCount> {
     })
 }
 
-/// The runners with the Docker state and their tone.
+/// How many runners GitHub reports online: one it no longer lists has no status and does not count as online.
+pub fn count_runners(statuses: impl IntoIterator<Item = Option<RunnerStatus>>) -> RunnerCount {
+    let mut count = RunnerCount {
+        online: 0,
+        total: 0,
+    };
+    for status in statuses {
+        count.total = count.total.saturating_add(1);
+        if status == Some(RunnerStatus::Online) {
+            count.online = count.online.saturating_add(1);
+        }
+    }
+    count
+}
+
+/// The runners with the Docker state and their tone. A count made before Docker stopped says nothing now.
 pub fn runners_part(counted: Option<RunnerCount>, is_docker_running: bool) -> RunnersPart {
+    let counted = counted.filter(|_| is_docker_running);
     let tone = counted.and_then(|count| {
         if count.total == 0 {
             None
@@ -251,19 +267,56 @@ pub fn optimize_part(rows: &[TweakRow]) -> OptimizePart {
 
 /// The parts that need attention: warnings and dangers, the dangers first, each in the given order.
 pub fn attention_of(tones: &[(PartId, Option<Tone>)]) -> Vec<PartId> {
-    let of_tone = |wanted: Tone| {
-        tones
-            .iter()
-            .filter(move |(_, tone)| *tone == Some(wanted))
-            .map(|(part, _)| *part)
-    };
-    of_tone(Tone::Danger).chain(of_tone(Tone::Warn)).collect()
+    let mut needing: Vec<_> = tones
+        .iter()
+        .filter(|(_, tone)| tone.is_some_and(Tone::is_attention))
+        .collect();
+    needing.sort_by_key(|(_, tone)| *tone != Some(Tone::Danger));
+    needing.into_iter().map(|(part, _)| *part).collect()
+}
+
+/// The overview with its attention list filled from its parts, in module order; a part that failed is not judged.
+pub fn with_attention(mut overview: Overview) -> Overview {
+    fn tone_of<T>(part: &Part<T>, tone: impl Fn(&T) -> Option<Tone>) -> Option<Tone> {
+        part.as_ref().ok().and_then(tone)
+    }
+    let runners = overview
+        .runners
+        .as_ref()
+        .and_then(|part| tone_of(part, |part| part.tone));
+    overview.attention = attention_of(&[
+        (PartId::Errors, tone_of(&overview.errors, |part| part.tone)),
+        (PartId::Disks, tone_of(&overview.disks, |part| part.tone)),
+        (PartId::Runners, runners),
+        (
+            PartId::Sensors,
+            tone_of(&overview.sensors, |part| part.tone),
+        ),
+        (
+            PartId::Startup,
+            tone_of(&overview.startup, |part| part.tone),
+        ),
+        (
+            PartId::Updates,
+            tone_of(&overview.updates, |part| part.tone),
+        ),
+        (
+            PartId::Network,
+            tone_of(&overview.network, |part| part.tone),
+        ),
+        (
+            PartId::Optimize,
+            tone_of(&overview.optimize, |part| part.tone),
+        ),
+    ]);
+    overview
 }
 
 #[cfg(test)]
 mod tests {
     use vitals_ipc::{
-        DayCounts, Effect, Focus, Rights, TweakId, TweakState, UpdatesPhase, ValueChange,
+        CommandErrorBody, CommandErrorKind, DayCounts, Effect, Focus, Rights, TweakId, TweakState,
+        UpdatesPhase, ValueChange,
     };
 
     use super::*;
@@ -436,6 +489,31 @@ mod tests {
         assert!(!unknown.is_docker_running);
         assert_eq!(unknown.tone, None);
         assert!(runners_part(None, true).is_docker_running);
+    }
+
+    #[test]
+    fn a_count_made_before_docker_stopped_is_dropped() {
+        let stopped = runners_part(
+            Some(RunnerCount {
+                online: 2,
+                total: 2,
+            }),
+            false,
+        );
+        assert_eq!(stopped.counted, None);
+        assert_eq!(stopped.tone, None);
+    }
+
+    #[test]
+    fn a_runner_github_no_longer_lists_is_not_online() {
+        let count = count_runners([
+            Some(RunnerStatus::Online),
+            Some(RunnerStatus::Offline),
+            None,
+        ]);
+        assert_eq!((count.online, count.total), (1, 3));
+        let gone = count_runners([Some(RunnerStatus::Offline), None]);
+        assert_eq!(runners_part(Some(gone), true).tone, Some(Tone::Danger));
     }
 
     #[test]
@@ -663,5 +741,90 @@ mod tests {
             vec![PartId::Disks, PartId::Errors, PartId::Startup]
         );
         assert_eq!(attention_of(&[]), Vec::<PartId>::new());
+    }
+
+    /// Every part but the runners in danger, so a part the list forgets shows.
+    fn all_in_danger() -> Overview {
+        let tone = Some(Tone::Danger);
+        Overview {
+            errors: Ok(ErrorsPart {
+                days_without_crash: Some(0),
+                has_history: true,
+                crash_like: 1,
+                tone,
+            }),
+            disks: Ok(DisksPart { volume: None, tone }),
+            runners: None,
+            sensors: Ok(SensorsPart { sample: None, tone }),
+            startup: Ok(StartupPart {
+                listed: 0,
+                starting: 0,
+                heavy: 0,
+                tone,
+            }),
+            updates: Ok(UpdatesPart {
+                pending: 0,
+                is_busy: false,
+                checked_at: None,
+                no_winget: false,
+                tone,
+            }),
+            network: Ok(NetworkPart {
+                internet: None,
+                tone,
+            }),
+            optimize: Ok(OptimizePart {
+                todo: 0,
+                held: 0,
+                offered: 0,
+                tone,
+            }),
+            attention: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn every_part_reaches_the_attention_list_and_a_failed_one_does_not() {
+        let with_runners = Overview {
+            runners: Some(Ok(RunnersPart {
+                counted: None,
+                is_docker_running: true,
+                tone: Some(Tone::Danger),
+            })),
+            ..all_in_danger()
+        };
+        assert_eq!(
+            with_attention(with_runners).attention,
+            vec![
+                PartId::Errors,
+                PartId::Disks,
+                PartId::Runners,
+                PartId::Sensors,
+                PartId::Startup,
+                PartId::Updates,
+                PartId::Network,
+                PartId::Optimize,
+            ]
+        );
+        let failed = Overview {
+            disks: Err(CommandErrorBody {
+                kind: CommandErrorKind::Io,
+                message: "disks stopped".to_owned(),
+            }),
+            ..all_in_danger()
+        };
+        let judged = with_attention(failed);
+        assert!(judged.disks.is_err());
+        assert_eq!(
+            judged.attention,
+            vec![
+                PartId::Errors,
+                PartId::Sensors,
+                PartId::Startup,
+                PartId::Updates,
+                PartId::Network,
+                PartId::Optimize,
+            ]
+        );
     }
 }

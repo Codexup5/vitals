@@ -124,7 +124,7 @@ fn Tile(module: Module, screen: Memo<OverviewView>) -> impl IntoView {
                 let locale = store.locale();
                 let texts = locale.texts();
                 let body = match tile.get() {
-                    None | Some(TileView::Loading) => {
+                    None => {
                         view! { <span class="tile-placeholder" aria-busy="true"></span> }.into_any()
                     }
                     Some(TileView::Error(message)) => {
