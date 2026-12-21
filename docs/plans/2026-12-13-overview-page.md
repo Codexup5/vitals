@@ -379,7 +379,7 @@ tones and the attention list.
   - Check: `cargo test -p vitals-ui --locked`, then the page at `/` in the dev panel
     (`VITALS_E2E_ROOT` on a scratch folder) against `docs/design/window-spec.json`
   - Commit: `feat(ui): show the overview verdict and attention list`
-- [ ] **2.3 Walk the phase 2 page and measure idle again**
+- [x] **2.3 Walk the phase 2 page and measure idle again**
   - Files: `docs/perf-baseline.md` — the second `measure.ps1` table, after phase 2
   - Executor: session
   - Check: `cargo test --locked -p vitals-ui views::overview`, then the walk of 1.9 for the phase 2 criteria (the

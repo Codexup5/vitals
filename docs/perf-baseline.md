@@ -145,6 +145,28 @@ quiet minute, as with base `30c9b6c` above, not a promise of zero; the point is 
 In the dev panel, an invoke counter put in over CDP and the page entered from Settings: one `overview` and no other
 call in 120 s; Retry after a failed answer makes one more `overview`.
 
+## Overview with the verdict, 2026-12-22
+
+`feat/overview-verdict` at `0da681a`: the verdict, the attention tiles and Refresh; still one `overview` call on open
+and no timer. Same machine and method as the previous section, after `cargo tauri build`.
+
+| What                            | Overview, one call | With the verdict |     Change |
+| ------------------------------- | -----------------: | ---------------: | ---------: |
+| Start, cold                     |             165 ms |           199 ms |     +34 ms |
+| Start, median of 5              |              49 ms |            45 ms |      −4 ms |
+| Idle private working set, all 7 |            96.7 MB |         106.3 MB |    +9.6 MB |
+| of it `vitals.exe`              |            13.9 MB |          14.1 MB |    +0.2 MB |
+| Idle CPU over 60 s, all 7       |     0 ms (0.000 %) |  63 ms (0.004 %) |     +63 ms |
+| `vitals.exe`                    |        8 395 264 B |      8 412 672 B |  +17 408 B |
+| NSIS installer                  |        3 576 408 B |      3 585 782 B |   +9 374 B |
+| window `.wasm`                  |        1 750 405 B |      1 772 002 B |  +21 597 B |
+
+Runs: 199 (cold), 130, 45, 45, 40 ms. Every number is within its budget (`cargo xtask budgets` green). The idle memory
+is one run: the growth is in the WebView2 processes, not in `vitals.exe`, and its cause was not looked for.
+
+In the dev panel, an invoke counter put in over CDP: one `overview` and no other call in 120 s on the open page; one
+more per press of Refresh, and none for a press while a call runs.
+
 ## Budgets
 
 Gates, checked by `cargo xtask budgets` after `cargo tauri build` (CI job `budgets`, on every pull request):
