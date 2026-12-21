@@ -346,7 +346,7 @@ No design round comes first (the owner, 2026-12-22): the markup, classes, styles
 panel. Out of phase 2: any change to the core or the contract; the answer of phase 1 already carries the
 tones and the attention list.
 
-- [ ] **2.1 Pin the verdict view model** (D3, D9, D10)
+- [x] **2.1 Pin the verdict view model** (D3, D9, D10)
   - Files: `crates/vitals-ui/src/views/overview.rs` — next to today's `screen_of`, which stays used until 2.2, add
     `Verdict { AllOk, Attention(usize), Partial }`, `Board { verdict: Verdict, banner: Option<String>, attention:
     Vec<TileCard>, calm: Vec<TileCard> }` and the stubs `pub fn board_of(overview: &Overview, locale: Locale) -> Board`
