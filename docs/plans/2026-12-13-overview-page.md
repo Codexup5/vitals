@@ -7,10 +7,10 @@ at most 20 steps. The file is deleted after the merge.
 
 Roadmap stage R, first page (`docs/plans/2026-12-07-roadmap.md`, stage note R). Two phases in one file: phase 1 is the
 core command, its contract, its permission, the tone and attention logic in the core, and the window switched to that
-one command with today's tile markup. Phase 2 is the new view, and it **waits for the owner's "apply round overview"**:
-the owner runs two kit design rounds (window-style, then overview), and phase 2 takes its markup and styles from their
-picks. The phase 2 steps are a sketch and will be revised after the round. Phase 1 is a working page alone, and its
-Acceptance is checked without phase 2.
+one command with today's tile markup. Phase 2 is the new view, in a PR of its own. On 2026-12-22 the owner dropped the
+two design rounds it waited for: it takes the style already picked in `docs/design/window-spec.json`, and the owner
+corrects it in the running panel. Its steps are a sketch and are revised before they run. Phase 1 is a working page
+alone, and its Acceptance is checked without phase 2.
 
 ## Acceptance
 
@@ -56,8 +56,8 @@ Acceptance is checked without phase 2.
 - (phase 2) On top: the verdict, "all OK" or "N need attention" (ru plural), and "no problems in the sections that
   answered" when some failed. Below it the attention items, each a link to its section, Danger first. Then the calm
   tiles, and a Refresh button that calls `overview` once per press, with no timer. Walked at route `/` in ru/en,
-  dark/light, in the loading, ready, partial and all-failed states. Oracle: design — the picks of the owner's overview
-  round as applied to `docs/design/window-spec.json`, route `/`
+  dark/light, in the loading, ready, partial and all-failed states. Oracle: design — `docs/design/window-spec.json`,
+  route `/`
 - (phase 2) Idle re-measured after phase 2 as in phase 1, within the same budgets. Oracle: spec — `docs/perf-baseline.md`
   "Budgets"
 
@@ -159,7 +159,7 @@ Acceptance is checked without phase 2.
   is committed for it.
 
 **Out of scope:** the other pages' rebuilds and their tones, NVML (P5), live metrics on the Overview, design canvas
-work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_GB`, the alerts check's runner rule
+work, new thresholds beyond Q2's reuse of `DISK_MIN_GB`, the alerts check's runner rule
 (Q3, kept as is).
 
 ## Phase 1 — the overview command and the window on it
@@ -318,11 +318,11 @@ work (the owner runs the rounds), new thresholds beyond Q2's reuse of `DISK_MIN_
     `powershell -NoProfile -File scripts/measure.ps1`
   - Commit: `docs(perf): measure idle with the overview on one command`
 
-## Phase 2 — the verdict view (waits for the owner's "apply round overview")
+## Phase 2 — the verdict view (after phase 1 is merged)
 
-These steps start only after the owner says "apply round overview". The markup, classes, styles, icons and the wording
-of the new texts come from the picks of the window-style and overview rounds, and the steps below are revised against
-them before they run. Out of phase 2: any change to the core or the contract; the answer of phase 1 already carries the
+No design round comes first (the owner, 2026-12-22): the markup, classes, styles and icons follow
+`docs/design/window-spec.json` and the components the window already has, and the owner corrects the page in the running
+panel. Out of phase 2: any change to the core or the contract; the answer of phase 1 already carries the
 tones and the attention list.
 
 - [ ] **2.1 Pin the verdict view model** (D3)
@@ -335,18 +335,19 @@ tones and the attention list.
   - After: 1.8
   - Check: `cargo test -p vitals-ui --locked views::overview`
   - Commit: `test(ui): pin the overview verdict`
-- [ ] **2.2 Draw the verdict, the attention list and Refresh by the round's picks**
+- [ ] **2.2 Draw the verdict, the attention list and Refresh in the window's style**
   - Files: `crates/vitals-ui/src/views/overview.rs` — the bodies of 2.1, and the tile-grid-only screen of phase 1
     removed; `crates/vitals-ui/src/ui/overview.rs` — the verdict, the attention list (each item an `a href` to its
     section), the calm tiles, and a Refresh `button` that refetches `overview` and is `disabled` and `aria-busy`
     while it runs, keeping the last answer on screen; no timer; `crates/vitals-ui/src/texts.rs` — `verdict_ok`,
     `verdict_attention: fn(usize) -> String`, `verdict_unknown`, the list and tile headings and `refresh`, ru and en,
-    in the round's wording, and the texts phase 2 no longer uses removed; `crates/vitals-ui/styles/_overview.scss` —
-    the new elements on tokens by the round's picks; `crates/vitals-ui/src/ui/icons.rs` — only if the round picks an
-    icon that is not there
+    and the texts phase 2 no longer uses removed; `crates/vitals-ui/styles/_overview.scss` —
+    the new elements on tokens; `crates/vitals-ui/src/ui/icons.rs` — only if the page needs an icon that is not
+    there
   - Executor: session
   - After: 2.1
-  - Check: `cargo test -p vitals-ui --locked`, then the page at `/` in the dev panel against the round's picks
+  - Check: `cargo test -p vitals-ui --locked`, then the page at `/` in the dev panel against
+    `docs/design/window-spec.json`
   - Commit: `feat(ui): show the overview verdict and attention list`
 - [ ] **2.3 Walk the phase 2 page and measure idle again**
   - Files: `docs/perf-baseline.md` — the second `measure.ps1` table, after phase 2
@@ -365,8 +366,7 @@ tones and the attention list.
 
 ## After the merge
 
-- The owner runs the window-style and overview design rounds and says "apply round overview"; phase 2 is revised and
-  run then. The plan file stays until phase 2 is merged.
+- Phase 2 is revised and run on a branch of its own. The plan file stays until phase 2 is merged.
 
 ## Risks and questions
 
