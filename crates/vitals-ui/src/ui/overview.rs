@@ -2,8 +2,8 @@
 //! ones, a tile each. One command answers for all of them, a part each, so a failed part holds back only its tile. The
 //! screen reads on open, on Refresh and on Retry; nothing polls.
 //!
-//! The tiles are keyed and each one reads its own memo, so a refetch redraws the words of one tile and the links keep
-//! the focus.
+//! The tiles are keyed and each one reads its own memo, so a refetch redraws the words of one tile and a link keeps
+//! the focus while its tile stays in its grid.
 
 use leptos::prelude::*;
 use leptos_router::components::A;
@@ -16,7 +16,8 @@ use crate::modules::Module;
 use crate::preferences::PreferencesStore;
 use crate::views::disks::Tone;
 use crate::views::overview::{
-    Board, OverviewView, TileCard, TileView, Verdict, screen_of, verdict_text, verdict_tone,
+    Board, OverviewView, TileCard, TileView, Verdict, screen_of, tone_word, verdict_text,
+    verdict_tone,
 };
 
 /// What the overview shows as a whole; the tiles stand apart from it
@@ -146,7 +147,7 @@ pub fn OverviewPage() -> impl IntoView {
     }
 }
 
-/// The verdict in words, with a glyph in its tone
+/// The verdict in words, with a glyph in its tone; the pill says how bad an attention is, never the colour alone
 #[component]
 fn VerdictLine(verdict: Verdict, tone: Option<Tone>) -> impl IntoView {
     let store = PreferencesStore::get();
@@ -158,6 +159,9 @@ fn VerdictLine(verdict: Verdict, tone: Option<Tone>) -> impl IntoView {
         <p class="verdict" data-tone=tone.map(Tone::code)>
             <Glyph icon />
             <span>{move || verdict_text(verdict, store.locale())}</span>
+            {tone
+                .filter(|_| matches!(verdict, Verdict::Attention(_)))
+                .map(|tone| view! { <Tag tone>{move || tone_word(tone, store.locale())}</Tag> })}
         </p>
     }
 }

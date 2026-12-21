@@ -399,7 +399,8 @@ tones and the attention list.
 
 - This file is deleted once phase 2 is merged.
 - Follow-up: `vitals_win::disks::physical_disks()` returns a `Result`, so a WMI failure is told apart from no drives
-  (D9).
+  (D9). Until then, with WMI down and C: under `DISK_MIN_GB`, the tile warns of the space and does not say that the
+  drive health is unknown.
 
 ## Risks and questions
 

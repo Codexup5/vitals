@@ -785,6 +785,26 @@ mod tests {
     }
 
     #[test]
+    fn the_screen_keeps_the_one_attention_tile_when_every_other_part_failed() {
+        let mut overview = troubled();
+        overview.attention = vec![PartId::Disks];
+        overview.errors = Err(failed(CommandErrorKind::Storage));
+        overview.runners = Some(Err(failed(CommandErrorKind::Io)));
+        overview.sensors = Err(failed(CommandErrorKind::Io));
+        overview.startup = Err(failed(CommandErrorKind::Io));
+        overview.updates = Err(failed(CommandErrorKind::Io));
+        overview.network = Err(failed(CommandErrorKind::Io));
+        overview.optimize = Err(failed(CommandErrorKind::Io));
+        let view = screen_of(Some(Ok(&overview)), EN);
+        let OverviewView::Ready(board) = view else {
+            panic!("not ready: {view:?}");
+        };
+        assert_eq!(board.verdict, Verdict::Attention(1));
+        assert_eq!(modules(&board.attention), [Module::Disks]);
+        assert_eq!(board.banner.as_deref(), Some("7 sections did not answer"));
+    }
+
+    #[test]
     fn the_screen_is_partial_with_the_count_of_the_failed_parts() {
         let mut overview = quiet();
         overview.disks = Err(failed(CommandErrorKind::Io));
