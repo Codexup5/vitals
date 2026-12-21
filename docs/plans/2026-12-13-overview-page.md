@@ -365,7 +365,7 @@ tones and the attention list.
   - After: 1.8
   - Check: `cargo test -p vitals-ui --locked views::overview`
   - Commit: `test(ui): pin the overview verdict`
-- [ ] **2.2 Draw the verdict, the attention tiles and Refresh in the window's style** (D9, D10)
+- [x] **2.2 Draw the verdict, the attention tiles and Refresh in the window's style** (D9, D10)
   - Files: `crates/vitals-ui/src/views/overview.rs` — the bodies of 2.1; `OverviewView` becomes `Loading`, `Error`,
     `Ready(Board)`, and the screen tests of phase 1 read the tiles from the board with the same expected values;
     `crates/vitals-ui/src/ui/overview.rs` — the verdict (`role="status"`), the attention grid under its heading, the
