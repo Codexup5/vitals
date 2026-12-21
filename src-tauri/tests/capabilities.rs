@@ -93,6 +93,7 @@ fn the_window_grants_the_title_bar_and_every_command_its_own_permission() -> Tes
         "allow-optimize-revert",
         "allow-explorer-restart",
         "allow-log-ui-error",
+        "allow-overview",
     ]
     .into_iter()
     .collect();

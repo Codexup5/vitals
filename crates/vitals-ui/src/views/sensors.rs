@@ -1,7 +1,10 @@
 //! The sensors screen as data: a tile for each metric with its value now and its history over the span, the fans, and
 //! the readings of the processor, the memory and each card.
 
-use vitals_ipc::{FanReading, GpuReading, SensorPoint, SensorReading, SensorsLive};
+use vitals_ipc::{
+    CPU_HOT_C, CPU_WARM_C, FanReading, GPU_HOT_C, GPU_WARM_C, GpuReading, SensorPoint,
+    SensorReading, SensorsLive,
+};
 
 use crate::format;
 use crate::i18n::Locale;
@@ -12,12 +15,6 @@ use crate::views::disks::Tone;
 const SCALE: f64 = 100.0;
 const LIVE_STEP_SECONDS: i64 = 2;
 const HISTORY_STEP_SECONDS: i64 = 5 * 60;
-/// NVIDIA cards slow down near 90 °C; from 80 the case is worth a look
-const GPU_WARM_C: f64 = 80.0;
-const GPU_HOT_C: f64 = 90.0;
-/// Ryzen 7000 and 9000 boost up to 95 °C by design and Intel throttles at 100: from 95 the processor is at its limit
-const CPU_WARM_C: f64 = 85.0;
-const CPU_HOT_C: f64 = 95.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Span {
@@ -203,7 +200,7 @@ pub(crate) fn gpu_tone(temp_c: f64) -> Tone {
     tone_of(temp_c, GPU_WARM_C, GPU_HOT_C)
 }
 
-pub(crate) fn cpu_tone(temp_c: f64) -> Tone {
+fn cpu_tone(temp_c: f64) -> Tone {
     tone_of(temp_c, CPU_WARM_C, CPU_HOT_C)
 }
 

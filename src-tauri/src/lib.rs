@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{Local, Utc};
 use tauri::{AppHandle, Emitter as _, Manager, RunEvent};
-use vitals_core::{network, sensors};
+use vitals_core::{network, overview, sensors};
 use vitals_ipc::{Section, SensorPoint};
 
 use crate::collector::Collector;
@@ -103,7 +103,8 @@ pub fn run() -> ExitCode {
             commands::optimize::optimize_apply,
             commands::optimize::optimize_journal,
             commands::optimize::optimize_revert,
-            commands::optimize::explorer_restart
+            commands::optimize::explorer_restart,
+            commands::overview::overview
         ])
         .setup(move |app| {
             #[cfg(windows)]
@@ -187,9 +188,6 @@ fn start_local_api(live_sensors: std::sync::Arc<sensors::LiveSensors>) {
 }
 
 pub const STATUS_FLAG: &str = "--status";
-/// The runners of the last check and the last sample of the sensors count only this long: Docker stopped or the
-/// panel closed, they are not said
-const FRESH_SECONDS: i64 = 15 * 60;
 
 /// The database of the panel, without creating anything.
 fn panel_db() -> Option<PathBuf> {
@@ -202,25 +200,20 @@ fn panel_db() -> Option<PathBuf> {
 /// The runners of the last check, when it was recent.
 fn fresh_runners(storage: &Storage, now: i64) -> Option<(u32, u32)> {
     let text = storage.setting(vitals_core::alerts::RUNNERS_KEY).ok()??;
-    let seen: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let at = seen.get("at")?.as_i64()?;
-    let count = |key: &str| {
-        seen.get(key)?
-            .as_u64()
-            .and_then(|value| u32::try_from(value).ok())
-    };
-    (now - at <= FRESH_SECONDS).then_some((count("online")?, count("total")?))
+    overview::runners_seen(&text, now).map(|count| (count.online, count.total))
 }
 
 /// The last sample of the sensors, when it was recent.
 fn fresh_sensor_sample(storage: &Storage, now: i64) -> Option<SensorPoint> {
     let point = storage.latest_sensor_sample().ok()??;
-    (now - point.time <= FRESH_SECONDS).then_some(point)
+    overview::is_fresh(point.time, now).then_some(point)
 }
 
 /// The internet probe of the last sample, when that sample was recent: `None` without one.
 fn fresh_latency(storage: &Storage, now: i64) -> Option<tray::Latency> {
-    let samples = storage.net_samples_since(now - FRESH_SECONDS).ok()?;
+    let samples = storage
+        .net_samples_since(now - overview::FRESH_SECONDS)
+        .ok()?;
     samples.last().map(|sample| {
         sample
             .internet

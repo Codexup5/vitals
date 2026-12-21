@@ -10,6 +10,7 @@ pub mod claude;
 pub mod disks;
 pub mod network;
 pub mod optimize;
+pub mod overview;
 pub mod runners;
 pub mod sensors;
 pub mod startup;
@@ -66,18 +67,23 @@ impl From<StorageError> for CommandError {
     }
 }
 
+impl From<&CommandError> for CommandErrorBody {
+    fn from(error: &CommandError) -> Self {
+        let kind = match error {
+            CommandError::Storage(_) => CommandErrorKind::Storage,
+            CommandError::Invalid(_) => CommandErrorKind::Invalid,
+            CommandError::Io(_) => CommandErrorKind::Io,
+        };
+        Self {
+            kind,
+            message: error.to_string(),
+        }
+    }
+}
+
 impl Serialize for CommandError {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let kind = match self {
-            Self::Storage(_) => CommandErrorKind::Storage,
-            Self::Invalid(_) => CommandErrorKind::Invalid,
-            Self::Io(_) => CommandErrorKind::Io,
-        };
-        CommandErrorBody {
-            kind,
-            message: self.to_string(),
-        }
-        .serialize(serializer)
+        CommandErrorBody::from(self).serialize(serializer)
     }
 }
 

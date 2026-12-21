@@ -4,12 +4,12 @@
 use vitals_ipc::{
     AlertsStatus, ApiHealth, ApiSnapshot, AutostartStatus, ClaudeStatus, CleanupReport,
     CommandErrorBody, DevicesOverview, Dump, EventPage, HealthOverview, JournalRun, LogUiErrorArgs,
-    Mode, NetworkOverview, OptimizeOverview, RunnersOverview, Section, SensorsLive,
+    Mode, NetworkOverview, OptimizeOverview, Overview, RunnersOverview, Section, SensorsLive,
     ServicesOverview, StartupOverview, UpdatesStatus, Volume, command, event, local_api,
 };
 
 /// The constant of every command and the wire string it carries.
-const PINNED: [(&str, &str); 48] = [
+const PINNED: [(&str, &str); 49] = [
     (command::HEALTH_OVERVIEW, "health_overview"),
     (command::HEALTH_EVENTS, "health_events"),
     (command::MINIDUMPS, "minidumps"),
@@ -58,6 +58,7 @@ const PINNED: [(&str, &str); 48] = [
     (command::OPTIMIZE_REVERT, "optimize_revert"),
     (command::EXPLORER_RESTART, "explorer_restart"),
     (command::LOG_UI_ERROR, "log_ui_error"),
+    (command::OVERVIEW, "overview"),
 ];
 
 #[test]
@@ -87,6 +88,10 @@ fn shared_values_keep_their_numbers() {
     assert_eq!(vitals_ipc::MAX_RANGE_DAYS, 366);
     assert_eq!(vitals_ipc::MAX_SENSOR_HOURS, 720);
     assert_eq!(local_api::PORT, 8087);
+    assert!((vitals_ipc::CPU_WARM_C - 85.0).abs() < f64::EPSILON);
+    assert!((vitals_ipc::CPU_HOT_C - 95.0).abs() < f64::EPSILON);
+    assert!((vitals_ipc::GPU_WARM_C - 80.0).abs() < f64::EPSILON);
+    assert!((vitals_ipc::GPU_HOT_C - 90.0).abs() < f64::EPSILON);
 }
 
 fn type_ends_with<T>(name: &str) {
@@ -122,4 +127,5 @@ fn every_domain_is_imported_from_the_crate_root() {
     type_ends_with::<JournalRun>("JournalRun");
     type_ends_with::<ApiHealth>("ApiHealth");
     type_ends_with::<ApiSnapshot>("ApiSnapshot");
+    type_ends_with::<Overview>("Overview");
 }

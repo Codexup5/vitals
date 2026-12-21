@@ -8,6 +8,7 @@ use vitals_core::alerts::{
     AlertTexts, AlertsError, RUNNERS_KEY, Runners, STATE_KEY, append_log, computer_name, deliver,
     evaluate, is_sending, read_state, texts,
 };
+use vitals_core::overview::count_runners;
 use vitals_store::{Storage, StorageError};
 use vitals_win::alerts as windows;
 
@@ -84,11 +85,7 @@ fn gigabytes(bytes: u64) -> f64 {
 fn watch_runners() -> (Runners, Option<(u32, u32)>) {
     use vitals_ipc::{GithubAccess, RunnerStatus};
 
-    let is_docker_running = vitals_win::system::running_exes().iter().any(|exe| {
-        exe.file_name()
-            .is_some_and(|name| name.eq_ignore_ascii_case("Docker Desktop.exe"))
-    });
-    if !is_docker_running {
+    if !vitals_win::runners::is_docker_running() {
         return (Runners::DockerOff, None);
     }
     let overview = vitals_win::runners::overview();
@@ -101,12 +98,11 @@ fn watch_runners() -> (Runners, Option<(u32, u32)>) {
         .filter(|runner| runner.status == Some(RunnerStatus::Offline))
         .map(|runner| runner.name.clone())
         .collect();
-    let total = u32::try_from(overview.runners.len()).unwrap_or(u32::MAX);
-    let online = total.saturating_sub(u32::try_from(offline.len()).unwrap_or(u32::MAX));
+    let count = count_runners(overview.runners.iter().map(|runner| runner.status));
     let runners = if offline.is_empty() {
         Runners::Online
     } else {
         Runners::Offline(offline)
     };
-    (runners, Some((online, total)))
+    (runners, Some((count.online, count.total)))
 }

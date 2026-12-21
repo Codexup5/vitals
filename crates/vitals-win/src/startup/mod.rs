@@ -20,6 +20,7 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{HSTRING, PWSTR};
 
+use vitals_core::overview::StartupWeight;
 use vitals_core::startup::impact::{self, Trace};
 use vitals_core::startup::{Facts, Listed, StartupError, autostart};
 use vitals_core::trust;
@@ -347,6 +348,22 @@ pub fn overview() -> StartupOverview {
         entries,
         measured_boots: u32::try_from(traces.len()).unwrap_or(u32::MAX),
     }
+}
+
+/// The weights of every program Windows starts at sign-in, read without a signature or a maker: the overview needs
+/// only whether a program is on and what it costs.
+pub fn weights() -> Vec<StartupWeight> {
+    let windows_dir = vitals_core::startup::windows_dir();
+    let traces = read_traces(&windows_dir);
+    StartupSource::ALL
+        .into_iter()
+        .flat_map(listed_of)
+        .map(|listed| {
+            let mark = approved(listed.source, &listed.name);
+            let image = image_of(&listed, &windows_dir);
+            vitals_core::startup::weight_of(mark.as_deref(), image.as_deref(), &traces)
+        })
+        .collect()
 }
 
 /// The entry must be in its place now and not a part of Windows; then its mark is written.
