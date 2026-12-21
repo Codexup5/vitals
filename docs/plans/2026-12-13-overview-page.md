@@ -1,6 +1,6 @@
 # Plan: rebuild the Overview page end to end on one core command that judges the PC
 
-Branch `feat/overview-page`. Done means every Acceptance criterion holds. Each step is its own commit, and its step gates
+Phase 1 ran on `feat/overview-page` (PR #60, merged), phase 2 runs on `feat/overview-verdict`. Done means every Acceptance criterion holds. Each step is its own commit, and its step gates
 are green after it, except a test step, whose tests may stay red until the next step; `kit-verify` runs once at the end
 of the run. A step is a coherent chunk of work — one behaviour with every file it needs, not one file — and a plan has
 at most 20 steps. The file is deleted after the merge.
@@ -9,7 +9,7 @@ Roadmap stage R, first page (`docs/plans/2026-12-07-roadmap.md`, stage note R). 
 core command, its contract, its permission, the tone and attention logic in the core, and the window switched to that
 one command with today's tile markup. Phase 2 is the new view, in a PR of its own. On 2026-12-22 the owner dropped the
 two design rounds it waited for: it takes the style already picked in `docs/design/window-spec.json`, and the owner
-corrects it in the running panel. Its steps are a sketch and are revised before they run. Phase 1 is a working page
+corrects it in the running panel. Its steps were revised against the merged code on 2026-12-22. Phase 1 is a working page
 alone, and its Acceptance is checked without phase 2.
 
 ## Acceptance
@@ -53,11 +53,18 @@ alone, and its Acceptance is checked without phase 2.
   320 s) and recorded in `docs/perf-baseline.md` next to the baseline of 63 ms CPU / 60 s and 100.6 MB. It stays within
   the budgets: private working set at most 120 MB, idle CPU at most 0.1 % over 60 s. Oracle: spec — `docs/perf-baseline.md`
   "Budgets" and "Cause and fix, 2026-12-13"
-- (phase 2) On top: the verdict, "all OK" or "N need attention" (ru plural), and "no problems in the sections that
-  answered" when some failed. Below it the attention items, each a link to its section, Danger first. Then the calm
-  tiles, and a Refresh button that calls `overview` once per press, with no timer. Walked at route `/` in ru/en,
-  dark/light, in the loading, ready, partial and all-failed states. Oracle: design — `docs/design/window-spec.json`,
-  route `/`
+- (phase 2) On top: the verdict. With an attention list it reads "N sections need attention" (ru plural), whatever else
+  failed. Without one it reads "All OK", or "No problems in the sections that answered" when a part failed or the
+  drives have no tone (D9). Oracle: spec — the owner's decision of 2026-12-22 and D9 of this plan
+- (phase 2) Below the verdict stand the attention sections in the order of `Overview.attention` (Danger first), each a
+  link to its section, then every other present section in module order; no section stands in both. Oracle: spec — D3
+  and D10 of this plan
+- (phase 2) One press of Refresh makes exactly one `overview` call, a press while it runs makes none, and with no press
+  there is no call in 120 s. The last answer stays on screen while it runs. Oracle: spec — the owner's decision of
+  2026-12-22, counted over CDP as in 1.9
+- (phase 2) The page is walked at route `/` in ru/en and dark/light, in the loading, ready, partial and all-failed
+  states, and with the drives unjudged. Oracle: design — `docs/design/window-spec.json` `groups.sections.ov` "Tiles"
+  and `groups.components`, route `/`
 - (phase 2) Idle re-measured after phase 2 as in phase 1, within the same budgets. Oracle: spec — `docs/perf-baseline.md`
   "Budgets"
 
@@ -158,6 +165,19 @@ alone, and its Acceptance is checked without phase 2.
   (`crates/vitals-ui/src/ipc.rs`, `bridge`). Over CDP the session wraps it for `overview`: it holds the promise for
   loading, answers with one part `Err` for partial and every part `Err` for all failed, then presses Retry. Nothing
   is committed for it.
+
+- **D9 Drives without a tone hold back "All OK".** `physical_disks()` answers an empty list when WMI fails, so the disks
+  part is `Ok` with no tone, and nothing on the tile says why. The view model treats that as not answered: the verdict
+  is `Partial`, and the disks tile adds "drive health unknown" to its hint, which is true for an empty list and for a
+  drive Windows calls unknown. The other parts without a tone name their reason on their own tile (Docker is off,
+  never checked, no data) and do not hold it back. Alternatives: every part without a tone holds it back, then a PC
+  whose updates were not checked since the start, or whose CPU gives no temperature, never reads "All OK"; or
+  `physical_disks()` returns a `Result`, which is the cleaner contract but changes the core, the Disks page and the MCP
+  tool, and loses the free space from the tile. Recorded as a follow-up under "After the merge".
+- **D10 Attention sections are the same tiles.** The owner picked "Tiles, 8 cards with readings" for this page, so the
+  attention list is a tile grid of its own under a heading, and the calm tiles are a second grid. A list of rows would
+  need new markup and lose the reading. A call that fails as a whole still replaces the page with the banner, as every
+  other page does: an old "All OK" under a failure would mislead.
 
 **Out of scope:** the other pages' rebuilds and their tones, NVML (P5), live metrics on the Overview, design canvas
 work, new thresholds beyond Q2's reuse of `DISK_MIN_GB`, the alerts check's runner rule
@@ -326,36 +346,46 @@ No design round comes first (the owner, 2026-12-22): the markup, classes, styles
 panel. Out of phase 2: any change to the core or the contract; the answer of phase 1 already carries the
 tones and the attention list.
 
-- [ ] **2.1 Pin the verdict view model** (D3)
-  - Files: `crates/vitals-ui/src/views/overview.rs` — stubs and tests for the verdict screen. Loading; Error (every
-    part failed); `Verdict::AllOk` (no attention, none failed); `Verdict::Attention(n)` from `attention.len()`, with
-    the items in the order of `attention`, each with its `Section` path; `Verdict::Unknown { failed }` (no attention,
-    some failed); calm tiles = every other present part in `Module::ALL` order, the failed ones included with their
-    text; the ru plural of `verdict_attention` for 1, 2, 5, 11, 21, 22
+- [ ] **2.1 Pin the verdict view model** (D3, D9, D10)
+  - Files: `crates/vitals-ui/src/views/overview.rs` — next to today's `screen_of`, which stays used until 2.2, add
+    `Verdict { AllOk, Attention(usize), Partial }`, `Board { verdict: Verdict, banner: Option<String>, attention:
+    Vec<TileCard>, calm: Vec<TileCard> }` and the stubs `pub fn board_of(overview: &Overview, locale: Locale) -> Board`
+    and `pub fn verdict_text(verdict: Verdict, locale: Locale) -> String`, each `unimplemented!`. Tests: no attention
+    and none failed → `AllOk`, no banner, `attention` empty, `calm` in `Module::ALL` order; attention `[disks, errors,
+    startup]` → `Attention(3)`, `attention` in that order and `calm` without them; one part failed and no attention →
+    `Partial`, the banner "1 section did not answer", the failed tile in `calm`; one failed with attention →
+    `Attention(n)` and the banner; disks `Ok` with a volume and no tone → `Partial`, no banner, the disks hint
+    "Used 75 % · drive health unknown"; disks `Ok` with no volume → `Partial`; updates never checked, runners with
+    Docker off, sensors without a sample, each with no tone → still `AllOk`; a Todo → still `AllOk`; `runners: None` →
+    seven tiles. `verdict_text` in ru for 1, 2, 5, 11, 21, 22: "1 раздел требует внимания", "2 раздела требуют
+    внимания", "5 разделов требуют внимания", "11 разделов требуют внимания", "21 раздел требует внимания",
+    "22 раздела требуют внимания"; in en "1 section needs attention", "2 sections need attention"; "Всё в порядке" /
+    "All OK"; "Нет проблем в разделах, которые ответили" / "No problems in the sections that answered"
   - Executor: implementer
   - After: 1.8
   - Check: `cargo test -p vitals-ui --locked views::overview`
   - Commit: `test(ui): pin the overview verdict`
-- [ ] **2.2 Draw the verdict, the attention list and Refresh in the window's style**
-  - Files: `crates/vitals-ui/src/views/overview.rs` — the bodies of 2.1, and the tile-grid-only screen of phase 1
-    removed; `crates/vitals-ui/src/ui/overview.rs` — the verdict, the attention list (each item an `a href` to its
-    section), the calm tiles, and a Refresh `button` that refetches `overview` and is `disabled` and `aria-busy`
-    while it runs, keeping the last answer on screen; no timer; `crates/vitals-ui/src/texts.rs` — `verdict_ok`,
-    `verdict_attention: fn(usize) -> String`, `verdict_unknown`, the list and tile headings and `refresh`, ru and en,
-    and the texts phase 2 no longer uses removed; `crates/vitals-ui/styles/_overview.scss` —
-    the new elements on tokens; `crates/vitals-ui/src/ui/icons.rs` — only if the page needs an icon that is not
-    there
+- [ ] **2.2 Draw the verdict, the attention tiles and Refresh in the window's style** (D9, D10)
+  - Files: `crates/vitals-ui/src/views/overview.rs` — the bodies of 2.1; `OverviewView` becomes `Loading`, `Error`,
+    `Ready(Board)`, and the screen tests of phase 1 read the tiles from the board with the same expected values;
+    `crates/vitals-ui/src/ui/overview.rs` — the verdict (`role="status"`), the attention grid under its heading, the
+    calm grid, both of the `Tile` that stands today, and in the page header the Refresh `button`, `disabled` and
+    `aria-busy` while the one call runs, Retry held by the same flag; no timer; `crates/vitals-ui/src/texts.rs` —
+    `verdict_ok`, `verdict_attention: fn(usize) -> String`, `verdict_partial`, `attention_title`, `calm_title`,
+    `disks_health_unknown` and `refresh`, ru and en; `crates/vitals-ui/styles/_overview.scss` — the verdict on tokens;
+    `crates/vitals-ui/src/ui/icons.rs` — only if the verdict needs a glyph that is not there
   - Executor: session
   - After: 2.1
-  - Check: `cargo test -p vitals-ui --locked`, then the page at `/` in the dev panel against
-    `docs/design/window-spec.json`
+  - Check: `cargo test -p vitals-ui --locked`, then the page at `/` in the dev panel
+    (`VITALS_E2E_ROOT` on a scratch folder) against `docs/design/window-spec.json`
   - Commit: `feat(ui): show the overview verdict and attention list`
 - [ ] **2.3 Walk the phase 2 page and measure idle again**
   - Files: `docs/perf-baseline.md` — the second `measure.ps1` table, after phase 2
   - Executor: session
-  - Check: `cargo test --locked -p vitals-ui views::overview`, then the walk of 1.9 for the phase 2 criterion (the
-    states in ru/en, dark/light, attention links open their sections, one `overview` call per Refresh press, none
-    between), then `cargo tauri build` and `powershell -NoProfile -File scripts/measure.ps1`
+  - Check: `cargo test --locked -p vitals-ui views::overview`, then the walk of 1.9 for the phase 2 criteria (the
+    states and the unjudged drives in ru/en, dark/light, attention links open their sections, one `overview` call per
+    Refresh press, none between). The dev panel starts with `VITALS_E2E_ROOT` on a scratch folder: its own database
+    and no bot, so nothing reaches Telegram. Then `cargo tauri build`, `cargo xtask budgets` and `powershell -NoProfile -File scripts/measure.ps1`
   - Commit: `docs(perf): measure idle with the overview verdict`
 
 ## Test lane
@@ -367,7 +397,9 @@ tones and the attention list.
 
 ## After the merge
 
-- Phase 2 is revised and run on a branch of its own. The plan file stays until phase 2 is merged.
+- This file is deleted once phase 2 is merged.
+- Follow-up: `vitals_win::disks::physical_disks()` returns a `Result`, so a WMI failure is told apart from no drives
+  (D9).
 
 ## Risks and questions
 
@@ -392,7 +424,7 @@ tones and the attention list.
   `window.__TAURI__`; failing that, a local edit of the `invoke` shim of `ipc.rs` for the walk only, never committed.
 - Risk: `cargo test -p vitals` needs `crates/vitals-ui/dist` (`docs/known-issues.md`): `trunk build` in
   `crates/vitals-ui` first on a fresh checkout.
-- Risk, for phase 2: `physical_disks()` answers an empty list when WMI fails, so the disks part is `Ok` with no tone. The
+- Settled by D9: `physical_disks()` answers an empty list when WMI fails, so the disks part is `Ok` with no tone. The
   verdict must not say "all OK" while a part has no tone for a reason it cannot name: 2.1 pins that case.
 - Risk: with the timer gone, a cold start may open on an empty sensors tile. The collector writes its first sample
   about a second after the window shows, and the old 5 s re-read is gone. Retry shows the sample in phase 1, and
