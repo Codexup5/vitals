@@ -1,5 +1,33 @@
-// The overview: a grid of tiles, one link per module with its reading, hint and the pill of its tone
+// The overview: the verdict, then grids of tiles, one link per module with its reading, hint and the pill of its tone
 @use 'mixins';
+
+// The glyph takes the tone; the words keep the text colour and carry the meaning
+.verdict {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin: 0;
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-display);
+
+  .glyph {
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  &[data-tone='ok'] .glyph {
+    color: var(--color-ok);
+  }
+
+  &[data-tone='warn'] .glyph {
+    color: var(--color-warn);
+  }
+
+  &[data-tone='danger'] .glyph {
+    color: var(--color-danger);
+  }
+}
 
 .tiles {
   display: grid;

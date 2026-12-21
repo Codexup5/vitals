@@ -31,12 +31,13 @@ pub enum Icon {
     Restore,
     Close,
     Alert,
+    Check,
     Empty,
 }
 
 impl Icon {
     /// Every icon, in the order of the enum
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Overview,
         Self::Errors,
         Self::Disks,
@@ -52,6 +53,7 @@ impl Icon {
         Self::Restore,
         Self::Close,
         Self::Alert,
+        Self::Check,
         Self::Empty,
     ];
 
@@ -123,6 +125,7 @@ impl Icon {
                 "M12 8v4",
                 "M12 16h.01",
             ],
+            Self::Check => &["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "m9 12 2 2 4-4"],
             Self::Empty => &[
                 "M22 12h-6l-2 3h-4l-2-3H2",
                 "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",

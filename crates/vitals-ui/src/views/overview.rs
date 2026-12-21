@@ -4,7 +4,7 @@
 //! The core judges every part, so the tone of a tile is the one it sent; the window only finds the words and the
 //! format of the readings, with the helpers of the section a tile opens.
 
-use vitals_ipc::{CommandErrorBody, Overview, Part, RunnersPart, SensorsPart};
+use vitals_ipc::{CommandErrorBody, DisksPart, Overview, Part, PartId, RunnersPart, SensorsPart};
 
 use crate::format;
 use crate::i18n::Locale;
@@ -40,14 +40,9 @@ pub struct TileCard {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OverviewView {
     Loading,
+    /// The call failed as a whole, or every part of its answer did
     Error(&'static str),
-    /// Some tiles failed: the banner says how many, the failed tiles say so themselves
-    Partial {
-        tiles: Vec<TileCard>,
-        failed: usize,
-        message: String,
-    },
-    Ready(Vec<TileCard>),
+    Ready(Board),
 }
 
 /// The word of the pill of a tone; a thing to do reads "To do", not "Attention".
@@ -162,9 +157,15 @@ fn tile_for(overview: &Overview, module: Module, locale: Locale) -> Option<TileV
         }),
         Module::Disks => tile_of(&overview.disks, locale, |part| {
             part.volume.as_ref().map_or(TileView::Empty, |volume| {
+                let used = (texts.disks_hint)(volume.used_pct);
+                let hint = if is_drive_health_unknown(part) {
+                    format!("{used} · {}", texts.disks_health_unknown)
+                } else {
+                    used
+                };
                 ready(
                     format::bytes(volume.free_bytes, locale),
-                    (texts.disks_hint)(volume.used_pct),
+                    hint,
                     part.tone,
                     locale,
                 )
@@ -221,42 +222,127 @@ fn tile_for(overview: &Overview, module: Module, locale: Locale) -> Option<TileV
     })
 }
 
-/// The screen over the one answer of the overview command: a tile per part, in the order of `Module::ALL`, with the
-/// tone and the words the core decided. `None` is the answer not yet here; the call that failed as a whole is an
-/// error of the screen, a part that failed is a tile that says so.
+/// The one line over the tiles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verdict {
+    AllOk,
+    /// How many sections the core put on its attention list
+    Attention(usize),
+    /// Nothing asks for attention, but not every section answered
+    Partial,
+}
+
+/// The answered overview: the verdict, the banner of the failed parts and the two grids of tiles.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Board {
+    pub verdict: Verdict,
+    pub banner: Option<String>,
+    /// The sections of the core's attention list, in its order
+    pub attention: Vec<TileCard>,
+    /// Every other section, in the order of `Module::ALL`
+    pub calm: Vec<TileCard>,
+}
+
+/// The module that shows a part.
+const fn module_of(part: PartId) -> Module {
+    match part {
+        PartId::Errors => Module::Errors,
+        PartId::Disks => Module::Disks,
+        PartId::Runners => Module::Runners,
+        PartId::Sensors => Module::Sensors,
+        PartId::Startup => Module::Startup,
+        PartId::Updates => Module::Updates,
+        PartId::Network => Module::Network,
+        PartId::Optimize => Module::Optimize,
+    }
+}
+
+/// The drives answered and nothing says how they are: WMI failed, or Windows does not know. The other parts without a
+/// tone name their reason on their tile; this one holds back the verdict that all is well.
+const fn is_drive_health_unknown(part: &DisksPart) -> bool {
+    part.tone.is_none()
+}
+
+/// The board over an answered overview: the sections the core lists for attention, then every other section in the
+/// order of `Module::ALL`. A failed part is a calm tile that says so, counted by the banner.
+pub fn board_of(overview: &Overview, locale: Locale) -> Board {
+    let card = |module| tile_for(overview, module, locale).map(|view| TileCard { module, view });
+    let attention: Vec<TileCard> = overview
+        .attention
+        .iter()
+        .filter_map(|part| card(module_of(*part)))
+        .collect();
+    let calm: Vec<TileCard> = Module::ALL
+        .into_iter()
+        .filter(|module| attention.iter().all(|listed| listed.module != *module))
+        .filter_map(card)
+        .collect();
+    let failed = calm
+        .iter()
+        .filter(|tile| matches!(tile.view, TileView::Error(_)))
+        .count();
+    let verdict = if !attention.is_empty() {
+        Verdict::Attention(attention.len())
+    } else if failed > 0 || overview.disks.as_ref().is_ok_and(is_drive_health_unknown) {
+        Verdict::Partial
+    } else {
+        Verdict::AllOk
+    };
+    Board {
+        verdict,
+        banner: (failed > 0).then(|| (locale.texts().overview.partial)(failed)),
+        attention,
+        calm,
+    }
+}
+
+/// The words of a verdict.
+pub fn verdict_text(verdict: Verdict, locale: Locale) -> String {
+    let texts = &locale.texts().overview;
+    match verdict {
+        Verdict::AllOk => texts.verdict_ok.to_owned(),
+        Verdict::Attention(count) => (texts.verdict_attention)(count),
+        Verdict::Partial => texts.verdict_partial.to_owned(),
+    }
+}
+
+/// The tone of the verdict: the worst of its sections, which the core lists first; none when not all is known.
+pub fn verdict_tone(board: &Board) -> Option<Tone> {
+    match board.verdict {
+        Verdict::AllOk => Some(Tone::Ok),
+        Verdict::Partial => None,
+        Verdict::Attention(_) => board.attention.first().and_then(|card| match &card.view {
+            TileView::Ready(ready) => ready.tone.map(|(tone, _)| tone),
+            TileView::Error(_) | TileView::Empty => None,
+        }),
+    }
+}
+
+/// The screen over the one answer of the overview command. `None` is the answer not yet here; the call that failed as
+/// a whole, or in every part, is an error of the screen.
 pub fn screen_of(answer: Option<Result<&Overview, &'static str>>, locale: Locale) -> OverviewView {
     let overview = match answer {
         None => return OverviewView::Loading,
         Some(Err(message)) => return OverviewView::Error(message),
         Some(Ok(overview)) => overview,
     };
-    let tiles: Vec<TileCard> = Module::ALL
-        .into_iter()
-        .filter_map(|module| {
-            tile_for(overview, module, locale).map(|view| TileCard { module, view })
-        })
-        .collect();
-    let failures: Vec<&'static str> = tiles
-        .iter()
-        .filter_map(|tile| match tile.view {
-            TileView::Error(message) => Some(message),
-            _ => None,
-        })
-        .collect();
-    let failed = failures.len();
-    if let Some(first) = failures.first()
-        && failed == tiles.len()
-    {
-        return OverviewView::Error(first);
+    let board = board_of(overview, locale);
+    let first_failure = board.calm.first().and_then(|card| match card.view {
+        TileView::Error(message) => Some(message),
+        _ => None,
+    });
+    match first_failure {
+        Some(message)
+            if board.attention.is_empty()
+                && board
+                    .calm
+                    .iter()
+                    .all(|card| matches!(card.view, TileView::Error(_))) =>
+        {
+            OverviewView::Error(message)
+        }
+        _ => OverviewView::Ready(board),
     }
-    if failed > 0 {
-        return OverviewView::Partial {
-            tiles,
-            failed,
-            message: (locale.texts().overview.partial)(failed),
-        };
-    }
-    OverviewView::Ready(tiles)
 }
 
 /// What a failed part says, by the kind of its failure.
@@ -267,9 +353,9 @@ pub fn part_text(body: &CommandErrorBody, locale: Locale) -> &'static str {
 #[cfg(test)]
 mod tests {
     use vitals_ipc::{
-        CommandErrorKind, DisksPart, ErrorsPart, NetworkPart, OptimizePart, Probe, RunnerCount,
-        RunnersPart, SensorPoint, SensorsPart, StartupPart, SystemVolume, Tone as Wire,
-        UpdatesPart,
+        CommandErrorKind, DisksPart, ErrorsPart, NetworkPart, OptimizePart, PartId, Probe,
+        RunnerCount, RunnersPart, SensorPoint, SensorsPart, StartupPart, SystemVolume,
+        Tone as Wire, UpdatesPart,
     };
 
     use super::*;
@@ -381,9 +467,10 @@ mod tests {
         }
     }
 
-    fn cards(view: &OverviewView) -> &[TileCard] {
+    /// The tiles of both grids: the attention first, then the calm ones.
+    fn cards(view: &OverviewView) -> Vec<TileCard> {
         match view {
-            OverviewView::Ready(tiles) | OverviewView::Partial { tiles, .. } => tiles,
+            OverviewView::Ready(board) => [board.attention.clone(), board.calm.clone()].concat(),
             other => panic!("no tiles: {other:?}"),
         }
     }
@@ -698,21 +785,36 @@ mod tests {
     }
 
     #[test]
+    fn the_screen_keeps_the_one_attention_tile_when_every_other_part_failed() {
+        let mut overview = troubled();
+        overview.attention = vec![PartId::Disks];
+        overview.errors = Err(failed(CommandErrorKind::Storage));
+        overview.runners = Some(Err(failed(CommandErrorKind::Io)));
+        overview.sensors = Err(failed(CommandErrorKind::Io));
+        overview.startup = Err(failed(CommandErrorKind::Io));
+        overview.updates = Err(failed(CommandErrorKind::Io));
+        overview.network = Err(failed(CommandErrorKind::Io));
+        overview.optimize = Err(failed(CommandErrorKind::Io));
+        let view = screen_of(Some(Ok(&overview)), EN);
+        let OverviewView::Ready(board) = view else {
+            panic!("not ready: {view:?}");
+        };
+        assert_eq!(board.verdict, Verdict::Attention(1));
+        assert_eq!(modules(&board.attention), [Module::Disks]);
+        assert_eq!(board.banner.as_deref(), Some("7 sections did not answer"));
+    }
+
+    #[test]
     fn the_screen_is_partial_with_the_count_of_the_failed_parts() {
         let mut overview = quiet();
         overview.disks = Err(failed(CommandErrorKind::Io));
         overview.network = Err(failed(CommandErrorKind::Storage));
         let view = screen_of(Some(Ok(&overview)), EN);
-        let OverviewView::Partial {
-            tiles,
-            failed: count,
-            message,
-        } = &view
-        else {
-            panic!("not partial: {view:?}");
+        let OverviewView::Ready(board) = &view else {
+            panic!("not ready: {view:?}");
         };
-        assert_eq!(*count, 2);
-        assert_eq!(message, "2 sections did not answer");
+        assert_eq!(board.banner.as_deref(), Some("2 sections did not answer"));
+        let tiles = cards(&view);
         assert_eq!(tiles.len(), 8);
         assert_eq!(
             read(&overview, Module::Disks, EN),
@@ -743,6 +845,242 @@ mod tests {
         assert_eq!(
             part_text(&failed(CommandErrorKind::Storage), Locale::Ru),
             Locale::Ru.texts().common.storage
+        );
+    }
+
+    /// The quiet answer with its one warning settled: no part asks for attention.
+    fn all_ok() -> Overview {
+        let mut overview = quiet();
+        overview.startup = Ok(StartupPart {
+            listed: 3,
+            starting: 2,
+            heavy: 0,
+            tone: Some(Wire::Ok),
+        });
+        overview
+    }
+
+    /// Disks in danger, errors and startup with a warning, listed as the core lists them.
+    fn troubled() -> Overview {
+        let mut overview = quiet();
+        overview.errors = Ok(ErrorsPart {
+            days_without_crash: Some(3),
+            has_history: true,
+            crash_like: 7,
+            tone: Some(Wire::Warn),
+        });
+        overview.disks = Ok(DisksPart {
+            volume: Some(SystemVolume {
+                letter: "C".to_owned(),
+                free_bytes: 50 * GIB,
+                used_pct: 75,
+            }),
+            tone: Some(Wire::Danger),
+        });
+        overview.attention = vec![PartId::Disks, PartId::Errors, PartId::Startup];
+        overview
+    }
+
+    fn modules(cards: &[TileCard]) -> Vec<Module> {
+        cards.iter().map(|card| card.module).collect()
+    }
+
+    fn view_in(cards: &[TileCard], module: Module) -> &TileView {
+        cards
+            .iter()
+            .find(|card| card.module == module)
+            .map_or_else(|| panic!("no tile for {module:?}"), |card| &card.view)
+    }
+
+    #[test]
+    fn the_board_is_all_ok_when_every_part_answered_and_none_asks_for_attention() {
+        let board = board_of(&all_ok(), EN);
+        assert_eq!(board.verdict, Verdict::AllOk);
+        assert_eq!(board.banner, None);
+        assert_eq!(board.attention, Vec::new());
+        assert_eq!(modules(&board.calm), Module::ALL);
+        assert_eq!(tile(view_in(&board.calm, Module::Disks)).hint, "Used 75 %");
+    }
+
+    #[test]
+    fn the_board_puts_the_attention_tiles_first_in_the_order_of_the_core() {
+        let board = board_of(&troubled(), EN);
+        assert_eq!(board.verdict, Verdict::Attention(3));
+        assert_eq!(board.banner, None);
+        assert_eq!(
+            modules(&board.attention),
+            [Module::Disks, Module::Errors, Module::Startup]
+        );
+        assert_eq!(
+            modules(&board.calm),
+            [
+                Module::Runners,
+                Module::Sensors,
+                Module::Updates,
+                Module::Network,
+                Module::Optimize,
+            ]
+        );
+        let disks = view_in(&board.attention, Module::Disks);
+        assert_eq!(tile(disks).reading, "50.0 GB");
+        assert_eq!(tile(disks).hint, "Used 75 %");
+        assert_eq!(tone_of(disks), Some(Tone::Danger));
+    }
+
+    #[test]
+    fn the_board_is_partial_when_a_part_failed_and_none_asks_for_attention() {
+        let mut overview = all_ok();
+        overview.network = Err(failed(CommandErrorKind::Storage));
+        let board = board_of(&overview, EN);
+        assert_eq!(board.verdict, Verdict::Partial);
+        assert_eq!(board.banner.as_deref(), Some("1 section did not answer"));
+        assert_eq!(board.attention, Vec::new());
+        assert_eq!(modules(&board.calm), Module::ALL);
+        assert_eq!(
+            view_in(&board.calm, Module::Network),
+            &TileView::Error(EN.texts().common.storage)
+        );
+    }
+
+    #[test]
+    fn the_board_counts_the_attention_and_keeps_the_banner_of_a_failed_part() {
+        let mut overview = troubled();
+        overview.network = Err(failed(CommandErrorKind::Io));
+        let board = board_of(&overview, EN);
+        assert_eq!(board.verdict, Verdict::Attention(3));
+        assert_eq!(board.banner.as_deref(), Some("1 section did not answer"));
+        assert_eq!(
+            view_in(&board.calm, Module::Network),
+            &TileView::Error(EN.texts().common.unexpected)
+        );
+    }
+
+    #[test]
+    fn drives_without_a_tone_hold_back_all_ok_and_the_tile_says_why() {
+        let mut overview = all_ok();
+        overview.disks = Ok(DisksPart {
+            volume: Some(SystemVolume {
+                letter: "C".to_owned(),
+                free_bytes: 50 * GIB,
+                used_pct: 75,
+            }),
+            tone: None,
+        });
+        let board = board_of(&overview, EN);
+        assert_eq!(board.verdict, Verdict::Partial);
+        assert_eq!(board.banner, None);
+        let disks = view_in(&board.calm, Module::Disks);
+        assert_eq!(tile(disks).reading, "50.0 GB");
+        assert_eq!(tile(disks).hint, "Used 75 % · drive health unknown");
+        assert_eq!(tone_of(disks), None);
+    }
+
+    #[test]
+    fn drives_without_a_volume_and_without_a_tone_hold_back_all_ok() {
+        let mut overview = all_ok();
+        overview.disks = Ok(DisksPart {
+            volume: None,
+            tone: None,
+        });
+        let board = board_of(&overview, EN);
+        assert_eq!(board.verdict, Verdict::Partial);
+        assert_eq!(board.banner, None);
+        assert_eq!(view_in(&board.calm, Module::Disks), &TileView::Empty);
+    }
+
+    #[test]
+    fn the_other_parts_without_a_tone_name_their_reason_and_stay_all_ok() {
+        // quiet() already holds updates that were never checked, with no tone
+        assert!(
+            matches!(&all_ok().updates, Ok(part) if part.checked_at.is_none() && part.tone.is_none())
+        );
+        let mut docker_off = all_ok();
+        docker_off.runners = Some(Ok(RunnersPart {
+            counted: None,
+            is_docker_running: false,
+            tone: None,
+        }));
+        assert_eq!(board_of(&docker_off, EN).verdict, Verdict::AllOk);
+        let mut no_sample = all_ok();
+        no_sample.sensors = Ok(SensorsPart {
+            sample: None,
+            tone: None,
+        });
+        assert_eq!(board_of(&no_sample, EN).verdict, Verdict::AllOk);
+    }
+
+    #[test]
+    fn a_thing_to_do_is_not_attention() {
+        let mut overview = all_ok();
+        overview.updates = Ok(UpdatesPart {
+            pending: 3,
+            is_busy: false,
+            checked_at: Some(1_765_000_000),
+            no_winget: false,
+            tone: Some(Wire::Todo),
+        });
+        let board = board_of(&overview, EN);
+        assert_eq!(board.verdict, Verdict::AllOk);
+        assert_eq!(board.attention, Vec::new());
+        assert_eq!(
+            tone_of(view_in(&board.calm, Module::Updates)),
+            Some(Tone::Accent)
+        );
+    }
+
+    #[test]
+    fn the_board_without_runners_has_seven_tiles() {
+        let mut overview = all_ok();
+        overview.runners = None;
+        let board = board_of(&overview, EN);
+        assert_eq!(board.verdict, Verdict::AllOk);
+        assert_eq!(board.attention, Vec::new());
+        assert_eq!(board.calm.len(), 7);
+        assert!(!modules(&board.calm).contains(&Module::Runners));
+    }
+
+    #[test]
+    fn the_verdict_counts_the_sections_in_the_forms_of_the_language() {
+        let ru = |count| verdict_text(Verdict::Attention(count), Locale::Ru);
+        assert_eq!(ru(1), "1 раздел требует внимания");
+        assert_eq!(ru(2), "2 раздела требуют внимания");
+        assert_eq!(ru(5), "5 разделов требуют внимания");
+        assert_eq!(ru(11), "11 разделов требуют внимания");
+        assert_eq!(ru(21), "21 раздел требует внимания");
+        assert_eq!(ru(22), "22 раздела требуют внимания");
+        assert_eq!(
+            verdict_text(Verdict::Attention(1), EN),
+            "1 section needs attention"
+        );
+        assert_eq!(
+            verdict_text(Verdict::Attention(2), EN),
+            "2 sections need attention"
+        );
+    }
+
+    #[test]
+    fn the_verdict_takes_the_tone_of_its_worst_section() {
+        assert_eq!(verdict_tone(&board_of(&all_ok(), EN)), Some(Tone::Ok));
+        assert_eq!(verdict_tone(&board_of(&troubled(), EN)), Some(Tone::Danger));
+        let mut warned = quiet();
+        warned.attention = vec![PartId::Startup];
+        assert_eq!(verdict_tone(&board_of(&warned, EN)), Some(Tone::Warn));
+        let mut partial = all_ok();
+        partial.network = Err(failed(CommandErrorKind::Io));
+        assert_eq!(verdict_tone(&board_of(&partial, EN)), None);
+    }
+
+    #[test]
+    fn the_verdict_without_a_count_reads_in_both_languages() {
+        assert_eq!(verdict_text(Verdict::AllOk, Locale::Ru), "Всё в порядке");
+        assert_eq!(verdict_text(Verdict::AllOk, EN), "All OK");
+        assert_eq!(
+            verdict_text(Verdict::Partial, Locale::Ru),
+            "Нет проблем в разделах, которые ответили"
+        );
+        assert_eq!(
+            verdict_text(Verdict::Partial, EN),
+            "No problems in the sections that answered"
         );
     }
 }
