@@ -1,7 +1,7 @@
 //! The last two hours of a reading in equal slots, one per five-minute sample.
 //!
-//! Slots are counted from the newest sample, not from the clock, so a collector that drifts by a second leaves no
-//! false gap.
+//! Slots are counted from sample to sample, not by the clock, so a collector that takes a few seconds more than its
+//! five minutes leaves no false gap.
 
 use vitals_ipc::Trend;
 
@@ -23,17 +23,26 @@ pub fn trend_of(samples: impl IntoIterator<Item = (i64, Option<f64>)>, now: i64)
     let Some(&(newest, _)) = past.last() else {
         return Trend { slots };
     };
-    let silent = now.saturating_sub(newest) / SLOT_SECONDS;
-    for (time, value) in past {
-        let age = newest.saturating_sub(time);
-        let before_newest = age.saturating_add(SLOT_SECONDS / 2) / SLOT_SECONDS;
-        let slot = usize::try_from(silent.saturating_add(before_newest))
+    let mut back = now.saturating_sub(newest) / SLOT_SECONDS;
+    // The newest sample of the slot being filled; the first one to land in a slot is its latest
+    let mut anchor = newest;
+    let mut is_first = true;
+    for (time, value) in past.into_iter().rev() {
+        let steps = anchor.saturating_sub(time).saturating_add(SLOT_SECONDS / 2) / SLOT_SECONDS;
+        if steps == 0 && !is_first {
+            continue;
+        }
+        is_first = false;
+        anchor = time;
+        back = back.saturating_add(steps);
+        let slot = usize::try_from(back)
             .ok()
             .and_then(|back| (TREND_SLOTS - 1).checked_sub(back))
             .and_then(|index| slots.get_mut(index));
-        if let Some(slot) = slot {
-            *slot = value;
-        }
+        let Some(slot) = slot else {
+            break;
+        };
+        *slot = value;
     }
     Trend { slots }
 }
@@ -69,6 +78,15 @@ mod tests {
     #[test]
     fn a_drifting_collector_fills_every_slot() {
         assert_eq!(trend_of(samples(0), NOW).slots, places());
+    }
+
+    #[test]
+    fn a_collector_slowed_by_silent_routers_fills_every_slot() {
+        let slow = (0..24_i32).map(|place| {
+            let back = i64::from(23 - place);
+            (NOW - back * 312, Some(f64::from(place)))
+        });
+        assert_eq!(trend_of(slow, NOW).slots, places());
     }
 
     #[test]

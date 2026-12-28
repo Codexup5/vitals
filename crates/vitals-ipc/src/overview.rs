@@ -78,7 +78,7 @@ pub struct Overview {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorsPart {
-    /// Whole days since the last crash-like event; `None` while there is no history to count from
+    /// Whole days since Windows itself last crashed, programs not counted; `None` while there is no history to count from
     pub days_without_crash: Option<i64>,
     /// The health log holds any history
     pub has_history: bool,

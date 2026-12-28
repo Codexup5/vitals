@@ -162,7 +162,7 @@ fn headline_of(cause: &Cause<'_>, locale: Locale) -> String {
     match cause {
         Cause::Errors(part) if is_failure_today(part) => texts.failure_today.to_owned(),
         Cause::Errors(part) => (texts.failures_week)(part.recent),
-        Cause::Disks(part) => low_volume(part).map_or_else(
+        Cause::Disks(part) => space_cause(part).map_or_else(
             || texts.drive_attention.to_owned(),
             |volume| (texts.disk_low)(&volume.letter),
         ),
@@ -211,7 +211,7 @@ fn action_of(cause: &Cause<'_>, locale: Locale) -> Action {
     let texts = &locale.texts().advice;
     let (label, section) = match cause {
         Cause::Errors(_) => (texts.see_errors, Section::Errors),
-        Cause::Disks(part) if part.is_low => (texts.free_space, Section::Disks),
+        Cause::Disks(part) if space_cause(part).is_some() => (texts.free_space, Section::Disks),
         Cause::Disks(_) => (texts.open_disks, Section::Disks),
         Cause::Runners(_) => (texts.open_runners, Section::Runners),
         Cause::Sensors(_) => (texts.open_sensors, Section::Sensors),
@@ -234,6 +234,7 @@ fn gain_of(cause: &Cause<'_>, locale: Locale) -> Option<String> {
     let Cause::Disks(part) = cause else {
         return None;
     };
+    space_cause(part)?;
     let (bytes, is_upper_bound) = reclaim_of(part)?;
     let texts = &locale.texts().advice;
     let line = if is_upper_bound {
@@ -255,9 +256,22 @@ fn has_failed(overview: &Overview) -> bool {
         || overview.optimize.is_err()
 }
 
-/// A part failed, or the drives answered and nothing says how they are.
+/// The sensors or the network answered without a fresh reading: after a start the collector has not come round yet.
+fn lacks_readings(overview: &Overview) -> bool {
+    overview
+        .sensors
+        .as_ref()
+        .is_ok_and(|part| part.sample.is_none())
+        || overview
+            .network
+            .as_ref()
+            .is_ok_and(|part| part.internet.is_none())
+}
+
+/// A part failed, or one answered and nothing says how it is.
 fn is_partial(overview: &Overview) -> bool {
     has_failed(overview)
+        || lacks_readings(overview)
         || overview
             .disks
             .as_ref()
@@ -345,7 +359,7 @@ fn calm(overview: &Overview, locale: Locale) -> Verdict {
         .errors
         .as_ref()
         .ok()
-        .and_then(|part| u32::try_from(part.days_without_crash?).ok())
+        .and_then(days_since_failure)
         .map(texts.days_calm);
     let free = overview
         .disks
@@ -377,6 +391,8 @@ pub fn verdict_of(overview: &Overview, locale: Locale) -> VerdictView {
         None if is_partial(overview) => {
             let sentence = if has_failed(overview) {
                 texts.answered_well
+            } else if lacks_readings(overview) {
+                texts.readings_missing
             } else {
                 texts.drives_unknown
             };
@@ -560,7 +576,7 @@ mod tests {
             .ok()
             .and_then(|back| strip.iter_mut().rev().nth(back))
         {
-            *day = Some(recent);
+            *day = Some(recent.max(1));
         }
         ErrorsPart {
             days_without_crash: Some(days),
@@ -1047,7 +1063,7 @@ mod tests {
         assert_eq!(found.headline, "All is well");
         assert_eq!(
             found.sentence,
-            "Everything works normally. 12 days without crashes. 210.0 GB free on drive C."
+            "Everything works normally. 12 days without failures. 210.0 GB free on drive C."
         );
         assert_eq!(found.action.section, None);
         assert_eq!(found.gain, None);
@@ -1056,7 +1072,7 @@ mod tests {
         assert_eq!(found.action.label, "Проверить снова");
         assert_eq!(
             found.sentence,
-            "Всё работает нормально. 12 дней без падений. На диске C свободно 210,0 ГБ."
+            "Всё работает нормально. 12 дней без сбоев. На диске C свободно 210,0 ГБ."
         );
         assert_eq!(todo_of(&quiet(), EN), [] as [Todo; 0]);
     }
@@ -1071,7 +1087,7 @@ mod tests {
         assert_eq!(found.mood, Mood::Calm);
         assert_eq!(
             found.sentence,
-            "The graphics card is hot: 84 °C. 12 days without crashes. 210.0 GB free on drive C."
+            "The graphics card is hot: 84 °C. 12 days without failures. 210.0 GB free on drive C."
         );
         assert!(
             verdict(&overview, RU)
@@ -1107,7 +1123,13 @@ mod tests {
             errors: Ok(errors(12, 0, Tone::Ok)),
             ..first.clone()
         };
-        assert_eq!(verdict(&with_history, EN).mood, Mood::Calm);
+        // Without a fresh reading nothing says that all is well
+        let unread = verdict(&with_history, EN);
+        assert_eq!(unread.mood, Mood::Neutral);
+        assert_eq!(
+            unread.sentence,
+            "The sensors or the network have no fresh reading yet."
+        );
         let with_failure = Overview {
             updates: failed(),
             ..first.clone()

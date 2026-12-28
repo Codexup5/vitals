@@ -90,9 +90,13 @@ pub fn OverviewPage() -> impl IntoView {
                 failed.get().flatten().map(|message| view! { <PartialBanner message retry=refresh /> })
             }}
             {move || match phase.get() {
-                Phase::Loading => view! { <Bones /> }.into_any(),
+                Phase::Loading => view! { <HiddenTitle /> <Bones /> }.into_any(),
                 Phase::Error(message) => {
-                    view! { <Failure message retry=retry() on_retry=refresh /> }.into_any()
+                    view! {
+                        <HiddenTitle />
+                        <Failure message retry=retry() on_retry=refresh />
+                    }
+                        .into_any()
                 }
                 Phase::FirstStart(sentence) => view! { <FirstStart sentence /> }.into_any(),
                 Phase::Ready => {
@@ -109,6 +113,13 @@ pub fn OverviewPage() -> impl IntoView {
             }}
         </main>
     }
+}
+
+/// The heading of the states that show none: a screen reader still finds the page by it
+#[component]
+fn HiddenTitle() -> impl IntoView {
+    let store = PreferencesStore::get();
+    view! { <h1 class="visually-hidden">{move || store.locale().texts().app.overview}</h1> }
 }
 
 /// The banner over the blocks that stand when some parts did not answer: how many, and one retry for all

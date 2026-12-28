@@ -309,10 +309,13 @@ pub fn updates_part(status: &UpdatesStatus) -> UpdatesPart {
     }
 }
 
-/// The last probe of the internet and its tone, and the trend of its round trip. `samples` are those of the trend
-/// window, oldest first.
+/// The last probe of the internet while it is fresh and its tone, and the trend of its round trip. `samples` are those
+/// of the trend window, oldest first.
 pub fn network_part(samples: &[NetSample], now: i64) -> NetworkPart {
-    let latest = samples.last().map(|sample| sample.internet);
+    let latest = samples
+        .last()
+        .filter(|sample| is_fresh(sample.time, now))
+        .map(|sample| sample.internet);
     NetworkPart {
         internet: latest,
         tone: latest.as_ref().map(probe_tone),
@@ -924,6 +927,14 @@ mod tests {
         };
         assert_eq!(of(dead).tone, Some(Tone::Danger));
         assert_eq!(probe_tone(&dead), Tone::Danger);
+        let old = NetSample {
+            time: 0,
+            gateway: None,
+            internet: dead,
+        };
+        assert!(network_part(&[old], FRESH_SECONDS).internet.is_some());
+        let stale = network_part(&[old], FRESH_SECONDS + 1);
+        assert_eq!((stale.internet, stale.tone), (None, None));
         let none = network_part(&[], 0);
         assert_eq!(none.internet, None);
         assert_eq!(none.tone, None);

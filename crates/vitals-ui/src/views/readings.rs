@@ -165,7 +165,8 @@ fn gpu(
     locale: Locale,
 ) -> Result<ReadingReady, &'static str> {
     let texts = &locale.texts().readings;
-    let value = sample.gpu_temp_c.ok_or(texts.no_fresh_reading)?;
+    // A fresh sample without it: a card nvidia-smi does not know
+    let value = sample.gpu_temp_c.ok_or(texts.no_temperature)?;
     Ok(degrees(
         value,
         GPU_WARM_C,
@@ -515,7 +516,9 @@ mod tests {
             }));
             let [cpu, gpu, memory, _] = of_sensors(part, locale);
             assert_eq!(cpu.title, texts.cpu_temp);
-            for tile in [cpu, gpu, memory] {
+            // The sample is fresh, so no reading of the card is on its way
+            assert_eq!(gpu.view, ReadingView::Missing(texts.no_temperature));
+            for tile in [cpu, memory] {
                 assert_eq!(tile.view, ReadingView::Missing(texts.no_fresh_reading));
             }
         }

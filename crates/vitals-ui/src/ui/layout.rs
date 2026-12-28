@@ -101,13 +101,14 @@ pub fn Layout(children: Children) -> impl IntoView {
     // The frame asks once at start, for the streak of the title bar and the sections of the menu
     let overview = OverviewStore::get();
     overview.ask();
-    // The brief: the runners module is hidden on a PC with neither Docker nor a runner, and until the core answers
+    // The brief: the runners module is hidden on a PC with neither Docker nor a runner, and until the core answers;
+    // a failed first answer hides nothing
     let has_runners = Memo::new(move |_| {
         overview.with(|state| {
             state
                 .answer
                 .as_ref()
-                .is_some_and(|answer| answer.runners.is_some())
+                .map_or_else(|| state.error.is_some(), |answer| answer.runners.is_some())
         })
     });
     // The tray asks for a section by its id; an id the window does not know is ignored

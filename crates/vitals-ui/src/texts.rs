@@ -190,6 +190,7 @@ pub struct Advice {
     pub all_works: &'static str,
     pub answered_well: &'static str,
     pub drives_unknown: &'static str,
+    pub readings_missing: &'static str,
     /// A hot card, named where the rest would be said to work; the temperature
     pub cpu_hot_at: fn(&str) -> String,
     pub gpu_hot_at: fn(&str) -> String,
@@ -1833,6 +1834,7 @@ pub static RU: Texts = Texts {
         all_works: "Всё работает нормально.",
         answered_well: "В ответивших разделах проблем нет.",
         drives_unknown: "Состояние дисков неизвестно.",
+        readings_missing: "От датчиков или сети ещё нет свежих замеров.",
         cpu_hot_at: |temperature| format!("Процессор греется: {temperature}."),
         gpu_hot_at: |temperature| format!("Видеокарта греется: {temperature}."),
         reads_now: |temperature| format!("Сейчас {temperature}."),
@@ -1848,7 +1850,7 @@ pub static RU: Texts = Texts {
         average_reply: |time| format!("Средний отклик {time}."),
         days_calm: |days| {
             let word = ru_form(days, ["день", "дня", "дней"]);
-            format!("{days} {word} без падений.")
+            format!("{days} {word} без сбоев.")
         },
         free_on: |free, letter| format!("На диске {letter} свободно {free}."),
         gain_about: |size| format!("Можно вернуть около {size}"),
@@ -2809,6 +2811,7 @@ pub static EN: Texts = Texts {
         all_works: "Everything works normally.",
         answered_well: "No problems in the sections that answered.",
         drives_unknown: "The health of the drives is unknown.",
+        readings_missing: "The sensors or the network have no fresh reading yet.",
         cpu_hot_at: |temperature| format!("The CPU is hot: {temperature}."),
         gpu_hot_at: |temperature| format!("The graphics card is hot: {temperature}."),
         reads_now: |temperature| format!("It reads {temperature} now."),
@@ -2824,7 +2827,7 @@ pub static EN: Texts = Texts {
         average_reply: |time| format!("The average reply takes {time}."),
         days_calm: |days| {
             let word = if days == 1 { "day" } else { "days" };
-            format!("{days} {word} without crashes.")
+            format!("{days} {word} without failures.")
         },
         free_on: |free, letter| format!("{free} free on drive {letter}."),
         gain_about: |size| format!("You can get back about {size}"),

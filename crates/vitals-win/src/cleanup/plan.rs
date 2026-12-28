@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use vitals_ipc::{
-    CleanupHow, CleanupItemReport, CleanupOutcome, CleanupPreview, CleanupReport, PreviewItem,
+    CleanupHow, CleanupItemReport, CleanupOutcome, CleanupPreview, CleanupReport, PreviewItem, Tile,
 };
 
 use super::execute::{self, Tally, Target};
@@ -189,8 +189,9 @@ pub fn log(report: &CleanupReport, data_dir: &Path) -> std::io::Result<()> {
     writeln!(file, "{line}")
 }
 
-/// The candidates of a scan after a run: what each one freed is gone from its size.
-pub fn shrink(candidates: &mut [Candidate], report: &CleanupReport) {
+/// The candidates and the tiles of a scan after a run: what each candidate freed is gone from its size and from the
+/// deepest tile that holds its folder.
+pub fn shrink(candidates: &mut [Candidate], tiles: &mut [Tile], report: &CleanupReport) {
     for candidate in candidates {
         if let Some(item) = report
             .items
@@ -198,6 +199,15 @@ pub fn shrink(candidates: &mut [Candidate], report: &CleanupReport) {
             .find(|item| item.candidate_id == candidate.id)
         {
             candidate.bytes = candidate.bytes.saturating_sub(item.tally.freed);
+            let holder = candidate.path.as_deref().and_then(|path| {
+                tiles
+                    .iter_mut()
+                    .filter(|tile| !tile.is_rest && path.starts_with(&tile.path))
+                    .max_by_key(|tile| tile.path.components().count())
+            });
+            if let Some(tile) = holder {
+                tile.bytes = tile.bytes.saturating_sub(item.tally.freed);
+            }
         }
     }
 }
@@ -207,7 +217,7 @@ mod tests {
     use std::fs;
     use std::time::Duration;
 
-    use vitals_ipc::Group;
+    use vitals_ipc::{Category, Group};
 
     use super::*;
 
@@ -274,8 +284,24 @@ mod tests {
         assert_eq!(logged, report);
 
         let mut scanned = candidates;
-        shrink(&mut scanned, &report);
+        let tile = |path: PathBuf, bytes| Tile {
+            label: path.display().to_string(),
+            path,
+            bytes,
+            category: Category::Other,
+            is_rest: false,
+        };
+        let mut tiles = vec![
+            tile(places.temp.parent().unwrap().to_path_buf(), 500),
+            tile(places.temp.clone(), 45),
+            tile(places.home.join("Downloads"), 7),
+        ];
+        let freed = report.items[0].tally.freed;
+        shrink(&mut scanned, &mut tiles, &report);
         assert_eq!(scanned[0].bytes, 0);
+        assert!(freed > 0);
+        assert_eq!(tiles[1].bytes, 45 - freed, "the deepest tile gives");
+        assert_eq!(tiles[2].bytes, 7);
     }
 
     #[test]

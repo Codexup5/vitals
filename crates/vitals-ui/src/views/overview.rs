@@ -391,7 +391,11 @@ mod tests {
                 tone: Some(Tone::Todo),
             }),
             network: Ok(NetworkPart {
-                internet: None,
+                internet: Some(vitals_ipc::Probe {
+                    avg_ms: Some(26.0),
+                    loss_pct: 0.0,
+                    jitter_ms: None,
+                }),
                 tone: None,
                 trend: Trend { slots: Vec::new() },
             }),
@@ -417,6 +421,11 @@ mod tests {
         overview.sensors = Ok(SensorsPart {
             sample: None,
             ..sensors()
+        });
+        overview.network = Ok(NetworkPart {
+            internet: None,
+            tone: None,
+            trend: Trend { slots: Vec::new() },
         });
         overview
     }
