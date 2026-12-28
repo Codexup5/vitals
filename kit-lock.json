@@ -1,12 +1,12 @@
 {
   "format": 4,
-  "kit": "2.1.2",
+  "kit": "2.2.4",
   "template": "any",
   "packs": {},
   "reference": false,
   "ci": "none",
   "files": {
-    ".claude/rules/kit.md": "9d222cd9e0a06128db96c071b82fac00ec26390b158a773f2a1332ede12fc642"
+    ".claude/rules/kit.md": "14f1d5033be5c17cfb48ba5df67ffdfc06e9838cfbd4d8e8f20a781f3a61ce5d"
   },
   "seeds": {},
   "scripts": {}

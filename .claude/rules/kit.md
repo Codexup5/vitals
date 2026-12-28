@@ -54,6 +54,7 @@ nor a kit mode.
 - **Boy-scout:** a touched file is brought to the canon, an untouched one stays; large debt outside the task is a report
   finding, not an edit.
 - Confirm first: a new domain, deletion, irreversible changes, canon edits.
+- A green PR: `kit-pr merge N` alone on the line, its question asked word for word, then again.
 - A width is checked on the page, never by resizing the user's browser (`kit:verify`, `page-width.md`).
 - A kit command's `next:` block: hand the owner its commands ready to run.
 - Done = `kit-verify` green **and** the scenario checked (`verify`). Anything unchecked is called unchecked.
@@ -64,6 +65,6 @@ The kit runs these checks itself: do not run them again by hand or in an agent, 
 
 - Edit (after every edit): `rustfmt --edition 2024 {file}`
 - Stop (end of every answer): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo xtask check`, `kit-debt check csp -- kit-csp check --format json`
-- Step (every /kit:ship step): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings`, `cargo xtask check`, `cargo test --workspace --locked`, `kit-debt check csp -- kit-csp check --format json`
+- Step (every /kit:ship step): `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings`, `cargo xtask check`, `cargo test --workspace --locked`, `kit-debt check csp -- kit-csp check --format json`, `kit-debt check tests -- kit-tests check --format json`
 - Verify (kit-verify): `cargo fmt --all -- --check`, `cargo xtask check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings`, `cargo test --workspace --locked`
 - Forbidden in added lines: ignore, rust-ignore

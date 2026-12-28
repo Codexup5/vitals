@@ -75,7 +75,8 @@
       "Bash(trunk build*)",
       "Bash(kit-verify --delta)",
       "Bash(kit-update --dry-run)",
-      "Bash(kit-update adopt --dry-run)"
+      "Bash(kit-update adopt --dry-run)",
+      "Bash(kit-verify --after-quiet)"
     ],
     "deny": [
       "PowerShell",
@@ -115,7 +116,13 @@
       "Bash(gh api *--method PATCH*)",
       "Bash(gh api *--method=PATCH*)",
       "Bash(kit-config mode *)",
-      "Bash(kit-lanes start*)"
+      "Bash(kit-lanes start*)",
+      "Bash(gh api *actions/variables*)",
+      "Bash(gh api *mergePullRequest*)",
+      "Bash(gh api *labels/hold*)",
+      "Bash(gh variable set*)",
+      "Bash(gh variable delete*)",
+      "Bash(gh * --remove-label*hold*)"
     ]
   },
   "enabledMcpjsonServers": ["playwright"]
