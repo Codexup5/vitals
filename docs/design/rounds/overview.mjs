@@ -1,6 +1,8 @@
-// The design round of the Overview page and the window frame around it, at its first stage: grey layouts.
+// The design round of the Overview page and the window frame around it, at its second stage: styles of the verdict.
 // The answers of the owner of 2026-12-28 lead it: the verdict comes first, the look today is dull, crowded and empty at
 // once, and it does not say what to do next. The page texts are in Russian: the owner reads the page to choose.
+
+import { card, cards, data, styles } from './overview/cards.mjs';
 
 const block = (part, weight = 1) => ({ part, weight });
 const row = (...members) => ({ row: members });
@@ -8,7 +10,7 @@ const column = (...members) => ({ column: members });
 
 export const round = {
   format: 3,
-  stage: 'layouts',
+  stage: 'cards',
   id: 'overview',
   language: 'ru',
   device: 'desktop',
@@ -20,8 +22,8 @@ export const round = {
     'Сразу за ним — что сделать: сначала самое важное, и у каждого пункта один шаг, который поможет.',
     'Восемь одинаковых плиток выглядят скучно и тесно, а говорят мало. Блоков будет меньше, но каждый скажет больше.',
     'Графики стоят там, где важна динамика: температура, свободное место, сбои по дням.',
-    'До любого раздела одно нажатие, а тема по-прежнему следует за Windows.',
-    'Раздел, который не ответил, говорит об этом и не прячет остальные.',
+    'До любого раздела одно нажатие, тема следует за Windows, а раздел без ответа не прячет остальные.',
+    'Обзор показывает всю систему сразу: что не так, что с этим сделать и как ПК работает в целом.',
   ],
   references: [
     {
@@ -175,5 +177,17 @@ export const round = {
         row(block('verdict', 3), column(block('todo', 2), row(block('readings'), block('sections')))),
       ],
     },
-  ],
+  ],  carried: {
+    sentAt: '2026-12-28T06:17:43.836Z',
+    sketches: ['verdict-lead'],
+    words:
+      'Чтобы всё было гармонично и приятно глазу: сразу посмотреть детали о системе, понять, что не так и что нужно ' +
+      'сделать, и видеть, как в целом работает компьютер.',
+  },
+  look: { font: 'Golos Text', radius: 20 },
+  key: 'verdict',
+  cards,
+  card,
+  styles,
+  data,
 };
