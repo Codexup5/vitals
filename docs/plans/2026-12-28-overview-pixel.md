@@ -81,7 +81,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: none
   - Check: `cargo test -p vitals-core --locked usage::`, `cargo test -p vitals-core --locked trend::`
   - Commit: `test(core): add the disk shares and the two-hour series`
-- [ ] **3 The overview answer carries what the design shows** (D2, D4, D7, D10)
+- [x] **3 The overview answer carries what the design shows** (D2, D4, D7, D10)
   - Files: `crates/vitals-ipc/src/overview.rs` — Overview gains checked_at: i64 and uptime_seconds: u64;
     ErrorsPart gains strip: Vec<Option<u32>> (30 days, oldest first, None for a day with no row) and recent: u32 (the
     crash-like events of the last 7 days), and loses Copy;

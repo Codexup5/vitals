@@ -68,10 +68,14 @@ pub struct Overview {
     pub optimize: Part<OptimizePart>,
     /// The parts whose tone is a warning or a danger: the dangers first, each in the order of [`PartId`]
     pub attention: Vec<PartId>,
+    /// Unix seconds of the reading of this answer
+    pub checked_at: i64,
+    /// The time since Windows started
+    pub uptime_seconds: u64,
 }
 
 /// The crash streak and the crash-like events of the errors screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorsPart {
     /// Whole days since the last crash-like event; `None` while there is no history to count from
@@ -80,6 +84,10 @@ pub struct ErrorsPart {
     pub has_history: bool,
     /// Crash-like events in the window the screen counts
     pub crash_like: u32,
+    /// Crash-like events of each day of that window, the oldest first; `None` for a day with no record
+    pub strip: Vec<Option<u32>>,
+    /// Crash-like events of the last 7 days, today included
+    pub recent: u32,
     /// `None`: nothing to judge
     pub tone: Option<Tone>,
 }
@@ -91,6 +99,7 @@ pub struct SystemVolume {
     /// The drive letter, as Windows writes it
     pub letter: String,
     pub free_bytes: u64,
+    pub total_bytes: u64,
     /// 0 to 100
     pub used_pct: u8,
 }
@@ -103,6 +112,10 @@ pub struct DisksPart {
     pub volume: Option<SystemVolume>,
     /// `None`: nothing to judge
     pub tone: Option<Tone>,
+    /// The free space is under the limit, which is a reason of the tone
+    pub is_low: bool,
+    /// `None`: no saved scan to share the used space by
+    pub usage: Option<DiskUsage>,
 }
 
 /// How many of the runners answer.
@@ -125,13 +138,27 @@ pub struct RunnersPart {
 }
 
 /// The sensors screen.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SensorsPart {
     /// The latest point; `None` before the first reading
     pub sample: Option<SensorPoint>,
     /// `None`: nothing to judge
     pub tone: Option<Tone>,
+    /// The tone of the processor temperature; `None`: not read
+    pub cpu_tone: Option<Tone>,
+    /// The tone of the graphics card temperature; `None`: not read
+    pub gpu_tone: Option<Tone>,
+    /// `None`: Windows did not say
+    pub ram_total_bytes: Option<u64>,
+    /// Processor temperature, degrees Celsius
+    pub cpu_temp: Trend,
+    /// Processor load, percent
+    pub cpu_load: Trend,
+    /// Graphics card temperature, degrees Celsius
+    pub gpu_temp: Trend,
+    /// Memory in use, percent
+    pub ram: Trend,
 }
 
 /// The startup screen.
@@ -165,13 +192,15 @@ pub struct UpdatesPart {
 }
 
 /// The network screen.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NetworkPart {
     /// The probe of the internet; `None` before the first one
     pub internet: Option<Probe>,
     /// `None`: nothing to judge
     pub tone: Option<Tone>,
+    /// The mean round trip to the internet, milliseconds
+    pub trend: Trend,
 }
 
 /// The optimize screen.
@@ -237,14 +266,31 @@ mod tests {
                 volume: Some(SystemVolume {
                     letter: "C".to_owned(),
                     free_bytes: 250,
+                    total_bytes: 1000,
                     used_pct: 75,
                 }),
                 tone: Some(Tone::Ok),
+                is_low: true,
+                usage: Some(DiskUsage {
+                    system_bytes: 400,
+                    code_bytes: 200,
+                    files_bytes: 100,
+                    reclaim_bytes: 50,
+                    is_upper_bound: true,
+                    scanned_at: 1_700_000_000,
+                }),
             }),
             runners: None,
             sensors: Ok(SensorsPart {
                 sample: None,
-                tone: None,
+                tone: Some(Tone::Ok),
+                cpu_tone: Some(Tone::Ok),
+                gpu_tone: Some(Tone::Warn),
+                ram_total_bytes: Some(64),
+                cpu_temp: trend(Some(71.5)),
+                cpu_load: trend(Some(30.0)),
+                gpu_temp: trend(Some(84.0)),
+                ram: trend(None),
             }),
             startup: Ok(StartupPart {
                 listed: 3,
@@ -262,6 +308,7 @@ mod tests {
             network: Ok(NetworkPart {
                 internet: None,
                 tone: None,
+                trend: trend(Some(12.5)),
             }),
             optimize: Ok(OptimizePart {
                 todo: 2,
@@ -270,10 +317,35 @@ mod tests {
                 tone: Some(Tone::Todo),
             }),
             attention: vec![PartId::Startup],
+            checked_at: 1_700_000_100,
+            uptime_seconds: 3600,
         }
     }
 
-    const JSON: &str = r#"{"errors":{"Err":{"kind":"storage","message":"locked"}},"disks":{"Ok":{"volume":{"letter":"C","freeBytes":250,"usedPct":75},"tone":"ok"}},"runners":null,"sensors":{"Ok":{"sample":null,"tone":null}},"startup":{"Ok":{"listed":3,"starting":2,"heavy":1,"tone":"warn"}},"updates":{"Ok":{"pending":0,"isBusy":false,"checkedAt":null,"noWinget":true,"tone":null}},"network":{"Ok":{"internet":null,"tone":null}},"optimize":{"Ok":{"todo":2,"held":1,"offered":3,"tone":"todo"}},"attention":["startup"]}"#;
+    /// Two slots stand for the 24: the wire does not count them.
+    fn trend(newest: Option<f64>) -> Trend {
+        Trend {
+            slots: vec![None, newest],
+        }
+    }
+
+    const JSON: &str = r#"{"errors":{"Err":{"kind":"storage","message":"locked"}},"disks":{"Ok":{"volume":{"letter":"C","freeBytes":250,"totalBytes":1000,"usedPct":75},"tone":"ok","isLow":true,"usage":{"systemBytes":400,"codeBytes":200,"filesBytes":100,"reclaimBytes":50,"isUpperBound":true,"scannedAt":1700000000}}},"runners":null,"sensors":{"Ok":{"sample":null,"tone":"ok","cpuTone":"ok","gpuTone":"warn","ramTotalBytes":64,"cpuTemp":{"slots":[null,71.5]},"cpuLoad":{"slots":[null,30.0]},"gpuTemp":{"slots":[null,84.0]},"ram":{"slots":[null,null]}}},"startup":{"Ok":{"listed":3,"starting":2,"heavy":1,"tone":"warn"}},"updates":{"Ok":{"pending":0,"isBusy":false,"checkedAt":null,"noWinget":true,"tone":null}},"network":{"Ok":{"internet":null,"tone":null,"trend":{"slots":[null,12.5]}}},"optimize":{"Ok":{"todo":2,"held":1,"offered":3,"tone":"todo"}},"attention":["startup"],"checkedAt":1700000100,"uptimeSeconds":3600}"#;
+
+    #[test]
+    fn the_errors_part_serializes_exactly() {
+        let part = ErrorsPart {
+            days_without_crash: Some(3),
+            has_history: true,
+            crash_like: 2,
+            strip: vec![None, Some(2)],
+            recent: 2,
+            tone: Some(Tone::Warn),
+        };
+        assert_eq!(
+            serde_json::to_string(&part).unwrap(),
+            r#"{"daysWithoutCrash":3,"hasHistory":true,"crashLike":2,"strip":[null,2],"recent":2,"tone":"warn"}"#
+        );
+    }
 
     #[test]
     fn overview_serializes_exactly_and_reads_back() {

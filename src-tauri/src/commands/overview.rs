@@ -11,15 +11,19 @@ use chrono::{Days, Local, Utc};
 use tauri::State;
 use vitals_core::alerts::RUNNERS_KEY;
 use vitals_core::overview::{self, CRASH_DAYS};
+use vitals_core::trend::TREND_SECONDS;
 use vitals_ipc::{
     CommandErrorBody, CommandErrorKind, DisksPart, ErrorsPart, NetworkPart, OptimizePart, Overview,
-    Part, RunnersPart, SensorsPart, StartupPart, UpdatesPart,
+    Part, RunnersPart, ScanResult, SensorsPart, StartupPart, UpdatesPart,
 };
 
+use super::disks::latest_scan;
 use super::{AppState, CommandError, open};
 use crate::collector;
 
-const DAY_SECONDS: i64 = 24 * 60 * 60;
+/// One sample over the trend window: its slots are counted from the newest sample, so the first one can be a little
+/// older than the window
+const TREND_READ_SECONDS: i64 = TREND_SECONDS + 5 * 60;
 /// Under the 15 s after which the window gives up on the whole answer
 const DISKS_DEADLINE: Duration = Duration::from_secs(10);
 
@@ -52,25 +56,34 @@ fn errors_of(state: &AppState) -> Result<ErrorsPart, CommandError> {
         summary.days_without_crash,
         has_history,
         &days,
+        today,
     ))
+}
+
+/// The last saved home scan, for the shares of the disk; one that cannot be read leaves the answer without them.
+fn scan_of(state: &AppState) -> Option<ScanResult> {
+    latest_scan(state).unwrap_or_else(|error| {
+        tracing::warn!("the stored scan was not read for the overview: {error}");
+        None
+    })
 }
 
 /// The drives, or an error once [`DISKS_DEADLINE`] is over: a failing drive can hold its WMI query for long, and the
 /// other parts do not wait for it. The thread is left to end on its own.
-fn disks_in_time() -> Result<DisksPart, CommandError> {
+fn disks_in_time(scan: Option<ScanResult>) -> Result<DisksPart, CommandError> {
     let (sender, receiver) = mpsc::channel();
     std::thread::Builder::new()
         .name("overview-disks".to_owned())
         .spawn(move || {
             // Nobody waits any more once the deadline is over
-            let _ = sender.send(disks_of());
+            let _ = sender.send(disks_of(scan.as_ref()));
         })?;
     receiver
         .recv_timeout(DISKS_DEADLINE)
         .map_err(|error| std::io::Error::new(std::io::ErrorKind::TimedOut, error).into())
 }
 
-fn disks_of() -> DisksPart {
+fn disks_of(scan: Option<&ScanResult>) -> DisksPart {
     let drives: Vec<_> = vitals_win::disks::physical_disks()
         .iter()
         .map(|disk| disk.health)
@@ -80,6 +93,7 @@ fn disks_of() -> DisksPart {
         &vitals_win::disks::volumes(),
         &drives,
         system_drive.trim_end_matches(':'),
+        scan,
     )
 }
 
@@ -98,8 +112,9 @@ fn runners_of(state: &AppState, now: i64) -> Result<Option<RunnersPart>, Command
 }
 
 fn sensors_of(state: &AppState, now: i64) -> Result<SensorsPart, CommandError> {
-    let latest = open(state)?.latest_sensor_sample()?;
-    Ok(overview::sensors_part(latest, now))
+    let samples = open(state)?.sensor_samples_since(now - TREND_READ_SECONDS)?;
+    let ram_total_bytes = vitals_win::system::memory_status().map(|(total, _)| total);
+    Ok(overview::sensors_part(&samples, ram_total_bytes, now))
 }
 
 fn startup_of() -> StartupPart {
@@ -111,10 +126,8 @@ fn startup_of() -> StartupPart {
 }
 
 fn network_of(state: &AppState, now: i64) -> Result<NetworkPart, CommandError> {
-    let samples = open(state)?.net_samples_since(now - DAY_SECONDS)?;
-    Ok(overview::network_part(
-        samples.last().map(|sample| &sample.internet),
-    ))
+    let samples = open(state)?.net_samples_since(now - TREND_READ_SECONDS)?;
+    Ok(overview::network_part(&samples, now))
 }
 
 #[cfg_attr(
@@ -147,7 +160,7 @@ pub fn overview(state: State<'_, AppState>) -> Overview {
     let now = Utc::now().timestamp();
     std::thread::scope(|scope| {
         let errors = scope.spawn(|| errors_of(state));
-        let disks = scope.spawn(disks_in_time);
+        let disks = scope.spawn(|| disks_in_time(scan_of(state)));
         let runners = scope.spawn(|| runners_of(state, now));
         let sensors = scope.spawn(|| sensors_of(state, now));
         let startup = scope.spawn(|| Ok(startup_of()));
@@ -172,6 +185,8 @@ pub fn overview(state: State<'_, AppState>) -> Overview {
             network,
             optimize,
             attention: Vec::new(),
+            checked_at: now,
+            uptime_seconds: vitals_win::system::uptime_ms() / 1000,
         })
     })
 }

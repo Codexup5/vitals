@@ -355,12 +355,69 @@ mod tests {
     use vitals_ipc::{
         CommandErrorKind, DisksPart, ErrorsPart, NetworkPart, OptimizePart, PartId, Probe,
         RunnerCount, RunnersPart, SensorPoint, SensorsPart, StartupPart, SystemVolume,
-        Tone as Wire, UpdatesPart,
+        Tone as Wire, Trend, UpdatesPart,
     };
 
     use super::*;
 
     const EN: Locale = Locale::En;
+
+    fn errors(
+        days_without_crash: Option<i64>,
+        has_history: bool,
+        crash_like: u32,
+        tone: Option<Wire>,
+    ) -> ErrorsPart {
+        ErrorsPart {
+            days_without_crash,
+            has_history,
+            crash_like,
+            strip: Vec::new(),
+            recent: 0,
+            tone,
+        }
+    }
+
+    fn system_volume() -> SystemVolume {
+        SystemVolume {
+            letter: "C".to_owned(),
+            free_bytes: 50 * GIB,
+            total_bytes: 200 * GIB,
+            used_pct: 75,
+        }
+    }
+
+    fn disks(volume: Option<SystemVolume>, tone: Option<Wire>) -> DisksPart {
+        DisksPart {
+            volume,
+            tone,
+            is_low: false,
+            usage: None,
+        }
+    }
+
+    fn sensors(sample: Option<SensorPoint>, tone: Option<Wire>) -> SensorsPart {
+        let trend = Trend { slots: Vec::new() };
+        SensorsPart {
+            sample,
+            tone,
+            cpu_tone: tone,
+            gpu_tone: None,
+            ram_total_bytes: None,
+            cpu_temp: trend.clone(),
+            cpu_load: trend.clone(),
+            gpu_temp: trend.clone(),
+            ram: trend,
+        }
+    }
+
+    fn network(internet: Option<Probe>, tone: Option<Wire>) -> NetworkPart {
+        NetworkPart {
+            internet,
+            tone,
+            trend: Trend { slots: Vec::new() },
+        }
+    }
 
     fn tile(view: &TileView) -> &TileReady {
         match view {
@@ -406,20 +463,8 @@ mod tests {
     /// An answer in which every part reads well, with the readings of the tests above.
     fn quiet() -> Overview {
         Overview {
-            errors: Ok(ErrorsPart {
-                days_without_crash: Some(12),
-                has_history: true,
-                crash_like: 0,
-                tone: Some(Wire::Ok),
-            }),
-            disks: Ok(DisksPart {
-                volume: Some(SystemVolume {
-                    letter: "C".to_owned(),
-                    free_bytes: 50 * GIB,
-                    used_pct: 75,
-                }),
-                tone: Some(Wire::Ok),
-            }),
+            errors: Ok(errors(Some(12), true, 0, Some(Wire::Ok))),
+            disks: Ok(disks(Some(system_volume()), Some(Wire::Ok))),
             runners: Some(Ok(RunnersPart {
                 counted: Some(RunnerCount {
                     online: 2,
@@ -428,14 +473,14 @@ mod tests {
                 is_docker_running: true,
                 tone: Some(Wire::Ok),
             })),
-            sensors: Ok(SensorsPart {
-                sample: Some(SensorPoint {
+            sensors: Ok(sensors(
+                Some(SensorPoint {
                     gpu_temp_c: Some(55.0),
                     ram_used_pct: Some(41.0),
                     ..point(400, Some(71.4), Some(30.0))
                 }),
-                tone: Some(Wire::Ok),
-            }),
+                Some(Wire::Ok),
+            )),
             startup: Ok(StartupPart {
                 listed: 3,
                 starting: 2,
@@ -449,14 +494,14 @@ mod tests {
                 no_winget: false,
                 tone: None,
             }),
-            network: Ok(NetworkPart {
-                internet: Some(Probe {
+            network: Ok(network(
+                Some(Probe {
                     avg_ms: Some(12.0),
                     loss_pct: 0.0,
                     jitter_ms: Some(1.5),
                 }),
-                tone: Some(Wire::Ok),
-            }),
+                Some(Wire::Ok),
+            )),
             optimize: Ok(OptimizePart {
                 todo: 2,
                 held: 1,
@@ -464,6 +509,8 @@ mod tests {
                 tone: Some(Wire::Todo),
             }),
             attention: Vec::new(),
+            checked_at: 400,
+            uptime_seconds: 3600,
         }
     }
 
@@ -496,12 +543,7 @@ mod tests {
         assert_eq!(tile(&view).tone.map(|tone| tone.1), Some("OK"));
 
         let mut noisy = quiet();
-        noisy.errors = Ok(ErrorsPart {
-            days_without_crash: Some(3),
-            has_history: true,
-            crash_like: 7,
-            tone: Some(Wire::Warn),
-        });
+        noisy.errors = Ok(errors(Some(3), true, 7, Some(Wire::Warn)));
         let view = read(&noisy, Module::Errors, EN);
         assert_eq!(tile(&view).hint, "Crash-like events in 30 days: 7");
         assert_eq!(tone_of(&view), Some(Tone::Warn));
@@ -511,22 +553,12 @@ mod tests {
     #[test]
     fn the_errors_part_without_a_count_reads_a_dash_and_without_history_is_empty() {
         let mut none = quiet();
-        none.errors = Ok(ErrorsPart {
-            days_without_crash: None,
-            has_history: true,
-            crash_like: 0,
-            tone: None,
-        });
+        none.errors = Ok(errors(None, true, 0, None));
         let view = read(&none, Module::Errors, EN);
         assert_eq!(tile(&view).reading, "—");
         assert_eq!(tone_of(&view), None);
         let mut fresh = quiet();
-        fresh.errors = Ok(ErrorsPart {
-            days_without_crash: None,
-            has_history: false,
-            crash_like: 0,
-            tone: None,
-        });
+        fresh.errors = Ok(errors(None, false, 0, None));
         assert_eq!(read(&fresh, Module::Errors, EN), TileView::Empty);
     }
 
@@ -537,10 +569,7 @@ mod tests {
         assert_eq!(tile(&view).hint, "Used 75 %");
         assert_eq!(tone_of(&view), Some(Tone::Ok));
         let mut none = quiet();
-        none.disks = Ok(DisksPart {
-            volume: None,
-            tone: None,
-        });
+        none.disks = Ok(disks(None, None));
         assert_eq!(read(&none, Module::Disks, EN), TileView::Empty);
     }
 
@@ -580,21 +609,18 @@ mod tests {
     #[test]
     fn the_sensors_part_reads_the_load_and_the_memory_without_a_temperature() {
         let mut overview = quiet();
-        overview.sensors = Ok(SensorsPart {
-            sample: Some(SensorPoint {
+        overview.sensors = Ok(sensors(
+            Some(SensorPoint {
                 ram_used_pct: Some(41.0),
                 ..point(0, None, Some(30.0))
             }),
-            tone: None,
-        });
+            None,
+        ));
         let view = read(&overview, Module::Sensors, EN);
         assert_eq!(tile(&view).reading, "30 %");
         assert_eq!(tile(&view).hint, "RAM used 41 %");
         assert_eq!(tone_of(&view), None);
-        overview.sensors = Ok(SensorsPart {
-            sample: None,
-            tone: None,
-        });
+        overview.sensors = Ok(sensors(None, None));
         assert_eq!(read(&overview, Module::Sensors, EN), TileView::Empty);
     }
 
@@ -648,10 +674,7 @@ mod tests {
         assert_eq!(tile(&view).hint, "loss 0 % · jitter 1.5 ms");
         assert_eq!(tone_of(&view), Some(Tone::Ok));
         let mut none = quiet();
-        none.network = Ok(NetworkPart {
-            internet: None,
-            tone: None,
-        });
+        none.network = Ok(network(None, None));
         assert_eq!(read(&none, Module::Network, EN), TileView::Empty);
     }
 
@@ -739,20 +762,9 @@ mod tests {
     #[test]
     fn empty_parts_are_tiles_and_not_failures() {
         let mut overview = quiet();
-        overview.errors = Ok(ErrorsPart {
-            days_without_crash: None,
-            has_history: false,
-            crash_like: 0,
-            tone: None,
-        });
-        overview.disks = Ok(DisksPart {
-            volume: None,
-            tone: None,
-        });
-        overview.sensors = Ok(SensorsPart {
-            sample: None,
-            tone: None,
-        });
+        overview.errors = Ok(errors(None, false, 0, None));
+        overview.disks = Ok(disks(None, None));
+        overview.sensors = Ok(sensors(None, None));
         let view = screen_of(Some(Ok(&overview)), EN);
         assert!(matches!(view, OverviewView::Ready(_)));
         let empty = cards(&view)
@@ -863,20 +875,8 @@ mod tests {
     /// Disks in danger, errors and startup with a warning, listed as the core lists them.
     fn troubled() -> Overview {
         let mut overview = quiet();
-        overview.errors = Ok(ErrorsPart {
-            days_without_crash: Some(3),
-            has_history: true,
-            crash_like: 7,
-            tone: Some(Wire::Warn),
-        });
-        overview.disks = Ok(DisksPart {
-            volume: Some(SystemVolume {
-                letter: "C".to_owned(),
-                free_bytes: 50 * GIB,
-                used_pct: 75,
-            }),
-            tone: Some(Wire::Danger),
-        });
+        overview.errors = Ok(errors(Some(3), true, 7, Some(Wire::Warn)));
+        overview.disks = Ok(disks(Some(system_volume()), Some(Wire::Danger)));
         overview.attention = vec![PartId::Disks, PartId::Errors, PartId::Startup];
         overview
     }
@@ -958,14 +958,7 @@ mod tests {
     #[test]
     fn drives_without_a_tone_hold_back_all_ok_and_the_tile_says_why() {
         let mut overview = all_ok();
-        overview.disks = Ok(DisksPart {
-            volume: Some(SystemVolume {
-                letter: "C".to_owned(),
-                free_bytes: 50 * GIB,
-                used_pct: 75,
-            }),
-            tone: None,
-        });
+        overview.disks = Ok(disks(Some(system_volume()), None));
         let board = board_of(&overview, EN);
         assert_eq!(board.verdict, Verdict::Partial);
         assert_eq!(board.banner, None);
@@ -978,10 +971,7 @@ mod tests {
     #[test]
     fn drives_without_a_volume_and_without_a_tone_hold_back_all_ok() {
         let mut overview = all_ok();
-        overview.disks = Ok(DisksPart {
-            volume: None,
-            tone: None,
-        });
+        overview.disks = Ok(disks(None, None));
         let board = board_of(&overview, EN);
         assert_eq!(board.verdict, Verdict::Partial);
         assert_eq!(board.banner, None);
@@ -1002,10 +992,7 @@ mod tests {
         }));
         assert_eq!(board_of(&docker_off, EN).verdict, Verdict::AllOk);
         let mut no_sample = all_ok();
-        no_sample.sensors = Ok(SensorsPart {
-            sample: None,
-            tone: None,
-        });
+        no_sample.sensors = Ok(sensors(None, None));
         assert_eq!(board_of(&no_sample, EN).verdict, Verdict::AllOk);
     }
 

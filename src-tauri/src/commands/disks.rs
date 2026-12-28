@@ -34,7 +34,7 @@ fn code_roots(home: &Path) -> Vec<PathBuf> {
     vec![home.join("Desktop").join("Code")]
 }
 
-fn latest_scan(state: &AppState) -> Result<Option<ScanResult>, CommandError> {
+pub(super) fn latest_scan(state: &AppState) -> Result<Option<ScanResult>, CommandError> {
     let body = open(state)?.latest_scan()?;
     Ok(body.and_then(|body| {
         serde_json::from_str(&body)
