@@ -216,10 +216,16 @@ $narrow: 1080px;
     }
   }
 
+  // The rows share the columns, so the figures take only the width of the widest one
+  .overview-todo > ol {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-4);
+  }
+
   .overview-todo li {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr) auto;
-    gap: var(--space-3);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
     padding: var(--space-1) 0;
 
@@ -237,9 +243,11 @@ $narrow: 1080px;
   .todo-gain {
     font-size: var(--font-size-heading);
     font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
   }
 
   .todo-action {
+    justify-self: end;
     display: inline-flex;
     align-items: center;
     min-height: max(var(--size-row), var(--touch-target));

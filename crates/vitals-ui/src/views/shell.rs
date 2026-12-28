@@ -1,10 +1,10 @@
 //! What the window frame shows: the crash streak in the title bar, the value and the badge of each section in the menu
 //! and the card about this PC.
 
-use vitals_ipc::{ErrorsPart, Overview, PartId};
+use vitals_ipc::{ErrorsPart, Overview, PartId, Tone as Wire};
 
 use super::disks::Tone;
-use super::network::probe_value;
+use super::readings::round_trip;
 use super::sensors::{celsius, percent};
 use crate::format;
 use crate::i18n::Locale;
@@ -26,14 +26,20 @@ pub fn nav_value(overview: &Overview, module: Module, locale: Locale) -> Option<
         }
         Module::Disks => {
             let volume = overview.disks.as_ref().ok()?.volume.as_ref()?;
-            Some(format::bytes(volume.free_bytes, locale))
+            Some(percent(f64::from(volume.used_pct)))
         }
         Module::Runners => {
             let counted = overview.runners.as_ref()?.as_ref().ok()?.counted?;
             (counted.total > 0).then(|| format!("{}/{}", counted.online, counted.total))
         }
         Module::Sensors => {
-            let sample = overview.sensors.as_ref().ok()?.sample.as_ref()?;
+            let part = overview.sensors.as_ref().ok()?;
+            let sample = part.sample.as_ref()?;
+            // A badge shows what is wrong: the graphics card alone raises the section from its danger tone
+            if part.gpu_tone == Some(Wire::Danger) && !part.cpu_tone.is_some_and(Wire::is_attention)
+            {
+                return sample.gpu_temp_c.map(celsius);
+            }
             sample
                 .cpu_temp_c
                 .map(celsius)
@@ -50,7 +56,10 @@ pub fn nav_value(overview: &Overview, module: Module, locale: Locale) -> Option<
         }
         Module::Network => {
             let probe = overview.network.as_ref().ok()?.internet.as_ref()?;
-            probe.avg_ms.map(|_| probe_value(Some(probe), locale))
+            let trip = round_trip(probe, locale);
+            probe
+                .avg_ms
+                .map(|_| format!("{} {}", trip.digits, trip.unit))
         }
         Module::Optimize => {
             let part = overview.optimize.as_ref().ok()?;
@@ -332,20 +341,32 @@ mod tests {
     #[test]
     fn each_section_shows_its_value_in_both_languages() {
         let overview = answered();
-        let volume = format::bytes(50 * GIB, EN);
-        let ping = probe_value(overview.network.as_ref().unwrap().internet.as_ref(), EN);
         assert_eq!(
             values(&overview, EN),
-            some(["4", &volume, "2/3", "71 °C", "2", "6", &ping, "3"])
+            some(["4", "75 %", "2/3", "71 °C", "2", "6", "12 ms", "3"])
         );
-        assert_eq!(ping, "12.0 ms");
         assert_eq!(
             nav_value(&overview, Module::Disks, RU),
-            Some("50,0 ГБ".to_owned())
+            Some("75 %".to_owned())
         );
         assert_eq!(
             nav_value(&overview, Module::Network, RU),
-            Some("12,0 мс".to_owned())
+            Some("12 мс".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_hot_card_is_the_value_of_the_sensors() {
+        let mut part = sensors(Some(point(None, Some(10.0))));
+        part.gpu_tone = Some(Wire::Danger);
+        if let Some(sample) = part.sample.as_mut() {
+            sample.gpu_temp_c = Some(92.0);
+        }
+        let mut overview = answered();
+        overview.sensors = Ok(part);
+        assert_eq!(
+            nav_value(&overview, Module::Sensors, EN),
+            Some("92 °C".to_owned())
         );
     }
 

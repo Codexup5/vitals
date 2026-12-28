@@ -17,8 +17,8 @@ const CELSIUS: &str = "°C";
 const PERCENT: &str = "%";
 /// The top of a chart of a share
 const FULL_PCT: f64 = 100.0;
-/// The lowest top of the network chart: a quiet line does not fill it
-const NETWORK_TOP_MS: f64 = 20.0;
+/// The lowest top of the network chart: an even line of everyday round trips stays in its lower half
+const NETWORK_TOP_MS: f64 = 60.0;
 
 /// Which reading a tile shows: each has its own icon and hue
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -254,7 +254,7 @@ fn internet(part: &NetworkPart, locale: Locale) -> Result<ReadingReady, &'static
 }
 
 /// The ICMP API counts whole milliseconds, so a mean under one reads "<1".
-fn round_trip(probe: &Probe, locale: Locale) -> Figure {
+pub fn round_trip(probe: &Probe, locale: Locale) -> Figure {
     let unit = locale.texts().readings.milliseconds;
     match probe.avg_ms {
         None => Figure {
@@ -367,7 +367,7 @@ mod tests {
         NetworkPart {
             internet,
             tone,
-            trend: trend(&[10.0]),
+            trend: trend(&[30.0]),
         }
     }
 
@@ -598,7 +598,7 @@ mod tests {
         for locale in LOCALES {
             let texts = &locale.texts().readings;
             let [cpu, gpu, memory, network] = of_sensors(sensors(Some(sample())), locale);
-            // 43 of 85, 40 of 80, 50 of 100 and 10 of the floor of 20 ms: half a column each
+            // 43 of 85, 40 of 80, 50 of 100 and 30 of the floor of 60 ms: half a column each
             for tile in [&cpu, &gpu, &memory, &network] {
                 assert_eq!(lit(&ready(tile).dots), 4, "{}", tile.title);
             }

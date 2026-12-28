@@ -12,7 +12,9 @@ use crate::format;
 use crate::i18n::Locale;
 use crate::ipc::IpcError;
 use crate::modules::Module;
-use crate::views::advice::{Mood, Todo, Verdict, VerdictView, todo_of, verdict_of};
+use crate::views::advice::{
+    Mood, Todo, Verdict, VerdictView, days_since_failure, todo_of, verdict_of,
+};
 use crate::views::readings::{Reading, readings_of};
 use crate::views::usage::{UsageView, usage_view};
 
@@ -113,13 +115,9 @@ fn failures_of(overview: &Overview) -> Vec<Option<&CommandErrorBody>> {
 
 /// The date of the newest day of the strip with a failure, counted back from the day of the check.
 fn last_failure(part: &ErrorsPart, checked_at: i64, locale: Locale) -> Option<String> {
-    let back = part
-        .strip
-        .iter()
-        .rev()
-        .position(|day| day.is_some_and(|count| count > 0))?;
+    let back = days_since_failure(part)?;
     let today = format::local_time(checked_at)?.date();
-    let day = today.checked_sub_days(Days::new(u64::try_from(back).ok()?))?;
+    let day = today.checked_sub_days(Days::new(u64::from(back)))?;
     Some((locale.texts().overview.last_failure)(&format::date(
         day, locale,
     )))
@@ -576,10 +574,10 @@ mod tests {
         assert_eq!(strip.days[2], Day::Quiet);
         assert_eq!(strip.days[17], Day::Failed);
         let russian = page(&quiet(), RU).rest.strip.expect("a strip");
-        assert_eq!(russian.title, "Падения за 30 дней: 2");
+        assert_eq!(russian.title, "Сбои за 30 дней: 2");
         assert_eq!(
             russian.last,
-            Some(format!("последнее {}", date_before_check(12, RU)))
+            Some(format!("последний {}", date_before_check(12, RU)))
         );
     }
 

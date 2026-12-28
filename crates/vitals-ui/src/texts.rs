@@ -992,8 +992,8 @@ pub static RU: Texts = Texts {
         todo_calm_title: "Можно сделать, не срочно",
         todo_empty: "Делать ничего не нужно",
         rest_title: "Остальная система",
-        failures_in: |count| format!("Падения за 30 дней: {count}"),
-        last_failure: |date| format!("последнее {date}"),
+        failures_in: |count| format!("Сбои за 30 дней: {count}"),
+        last_failure: |date| format!("последний {date}"),
         no_history: "Журнал ещё пуст",
         runners_online: |online, total| format!("{online} из {total} в сети"),
         runners_docker_off: "Не проверялись: Docker выключен",
@@ -1848,7 +1848,7 @@ pub static RU: Texts = Texts {
         average_reply: |time| format!("Средний отклик {time}."),
         days_calm: |days| {
             let word = ru_form(days, ["день", "дня", "дней"]);
-            format!("{days} {word} без сбоев.")
+            format!("{days} {word} без падений.")
         },
         free_on: |free, letter| format!("На диске {letter} свободно {free}."),
         gain_about: |size| format!("Можно вернуть около {size}"),
@@ -2824,7 +2824,7 @@ pub static EN: Texts = Texts {
         average_reply: |time| format!("The average reply takes {time}."),
         days_calm: |days| {
             let word = if days == 1 { "day" } else { "days" };
-            format!("{days} {word} without failures.")
+            format!("{days} {word} without crashes.")
         },
         free_on: |free, letter| format!("{free} free on drive {letter}."),
         gain_about: |size| format!("You can get back about {size}"),

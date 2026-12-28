@@ -142,10 +142,25 @@ fn low_volume(part: &DisksPart) -> Option<&SystemVolume> {
     part.volume.as_ref().filter(|_| part.is_low)
 }
 
+/// The days since the newest crash-like event of the strip, programs included: the crash streak counts the falls of
+/// Windows alone, so it can be older. `None` where the strip has no event.
+pub fn days_since_failure(part: &ErrorsPart) -> Option<u32> {
+    let back = part
+        .strip
+        .iter()
+        .rev()
+        .position(|day| day.is_some_and(|count| count > 0))?;
+    u32::try_from(back).ok()
+}
+
+fn is_failure_today(part: &ErrorsPart) -> bool {
+    part.days_without_crash == Some(0) || days_since_failure(part) == Some(0)
+}
+
 fn headline_of(cause: &Cause<'_>, locale: Locale) -> String {
     let texts = &locale.texts().advice;
     match cause {
-        Cause::Errors(part) if part.days_without_crash == Some(0) => texts.failure_today.to_owned(),
+        Cause::Errors(part) if is_failure_today(part) => texts.failure_today.to_owned(),
         Cause::Errors(part) => (texts.failures_week)(part.recent),
         Cause::Disks(part) => low_volume(part).map_or_else(
             || texts.drive_attention.to_owned(),
@@ -165,15 +180,11 @@ fn headline_of(cause: &Cause<'_>, locale: Locale) -> String {
 fn facts_of(cause: &Cause<'_>, tone: Option<Tone>, locale: Locale) -> Vec<String> {
     let texts = &locale.texts().advice;
     match cause {
-        Cause::Errors(part) => match part.days_without_crash {
-            Some(0) => vec![(texts.week_total)(part.recent)],
-            Some(days) => u32::try_from(days)
-                .ok()
-                .map(texts.last_failure)
-                .into_iter()
-                .collect(),
-            None => Vec::new(),
-        },
+        Cause::Errors(part) if is_failure_today(part) => vec![(texts.week_total)(part.recent)],
+        Cause::Errors(part) => days_since_failure(part)
+            .map(texts.last_failure)
+            .into_iter()
+            .collect(),
         Cause::Disks(part) => {
             let low = low_volume(part);
             // Low space only warns, so a danger or a drive that is not low is the health of a drive
@@ -544,11 +555,18 @@ mod tests {
     const GIB: u64 = 1024 * 1024 * 1024;
 
     fn errors(days: i64, recent: u32, tone: Tone) -> ErrorsPart {
+        let mut strip = vec![Some(0); 30];
+        if let Some(day) = usize::try_from(days)
+            .ok()
+            .and_then(|back| strip.iter_mut().rev().nth(back))
+        {
+            *day = Some(recent);
+        }
         ErrorsPart {
             days_without_crash: Some(days),
             has_history: true,
             crash_like: recent,
-            strip: Vec::new(),
+            strip,
             recent,
             tone: Some(tone),
         }
@@ -734,6 +752,30 @@ mod tests {
         assert_eq!(found.action, button("See the errors", Section::Errors));
         assert_eq!(found.gain, None);
         assert_eq!(headline(&failures(0, 2, Tone::Danger), RU), "Сбой сегодня");
+    }
+
+    /// A program that fell four days ago: the streak of Windows is older and does not date it.
+    #[test]
+    fn a_fallen_program_dates_the_last_failure() {
+        let mut part = errors(4, 1, Tone::Warn);
+        part.days_without_crash = Some(9);
+        let mut overview = failures(4, 1, Tone::Warn);
+        overview.errors = Ok(part);
+        assert_eq!(
+            verdict(&overview, EN).sentence,
+            "Everything else works normally. The last one was 4 days ago."
+        );
+
+        let mut today = errors(0, 1, Tone::Warn);
+        today.days_without_crash = Some(9);
+        overview.errors = Ok(today);
+        let found = verdict(&overview, EN);
+        assert_eq!(found.headline, "A failure today");
+        assert_eq!(found.eyebrow, Some("Needs attention"));
+        assert_eq!(
+            found.sentence,
+            "Everything else works normally. Failures in the last 7 days: 1."
+        );
     }
 
     #[test]
@@ -1005,7 +1047,7 @@ mod tests {
         assert_eq!(found.headline, "All is well");
         assert_eq!(
             found.sentence,
-            "Everything works normally. 12 days without failures. 210.0 GB free on drive C."
+            "Everything works normally. 12 days without crashes. 210.0 GB free on drive C."
         );
         assert_eq!(found.action.section, None);
         assert_eq!(found.gain, None);
@@ -1014,7 +1056,7 @@ mod tests {
         assert_eq!(found.action.label, "Проверить снова");
         assert_eq!(
             found.sentence,
-            "Всё работает нормально. 12 дней без сбоев. На диске C свободно 210,0 ГБ."
+            "Всё работает нормально. 12 дней без падений. На диске C свободно 210,0 ГБ."
         );
         assert_eq!(todo_of(&quiet(), EN), [] as [Todo; 0]);
     }
@@ -1029,7 +1071,7 @@ mod tests {
         assert_eq!(found.mood, Mood::Calm);
         assert_eq!(
             found.sentence,
-            "The graphics card is hot: 84 °C. 12 days without failures. 210.0 GB free on drive C."
+            "The graphics card is hot: 84 °C. 12 days without crashes. 210.0 GB free on drive C."
         );
         assert!(
             verdict(&overview, RU)
