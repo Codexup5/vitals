@@ -172,14 +172,20 @@ more per press of Refresh, and none for a press while a call runs.
 `feat/overview-pixel` at `c8c5f1a`: the page around the verdict, the dot charts, the menu values, Onest and Handjet
 instead of Golos and Unbounded; still one `overview` call on open and no timer. Same machine, after `cargo tauri build`.
 
-| What           | With the verdict | Dot-screen design |     Change |
-| -------------- | ---------------: | ----------------: | ---------: |
-| `vitals.exe`   |      8 412 672 B |       8 263 680 B | −148 992 B |
-| NSIS installer |      3 585 782 B |       3 424 558 B | −161 224 B |
-| window `.wasm` |      1 772 002 B |       1 856 177 B |  +84 175 B |
+| What                            | With the verdict | Dot-screen design |     Change |
+| ------------------------------- | ---------------: | ----------------: | ---------: |
+| Start, cold                     |           199 ms |            172 ms |     −27 ms |
+| Start, median of 5              |            45 ms |             72 ms |     +27 ms |
+| Idle private working set, all 7 |         106.3 MB |          105.3 MB |    −1.0 MB |
+| of it `vitals.exe`              |          14.1 MB |           14.8 MB |    +0.7 MB |
+| Idle CPU over 60 s, all 7       |  63 ms (0.004 %) |   63 ms (0.004 %) |       0 ms |
+| `vitals.exe`                    |      8 412 672 B |       8 263 680 B | −148 992 B |
+| NSIS installer                  |      3 585 782 B |       3 424 558 B | −161 224 B |
+| window `.wasm`                  |      1 772 002 B |       1 856 177 B |  +84 175 B |
 
-Every size is within its budget (`cargo xtask budgets` green). The start time and the idle cost are **not measured**:
-`scripts/measure.ps1` refuses to run beside a running Vitals, and the installed one was running.
+Runs: 172 (cold), 86, 52, 72, 70 ms. Every number is within its budget (`cargo xtask budgets` green). The start and the
+idle cost were measured at `405d140` (`fix/own-winget-row`), which adds one filter of the winget list. The median start
+grew by 27 ms; its cause was not looked for.
 
 ## Budgets
 
