@@ -33,11 +33,45 @@ pub enum Icon {
     Alert,
     Check,
     Empty,
+    Chip,
+    Card,
+    Memory,
 }
+
+/// The strokes of the parts of the PC, kept apart so that `Icon::paths` stays readable
+const CHIP: &[&str] = &[
+    "M6 6h12v12h-12z",
+    "M10 10h4v4h-4z",
+    "M9 2v4",
+    "M15 2v4",
+    "M9 18v4",
+    "M15 18v4",
+    "M2 9h4",
+    "M2 15h4",
+    "M18 9h4",
+    "M18 15h4",
+];
+const CARD: &[&str] = &[
+    "M2 6h20v11h-20z",
+    "M6 17v3",
+    "M10 17v3",
+    "M15.5 9a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
+    "M6 10h4",
+];
+const MEMORY: &[&str] = &[
+    "M2 7h20v9h-20z",
+    "M6 16v3",
+    "M10 16v3",
+    "M14 16v3",
+    "M18 16v3",
+    "M7 10v3",
+    "M12 10v3",
+    "M17 10v3",
+];
 
 impl Icon {
     /// Every icon, in the order of the enum
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 20] = [
         Self::Overview,
         Self::Errors,
         Self::Disks,
@@ -55,6 +89,9 @@ impl Icon {
         Self::Alert,
         Self::Check,
         Self::Empty,
+        Self::Chip,
+        Self::Card,
+        Self::Memory,
     ];
 
     /// The `d` attributes of the strokes that draw the icon
@@ -130,6 +167,9 @@ impl Icon {
                 "M22 12h-6l-2 3h-4l-2-3H2",
                 "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
             ],
+            Self::Chip => CHIP,
+            Self::Card => CARD,
+            Self::Memory => MEMORY,
         }
     }
 }

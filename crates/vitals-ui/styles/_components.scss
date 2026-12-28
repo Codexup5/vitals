@@ -69,7 +69,7 @@
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-inner);
   background: var(--color-danger-soft);
 
   @media (width < 720px) {
@@ -92,6 +92,11 @@
 
 .glyph {
   flex: none;
+}
+
+// A text field is a block inside a tile; the two `:not` outweigh the radius a form gives its inputs
+input:not([type='checkbox']):not([type='radio']) {
+  border-radius: var(--radius-inner);
 }
 
 // A static block shaped like the content while it loads: no pulsing
@@ -259,7 +264,7 @@
   font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-caption);
+  line-height: var(--line-height-label);
   white-space: nowrap;
 
   &[data-tone='ok'] {
@@ -273,8 +278,8 @@
   }
 
   &[data-tone='danger'] {
-    background: var(--color-danger-soft);
-    color: var(--color-danger);
+    background: var(--color-danger);
+    color: var(--color-on-accent);
   }
 }
 

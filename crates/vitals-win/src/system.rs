@@ -71,7 +71,8 @@ fn ram_free_bytes() -> Option<u64> {
     memory_status().map(|(_, available)| available)
 }
 
-fn uptime_ms() -> u64 {
+/// The time since Windows started, in milliseconds.
+pub fn uptime_ms() -> u64 {
     // SAFETY: GetTickCount64 takes no arguments.
     unsafe { GetTickCount64() }
 }

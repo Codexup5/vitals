@@ -24,12 +24,14 @@ use leptos_router::hooks::use_params_map;
 use leptos_router::path;
 
 use crate::modules::Module;
+use crate::overview_store::OverviewStore;
 use crate::preferences::PreferencesStore;
 use widgets::Eyebrow;
 
 #[component]
 pub fn App() -> impl IntoView {
     PreferencesStore::provide();
+    OverviewStore::provide();
     view! {
         <Router>
             <Routes fallback=|| view! { <layout::Layout><NotFound /></layout::Layout> }>

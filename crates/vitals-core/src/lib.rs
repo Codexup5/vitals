@@ -24,5 +24,7 @@ pub mod services;
 pub mod startup;
 pub mod store;
 pub mod system;
+pub mod trend;
 pub mod trust;
 pub mod updates;
+pub mod usage;

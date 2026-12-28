@@ -34,7 +34,7 @@ fn code_roots(home: &Path) -> Vec<PathBuf> {
     vec![home.join("Desktop").join("Code")]
 }
 
-fn latest_scan(state: &AppState) -> Result<Option<ScanResult>, CommandError> {
+pub(super) fn latest_scan(state: &AppState) -> Result<Option<ScanResult>, CommandError> {
     let body = open(state)?.latest_scan()?;
     Ok(body.and_then(|body| {
         serde_json::from_str(&body)
@@ -152,7 +152,7 @@ pub fn cleanup_run(
         tracing::error!("the cleanup was not logged: {error}");
     }
     if let Some(mut scan) = latest_scan(&state)? {
-        plan::shrink(&mut scan.candidates, &report);
+        plan::shrink(&mut scan.candidates, &mut scan.tiles, &report);
         match serde_json::to_string(&scan) {
             Ok(body) => open(&state)?.put_scan(scan.finished_at, &body)?,
             Err(error) => tracing::warn!("the scan was not updated after the cleanup: {error}"),

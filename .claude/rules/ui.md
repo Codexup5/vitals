@@ -23,7 +23,12 @@ styles, and it is clear which files those are.
 | `crates/vitals-ipc`                | the contract, a module per domain: command names, argument and answer types, the `Section` list and the core events |
 | `crates/vitals-ui/src/views`       | a screen as data: pure functions from the answers of the core to a view model, with `cargo test`   |
 | `crates/vitals-ui/src/views/chart.rs` | the area chart as data: scales, the line and its filled area, ticks                             |
-| `crates/vitals-ui/src/views/shell.rs` | what the frame shows beside the navigation: the crash streak of the title bar                  |
+| `crates/vitals-ui/src/views/shell.rs` | what the frame shows: the crash streak, the value and badge of each section, the PC card      |
+| `crates/vitals-ui/src/views/dots.rs` | the dot chart as data: the lit and the empty squares of a two-hour series, its label          |
+| `crates/vitals-ui/src/views/readings.rs` | the four reading tiles of Overview                                                        |
+| `crates/vitals-ui/src/views/usage.rs` | what takes the system drive: the bar and its legend                                          |
+| `crates/vitals-ui/src/views/advice.rs` | the verdict of Overview and the list of what to do                                          |
+| `crates/vitals-ui/src/overview_store.rs` | the one overview answer, shared by the frame and the page                                 |
 | `crates/vitals-ui/src/ui`          | Leptos components: they draw a view model and wire events, nothing more                            |
 | `crates/vitals-ui/src/ui/widgets.rs` | the shared pieces: the top banner, pill, skeleton, empty state, centered confirm dialog          |
 | `crates/vitals-ui/src/ui/chart.rs` | the area chart component                                                                           |
@@ -52,17 +57,24 @@ styles, and it is clear which files those are.
 
 ## 3. The design system
 
-The owner's picks of 2026-12-07 (`docs/design/window-spec.json`); a change of a pick is the owner's decision.
+The owner's picks of 2026-12-07 (`docs/design/window-spec.json`), overridden on 2026-12-28 by the design `pixel` of the
+round `overview` (`docs/design/rounds.json`): its foundation holds in the whole window, its layout on Overview and the
+frame. A change of a pick is the owner's decision.
 
-- **Colour.** Windows 11 neutral greys; `tokens/base.tokens.json` is the dark theme, `light.tokens.json` the layer on
-  `:root[data-theme='light']`. The accent is the static Windows blue (not the live system accent). Status is green,
-  yellow, red, and a status always carries its word too, never colour alone.
+- **Colour.** Deep neutral grounds; `tokens/base.tokens.json` is the dark theme, `light.tokens.json` the layer on
+  `:root[data-theme='light']`. The accent is the static Windows blue (not the live system accent). Status is green
+  for ok, coral for a warning and crimson for a danger, never yellow or amber; it always carries its word too, never
+  colour alone. The verdict of Overview is filled with the alarm coral or the calm green. Each reading has its own hue.
 - **Theme.** `System | Dark | Light` in `preferences.rs`: `System` is the default and follows Windows live through
   `prefers-color-scheme`; a pick in Settings is stored. Language and theme live in Settings, not in the frame.
-- **Shape and density.** Soft tiles: radius 20, a shadow, no border. Compact: rows 36 px, readings 24 px.
-- **Type and motion.** Golos Text with tabular figures for every number; the scale 12 / 14 / 24; line icons of
+- **Shape and density.** Soft tiles: radius 20, a shadow, no border; a control 22, a block inside a tile 14. Compact:
+  rows 36 px, readings 24 px; the rows of the navigation are 40 px.
+- **Type and motion.** Onest with tabular figures for every number; the scale 12 / 14 / 24, and on Overview and the frame
+  also 13, 16 and the 30 px verdict; Handjet only for the big digits of the reading tiles; line icons of
   `ui/icons.rs`; transitions 150 ms with no bounce, none under `prefers-reduced-motion`.
-- **Frame.** Side navigation 232 px with icon and label, Overview first; the own title bar (`decorations: false`);
+- **Frame.** Side navigation 232 px with icon, label and the value of the section, Overview first, the
+  current row inverted, a coral badge on a section that needs attention, the PC card (uptime, last check, "Check again")
+  above Settings; the own title bar (`decorations: false`);
   close destroys the window and the panel stays in the tray.
 
 ## 4. Components
@@ -72,7 +84,8 @@ The owner's picks of 2026-12-07 (`docs/design/window-spec.json`); a change of a 
 | the main action of a screen  | `button.primary` (filled)       | one per screen or dialog; `button.danger` for a destructive one |
 | rows of records              | `table` (zebra, 36 px rows)     | every table is zebra; figures right-aligned and tabular        |
 | a value over time            | `AreaChartFigure` + `views/chart.rs` | a line with its fill; the view model computes the paths   |
-| a status                     | the pill (`Tag`)                | carries its word and its tone                                  |
+| a reading of the last two hours | `DotsFigure` + `views/dots.rs` | 24 columns of 8 squares, one per five-minute sample; a gap stays empty |
+| a status                     | the pill (`Tag`)                | carries its word and its tone; a danger is filled, the rest are soft |
 | a confirmation               | `ConfirmDialog`                 | centered modal over a dimmed window; every change to the system |
 | loading                      | `Skeleton`                      | grey blocks of the shape to come; static                       |
 | nothing to show              | `Empty`                         | an icon and a text, centered                                   |

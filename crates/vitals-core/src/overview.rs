@@ -2,20 +2,26 @@
 //!
 //! Every function is pure: the command reads the sources and hands the values here, the window draws what comes back.
 
+use chrono::{Days, NaiveDate};
 use vitals_ipc::{
-    CPU_HOT_C, CPU_WARM_C, DayRow, DiskHealth, DisksPart, ErrorsPart, Focus, ImpactLevel,
-    NetworkPart, OptimizePart, Overview, Part, PartId, Probe, RunnerCount, RunnerStatus,
-    RunnersPart, SensorPoint, SensorsPart, StartupPart, SystemVolume, Tone, TweakRow, TweakState,
-    UpdatesPart, UpdatesPhase, UpdatesStatus, Volume,
+    CPU_HOT_C, CPU_WARM_C, DayCounts, DayRow, DiskHealth, DisksPart, ErrorsPart, Focus, GPU_HOT_C,
+    GPU_WARM_C, ImpactLevel, NetSample, NetworkPart, OptimizePart, Overview, Part, PartId, Probe,
+    RunnerCount, RunnerStatus, RunnersPart, ScanResult, SensorPoint, SensorsPart, StartupPart,
+    SystemVolume, Tone, TweakRow, TweakState, UpdatesPart, UpdatesPhase, UpdatesStatus, Volume,
 };
 
 use crate::alerts::DISK_MIN_GB;
+use crate::trend::trend_of;
+use crate::usage::usage_of;
 
 /// The age past which a stored runner count or sensor sample is no current reading: three collector samples
 pub const FRESH_SECONDS: i64 = 900;
 
 /// The days the crash-like count looks back over, today included
 pub const CRASH_DAYS: u32 = 30;
+
+/// The days, today included, whose crash-like events still warn
+pub const RECENT_DAYS: u32 = 7;
 
 const GIB: u64 = 1024 * 1024 * 1024;
 
@@ -29,31 +35,51 @@ pub fn is_fresh(time: i64, now: i64) -> bool {
     now.saturating_sub(time) <= FRESH_SECONDS
 }
 
-/// The crash streak and the crash-like events of the last [`CRASH_DAYS`] days.
+/// The events of a day that count as a crash: the errors of the log alone do not.
+fn crash_like_of(counts: &DayCounts) -> u32 {
+    counts
+        .crashes
+        .saturating_add(counts.bsod)
+        .saturating_add(counts.whea)
+        .saturating_add(counts.gpu_reset)
+        .saturating_add(counts.app_crashes)
+}
+
+/// The events of the days of a strip that have a record.
+fn events_in<'a>(days: impl IntoIterator<Item = &'a Option<u32>>) -> u32 {
+    days.into_iter()
+        .flatten()
+        .copied()
+        .fold(0, u32::saturating_add)
+}
+
+/// The crash streak and the crash-like events of the [`CRASH_DAYS`] days that end at `today`.
 ///
-/// `days` are the rows of that window: the caller reads them, this sums what they hold.
+/// `days` are the rows of that window: the caller reads them, this lays them out by day. Only a crash-like event of
+/// the last [`RECENT_DAYS`] days alarms; an older one stays in the strip.
 pub fn errors_part(
     days_without_crash: Option<i64>,
     has_history: bool,
     days: &[DayRow],
+    today: NaiveDate,
 ) -> ErrorsPart {
-    let crash_like = days
-        .iter()
-        .map(|row| {
-            let counts = &row.counts;
-            counts
-                .crashes
-                .saturating_add(counts.bsod)
-                .saturating_add(counts.whea)
-                .saturating_add(counts.gpu_reset)
-                .saturating_add(counts.app_crashes)
+    let strip: Vec<Option<u32>> = (0..CRASH_DAYS)
+        .rev()
+        .map(|back| {
+            let day = today.checked_sub_days(Days::new(u64::from(back)))?;
+            let text = day.format("%Y-%m-%d").to_string();
+            days.iter()
+                .find(|row| row.day == text)
+                .map(|row| crash_like_of(&row.counts))
         })
-        .fold(0_u32, u32::saturating_add);
+        .collect();
+    let crash_like = events_in(&strip);
+    let recent = events_in(strip.iter().rev().take(RECENT_DAYS as usize));
     let tone = if !has_history {
         None
     } else if days_without_crash == Some(0) {
         Some(Tone::Danger)
-    } else if crash_like > 0 {
+    } else if recent > 0 {
         Some(Tone::Warn)
     } else {
         Some(Tone::Ok)
@@ -62,6 +88,8 @@ pub fn errors_part(
         days_without_crash,
         has_history,
         crash_like,
+        strip,
+        recent,
         tone,
     }
 }
@@ -77,8 +105,14 @@ fn used_pct(total: u64, free: u64) -> u8 {
     u8::try_from(pct).unwrap_or(100)
 }
 
-/// The system volume with its free space, and the tone of the drives and of the free space.
-pub fn disks_part(volumes: &[Volume], drives: &[DiskHealth], system_drive: &str) -> DisksPart {
+/// The system volume with its free space, the tone of the drives and of the free space, and what fills the volume by
+/// the last saved `scan`.
+pub fn disks_part(
+    volumes: &[Volume],
+    drives: &[DiskHealth],
+    system_drive: &str,
+    scan: Option<&ScanResult>,
+) -> DisksPart {
     let chosen = volumes
         .iter()
         .find(|volume| volume.letter.eq_ignore_ascii_case(system_drive))
@@ -86,7 +120,11 @@ pub fn disks_part(volumes: &[Volume], drives: &[DiskHealth], system_drive: &str)
     let volume = chosen.map(|volume| SystemVolume {
         letter: volume.letter.clone(),
         free_bytes: volume.free_bytes,
+        total_bytes: volume.total_bytes,
         used_pct: used_pct(volume.total_bytes, volume.free_bytes),
+    });
+    let usage = chosen.zip(scan).map(|(volume, scan)| {
+        usage_of(&volume.letter, volume.total_bytes, volume.free_bytes, scan)
     });
     let from_health = if drives.contains(&DiskHealth::Unhealthy) {
         Some(Tone::Danger)
@@ -104,7 +142,12 @@ pub fn disks_part(volumes: &[Volume], drives: &[DiskHealth], system_drive: &str)
         _ if is_low => Some(Tone::Warn),
         other => other,
     };
-    DisksPart { volume, tone }
+    DisksPart {
+        volume,
+        tone,
+        is_low,
+        usage,
+    }
 }
 
 /// The runner count of the alerts check's cache, when it was written within [`FRESH_SECONDS`] of `now`.
@@ -158,11 +201,51 @@ pub fn runners_part(counted: Option<RunnerCount>, is_docker_running: bool) -> Ru
     }
 }
 
-/// The latest sensor sample while it is fresh, with the tone of the processor temperature.
-pub fn sensors_part(latest: Option<SensorPoint>, now: i64) -> SensorsPart {
-    let sample = latest.filter(|point| is_fresh(point.time, now));
-    let tone = sample.and_then(|point| point.cpu_temp_c).map(cpu_temp_tone);
-    SensorsPart { sample, tone }
+/// The latest sensor sample while it is fresh, with its tones, and the trend of each reading.
+///
+/// `samples` are those of the trend window, oldest first. The processor decides the tone of the part; the graphics
+/// card raises it only when it is hot.
+pub fn sensors_part(
+    samples: &[SensorPoint],
+    ram_total_bytes: Option<u64>,
+    now: i64,
+) -> SensorsPart {
+    let sample = samples
+        .last()
+        .copied()
+        .filter(|point| is_fresh(point.time, now));
+    let cpu_tone = sample.and_then(|point| point.cpu_temp_c).map(cpu_temp_tone);
+    let gpu_tone = sample.and_then(|point| point.gpu_temp_c).map(gpu_temp_tone);
+    let tone = if gpu_tone == Some(Tone::Danger) {
+        gpu_tone
+    } else {
+        cpu_tone
+    };
+    let trend = |read: fn(&SensorPoint) -> Option<f64>| {
+        trend_of(samples.iter().map(|point| (point.time, read(point))), now)
+    };
+    SensorsPart {
+        sample,
+        tone,
+        cpu_tone,
+        gpu_tone,
+        ram_total_bytes,
+        cpu_temp: trend(|point| point.cpu_temp_c),
+        cpu_load: trend(|point| point.cpu_load_pct),
+        gpu_temp: trend(|point| point.gpu_temp_c),
+        ram: trend(|point| point.ram_used_pct),
+    }
+}
+
+/// The tone of a graphics card temperature in degrees Celsius.
+fn gpu_temp_tone(temp_c: f64) -> Tone {
+    if temp_c >= GPU_HOT_C {
+        Tone::Danger
+    } else if temp_c >= GPU_WARM_C {
+        Tone::Warn
+    } else {
+        Tone::Ok
+    }
 }
 
 /// The tone of a processor temperature in degrees Celsius.
@@ -193,7 +276,7 @@ pub fn startup_part(weights: &[StartupWeight]) -> StartupPart {
     let tone = if weights.is_empty() {
         None
     } else if heavy > 0 {
-        Some(Tone::Warn)
+        Some(Tone::Todo)
     } else {
         Some(Tone::Ok)
     };
@@ -226,11 +309,22 @@ pub fn updates_part(status: &UpdatesStatus) -> UpdatesPart {
     }
 }
 
-/// The last probe of the internet and its tone.
-pub fn network_part(latest: Option<&Probe>) -> NetworkPart {
+/// The last probe of the internet while it is fresh and its tone, and the trend of its round trip. `samples` are those
+/// of the trend window, oldest first.
+pub fn network_part(samples: &[NetSample], now: i64) -> NetworkPart {
+    let latest = samples
+        .last()
+        .filter(|sample| is_fresh(sample.time, now))
+        .map(|sample| sample.internet);
     NetworkPart {
-        internet: latest.copied(),
-        tone: latest.map(probe_tone),
+        internet: latest,
+        tone: latest.as_ref().map(probe_tone),
+        trend: trend_of(
+            samples
+                .iter()
+                .map(|sample| (sample.time, sample.internet.avg_ms)),
+            now,
+        ),
     }
 }
 
@@ -314,8 +408,10 @@ pub fn with_attention(mut overview: Overview) -> Overview {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use vitals_ipc::{
-        CommandErrorBody, CommandErrorKind, DayCounts, Effect, Focus, Rights, TweakId, TweakState,
+        CommandErrorBody, CommandErrorKind, Effect, Focus, Rights, Trend, TweakId, TweakState,
         UpdatesPhase, ValueChange,
     };
 
@@ -323,21 +419,38 @@ mod tests {
 
     const GIB: u64 = 1024 * 1024 * 1024;
 
-    fn day(crashes: u32, app_crashes: u32, errors: u32) -> DayRow {
+    fn today() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, 1).unwrap()
+    }
+
+    /// The record of the day `ago` days before [`today`].
+    fn row_of(ago: u64, counts: DayCounts) -> DayRow {
+        let day = today().checked_sub_days(Days::new(ago)).unwrap();
         DayRow {
-            day: "2026-12-01".to_owned(),
-            counts: DayCounts {
+            day: day.format("%Y-%m-%d").to_string(),
+            counts,
+        }
+    }
+
+    fn day(ago: u64, crashes: u32, app_crashes: u32, errors: u32) -> DayRow {
+        row_of(
+            ago,
+            DayCounts {
                 crashes,
                 app_crashes,
                 errors,
                 ..DayCounts::default()
             },
-        }
+        )
+    }
+
+    fn errors_of(days_without_crash: Option<i64>, days: &[DayRow]) -> ErrorsPart {
+        errors_part(days_without_crash, true, days, today())
     }
 
     #[test]
     fn a_quiet_month_with_many_errors_is_ok() {
-        let part = errors_part(Some(12), true, &[day(0, 0, 40)]);
+        let part = errors_of(Some(12), &[day(0, 0, 0, 40)]);
         assert_eq!(part.crash_like, 0);
         assert_eq!(part.days_without_crash, Some(12));
         assert!(part.has_history);
@@ -346,46 +459,75 @@ mod tests {
 
     #[test]
     fn crash_like_events_make_a_warning_and_a_crash_today_a_danger() {
-        let noisy = errors_part(Some(3), true, &[day(2, 1, 0), day(0, 4, 0)]);
-        assert_eq!(noisy.crash_like, 7);
+        let noisy = errors_of(Some(3), &[day(3, 2, 1, 0), day(4, 0, 4, 0)]);
+        assert_eq!((noisy.crash_like, noisy.recent), (7, 7));
         assert_eq!(noisy.tone, Some(Tone::Warn));
-        let today = errors_part(Some(0), true, &[day(1, 0, 0)]);
-        assert_eq!(today.crash_like, 1);
-        assert_eq!(today.tone, Some(Tone::Danger));
+        let crashed = errors_of(Some(0), &[day(0, 1, 0, 0)]);
+        assert_eq!((crashed.crash_like, crashed.recent), (1, 1));
+        assert_eq!(crashed.tone, Some(Tone::Danger));
+    }
+
+    #[test]
+    fn an_event_six_days_old_warns_and_one_seven_days_old_does_not() {
+        let recent = errors_of(Some(6), &[day(6, 1, 0, 0)]);
+        assert_eq!(recent.recent, 1);
+        assert_eq!(recent.tone, Some(Tone::Warn));
+        let older = errors_of(Some(7), &[day(7, 1, 0, 0)]);
+        assert_eq!((older.crash_like, older.recent), (1, 0));
+        assert_eq!(older.tone, Some(Tone::Ok));
+    }
+
+    #[test]
+    fn the_strip_holds_thirty_days_oldest_first_with_none_for_a_day_without_a_record() {
+        let part = errors_of(
+            Some(0),
+            &[
+                day(30, 9, 0, 0),
+                day(29, 1, 1, 0),
+                day(1, 0, 0, 5),
+                day(0, 3, 0, 0),
+            ],
+        );
+        let mut expected = vec![None; 30];
+        expected[0] = Some(2);
+        expected[28] = Some(0);
+        expected[29] = Some(3);
+        assert_eq!(part.strip, expected);
+        assert_eq!((part.crash_like, part.recent), (5, 3));
     }
 
     #[test]
     fn only_the_crash_like_kinds_count() {
-        let counted = DayRow {
-            day: "2026-12-01".to_owned(),
-            counts: DayCounts {
+        let counted = row_of(
+            0,
+            DayCounts {
                 bsod: 1,
                 whea: 1,
                 gpu_reset: 1,
                 ..DayCounts::default()
             },
-        };
-        assert_eq!(errors_part(Some(5), true, &[counted]).crash_like, 3);
-        let ignored = DayRow {
-            day: "2026-12-01".to_owned(),
-            counts: DayCounts {
+        );
+        assert_eq!(errors_of(Some(5), &[counted]).crash_like, 3);
+        let ignored = row_of(
+            0,
+            DayCounts {
                 nv_container: 5,
                 iommu: 5,
                 errors: 5,
                 ..DayCounts::default()
             },
-        };
-        let part = errors_part(Some(5), true, &[ignored]);
+        );
+        let part = errors_of(Some(5), &[ignored]);
         assert_eq!(part.crash_like, 0);
         assert_eq!(part.tone, Some(Tone::Ok));
     }
 
     #[test]
     fn errors_without_a_count_are_fine_and_without_history_are_not_judged() {
-        let counted_later = errors_part(None, true, &[]);
+        let counted_later = errors_of(None, &[]);
         assert_eq!(counted_later.days_without_crash, None);
         assert_eq!(counted_later.tone, Some(Tone::Ok));
-        let fresh = errors_part(None, false, &[]);
+        let fresh = errors_part(None, false, &[], today());
         assert!(!fresh.has_history);
         assert_eq!(fresh.tone, None);
     }
@@ -408,22 +550,57 @@ mod tests {
             ],
             &[DiskHealth::Healthy],
             "C",
+            None,
         );
         let volume = part.volume.expect("the system volume");
         assert_eq!(volume.letter, "C");
         assert_eq!(volume.free_bytes, 50 * GIB);
+        assert_eq!(volume.total_bytes, 200 * GIB);
         assert_eq!(volume.used_pct, 75);
         assert_eq!(part.tone, Some(Tone::Ok));
+        assert_eq!(part.usage, None);
+    }
+
+    #[test]
+    fn a_saved_scan_shares_out_the_system_volume() {
+        let scan = ScanResult {
+            finished_at: 1_700_000_000,
+            home: PathBuf::from(r"C:\Users\someone"),
+            total_bytes: 0,
+            files: 0,
+            links: 0,
+            unreadable: 0,
+            tiles: Vec::new(),
+            candidates: Vec::new(),
+        };
+        let volumes = [volume("C", 200 * GIB, 50 * GIB)];
+        let usage = disks_part(&volumes, &[], "C", Some(&scan))
+            .usage
+            .expect("the shares");
+        assert_eq!(usage.system_bytes, 150 * GIB);
+        assert_eq!(usage.scanned_at, 1_700_000_000);
+        assert_eq!(disks_part(&[], &[], "C", Some(&scan)).usage, None);
+    }
+
+    #[test]
+    fn the_volume_is_low_under_the_limit() {
+        let is_low = |free_gib: u64| {
+            let volumes = [volume("C", 200 * GIB, free_gib * GIB)];
+            disks_part(&volumes, &[DiskHealth::Unhealthy], "C", None).is_low
+        };
+        assert!(is_low(49));
+        assert!(!is_low(50));
+        assert!(!disks_part(&[], &[], "C", None).is_low);
     }
 
     #[test]
     fn the_disks_part_falls_back_to_the_first_volume_and_has_none_without_any() {
-        let part = disks_part(&[volume("D", 100 * GIB, 90 * GIB)], &[], "C");
+        let part = disks_part(&[volume("D", 100 * GIB, 90 * GIB)], &[], "C", None);
         let volume = part.volume.expect("the first volume");
         assert_eq!(volume.letter, "D");
         assert_eq!(volume.used_pct, 10);
         assert_eq!(part.tone, None);
-        let empty = disks_part(&[], &[DiskHealth::Healthy], "C");
+        let empty = disks_part(&[], &[DiskHealth::Healthy], "C", None);
         assert_eq!(empty.volume, None);
         assert_eq!(empty.tone, None);
     }
@@ -431,7 +608,7 @@ mod tests {
     #[test]
     fn the_disks_tone_is_the_worst_drive() {
         let tone = |healths: &[DiskHealth]| {
-            disks_part(&[volume("C", 200 * GIB, 100 * GIB)], healths, "C").tone
+            disks_part(&[volume("C", 200 * GIB, 100 * GIB)], healths, "C", None).tone
         };
         assert_eq!(
             tone(&[
@@ -456,7 +633,7 @@ mod tests {
     #[test]
     fn a_used_share_rounds_and_a_zero_volume_is_zero() {
         let used = |total, free| {
-            disks_part(&[volume("C", total, free)], &[], "C")
+            disks_part(&[volume("C", total, free)], &[], "C", None)
                 .volume
                 .map(|volume| volume.used_pct)
         };
@@ -469,7 +646,8 @@ mod tests {
     #[test]
     fn little_free_space_on_the_system_volume_raises_the_tone_to_a_warning() {
         let tone = |free_gib: u64, healths: &[DiskHealth]| {
-            disks_part(&[volume("C", 200 * GIB, free_gib * GIB)], healths, "C").tone
+            let volumes = [volume("C", 200 * GIB, free_gib * GIB)];
+            disks_part(&volumes, healths, "C", None).tone
         };
         assert_eq!(tone(49, &[DiskHealth::Healthy]), Some(Tone::Warn));
         assert_eq!(tone(50, &[DiskHealth::Healthy]), Some(Tone::Ok));
@@ -553,10 +731,12 @@ mod tests {
     #[test]
     fn the_sensors_part_keeps_a_fresh_sample_and_judges_the_processor_temperature() {
         let latest = point(400, Some(71.4), Some(30.0));
-        let part = sensors_part(Some(latest), 400);
+        let part = sensors_part(&[latest], Some(64 * GIB), 400);
         assert_eq!(part.sample, Some(latest));
         assert_eq!(part.tone, Some(Tone::Ok));
-        let tone = |temp| sensors_part(Some(point(0, Some(temp), None)), 0).tone;
+        assert_eq!((part.cpu_tone, part.gpu_tone), (Some(Tone::Ok), None));
+        assert_eq!(part.ram_total_bytes, Some(64 * GIB));
+        let tone = |temp| sensors_part(&[point(0, Some(temp), None)], None, 0).tone;
         assert_eq!(tone(84.9), Some(Tone::Ok));
         assert_eq!(tone(85.0), Some(Tone::Warn));
         assert_eq!(tone(95.0), Some(Tone::Danger));
@@ -568,22 +748,75 @@ mod tests {
     #[test]
     fn the_sensors_part_without_a_temperature_is_not_judged() {
         let load_only = point(0, None, Some(30.0));
-        let part = sensors_part(Some(load_only), 0);
+        let part = sensors_part(&[load_only], None, 0);
         assert_eq!(part.sample, Some(load_only));
         assert_eq!(part.tone, None);
+        assert_eq!(part.cpu_tone, None);
+    }
+
+    #[test]
+    fn the_card_has_its_own_tone_and_raises_the_part_only_when_hot() {
+        let part = |gpu_temp_c| {
+            let sample = SensorPoint {
+                gpu_temp_c: Some(gpu_temp_c),
+                ..point(0, Some(60.0), None)
+            };
+            sensors_part(&[sample], None, 0)
+        };
+        let tones = |gpu_temp_c| {
+            let part = part(gpu_temp_c);
+            (part.tone, part.gpu_tone)
+        };
+        assert_eq!(tones(79.9), (Some(Tone::Ok), Some(Tone::Ok)));
+        assert_eq!(tones(84.0), (Some(Tone::Ok), Some(Tone::Warn)));
+        assert_eq!(tones(90.0), (Some(Tone::Danger), Some(Tone::Danger)));
+        assert_eq!(part(90.0).cpu_tone, Some(Tone::Ok));
     }
 
     #[test]
     fn a_stale_or_missing_sensor_sample_is_dropped() {
-        let sample = point(1000, Some(50.0), None);
-        let fresh = sensors_part(Some(sample), 1000 + FRESH_SECONDS);
+        let sample = SensorPoint {
+            gpu_temp_c: Some(95.0),
+            ..point(1000, Some(50.0), None)
+        };
+        let fresh = sensors_part(&[sample], None, 1000 + FRESH_SECONDS);
         assert_eq!(fresh.sample, Some(sample));
-        let stale = sensors_part(Some(sample), 1000 + FRESH_SECONDS + 1);
+        let stale = sensors_part(&[sample], None, 1000 + FRESH_SECONDS + 1);
         assert_eq!(stale.sample, None);
-        assert_eq!(stale.tone, None);
-        let none = sensors_part(None, 0);
+        assert_eq!(
+            (stale.tone, stale.cpu_tone, stale.gpu_tone),
+            (None, None, None)
+        );
+        let none = sensors_part(&[], None, 0);
         assert_eq!(none.sample, None);
         assert_eq!(none.tone, None);
+    }
+
+    #[test]
+    fn the_sensor_trends_end_with_the_newest_readings() {
+        let older = point(0, Some(50.0), Some(10.0));
+        let newest = SensorPoint {
+            gpu_temp_c: Some(55.0),
+            ram_used_pct: Some(41.0),
+            ..point(300, Some(60.0), Some(20.0))
+        };
+        let part = sensors_part(&[older, newest], None, 300);
+        let last_two = |trend: &Trend| trend.slots.iter().rev().take(2).copied().collect();
+        let read: [Vec<Option<f64>>; 4] = [
+            last_two(&part.cpu_temp),
+            last_two(&part.cpu_load),
+            last_two(&part.gpu_temp),
+            last_two(&part.ram),
+        ];
+        assert_eq!(
+            read,
+            [
+                vec![Some(60.0), Some(50.0)],
+                vec![Some(20.0), Some(10.0)],
+                vec![Some(55.0), None],
+                vec![Some(41.0), None],
+            ]
+        );
     }
 
     fn weight(is_enabled: bool, level: Option<ImpactLevel>) -> StartupWeight {
@@ -600,9 +833,19 @@ mod tests {
         assert_eq!(heavy.listed, 3);
         assert_eq!(heavy.starting, 2);
         assert_eq!(heavy.heavy, 1);
-        assert_eq!(heavy.tone, Some(Tone::Warn));
+        assert_eq!(heavy.tone, Some(Tone::Todo));
         assert_eq!(startup_part(&[weight(true, None)]).tone, Some(Tone::Ok));
         assert_eq!(startup_part(&[]).tone, None);
+    }
+
+    #[test]
+    fn heavy_programs_are_something_to_do_and_stay_off_the_attention_list() {
+        let part = startup_part(&[weight(true, Some(ImpactLevel::High))]);
+        assert_eq!(part.tone, Some(Tone::Todo));
+        assert_eq!(
+            attention_of(&[(PartId::Startup, part.tone)]),
+            Vec::<PartId>::new()
+        );
     }
 
     fn updates(pending: usize, checked_at: Option<i64>, no_winget: bool) -> UpdatesStatus {
@@ -658,26 +901,44 @@ mod tests {
             loss_pct: 0.0,
             jitter_ms: Some(1.5),
         };
-        let part = network_part(Some(&clean));
+        let of = |internet| {
+            let sample = NetSample {
+                time: 0,
+                gateway: None,
+                internet,
+            };
+            network_part(&[sample], 0)
+        };
+        let part = of(clean);
         assert_eq!(part.internet, Some(clean));
         assert_eq!(part.tone, Some(Tone::Ok));
+        assert_eq!(part.trend.slots.last(), Some(&Some(12.0)));
         let lossy = Probe {
             avg_ms: Some(40.0),
             loss_pct: 10.0,
             jitter_ms: None,
         };
-        assert_eq!(network_part(Some(&lossy)).tone, Some(Tone::Warn));
+        assert_eq!(of(lossy).tone, Some(Tone::Warn));
         assert_eq!(probe_tone(&lossy), Tone::Warn);
         let dead = Probe {
             avg_ms: None,
             loss_pct: 100.0,
             jitter_ms: None,
         };
-        assert_eq!(network_part(Some(&dead)).tone, Some(Tone::Danger));
+        assert_eq!(of(dead).tone, Some(Tone::Danger));
         assert_eq!(probe_tone(&dead), Tone::Danger);
-        let none = network_part(None);
+        let old = NetSample {
+            time: 0,
+            gateway: None,
+            internet: dead,
+        };
+        assert!(network_part(&[old], FRESH_SECONDS).internet.is_some());
+        let stale = network_part(&[old], FRESH_SECONDS + 1);
+        assert_eq!((stale.internet, stale.tone), (None, None));
+        let none = network_part(&[], 0);
         assert_eq!(none.internet, None);
         assert_eq!(none.tone, None);
+        assert!(none.trend.slots.iter().all(Option::is_none));
     }
 
     fn row(id: TweakId, focus: Focus, state: TweakState) -> TweakRow {
@@ -746,16 +1007,34 @@ mod tests {
     /// Every part but the runners in danger, so a part the list forgets shows.
     fn all_in_danger() -> Overview {
         let tone = Some(Tone::Danger);
+        let trend = Trend { slots: Vec::new() };
         Overview {
             errors: Ok(ErrorsPart {
                 days_without_crash: Some(0),
                 has_history: true,
                 crash_like: 1,
+                strip: Vec::new(),
+                recent: 1,
                 tone,
             }),
-            disks: Ok(DisksPart { volume: None, tone }),
+            disks: Ok(DisksPart {
+                volume: None,
+                tone,
+                is_low: false,
+                usage: None,
+            }),
             runners: None,
-            sensors: Ok(SensorsPart { sample: None, tone }),
+            sensors: Ok(SensorsPart {
+                sample: None,
+                tone,
+                cpu_tone: tone,
+                gpu_tone: None,
+                ram_total_bytes: None,
+                cpu_temp: trend.clone(),
+                cpu_load: trend.clone(),
+                gpu_temp: trend.clone(),
+                ram: trend.clone(),
+            }),
             startup: Ok(StartupPart {
                 listed: 0,
                 starting: 0,
@@ -772,6 +1051,7 @@ mod tests {
             network: Ok(NetworkPart {
                 internet: None,
                 tone,
+                trend,
             }),
             optimize: Ok(OptimizePart {
                 todo: 0,
@@ -780,6 +1060,8 @@ mod tests {
                 tone,
             }),
             attention: Vec::new(),
+            checked_at: 0,
+            uptime_seconds: 0,
         }
     }
 
