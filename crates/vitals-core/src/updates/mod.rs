@@ -15,6 +15,10 @@ const VERSION: usize = 2;
 const AVAILABLE: usize = 3;
 const SOURCE: usize = 4;
 
+/// Another author's program that winget takes for this panel by its name: its upgrade would install a stranger's program
+/// over the panel, which winget does not carry.
+const NAMESAKE_ID: &str = "Vitals.Vitals";
+
 /// winget cut the text to fit its column
 const ELLIPSIS: char = '…';
 
@@ -28,6 +32,7 @@ pub fn is_whole_id(id: &str) -> bool {
 
 /// The packages of `winget upgrade`. A footer line is not one: "7 upgrades available." does not fill the columns,
 /// and a long one ("1 package(s) have version numbers…") fills them with words, where an id and a source have no space.
+/// The namesake of this panel is left out.
 pub fn packages_of(output: &str) -> Vec<Package> {
     table::parse(output)
         .into_iter()
@@ -37,6 +42,9 @@ pub fn packages_of(output: &str) -> Vec<Package> {
                 (field(ID), field(VERSION), field(AVAILABLE), field(SOURCE));
             let is_word = |text: &str| !text.is_empty() && !text.contains(char::is_whitespace);
             if !is_word(&id) || !is_word(&source) || installed.is_empty() || available.is_empty() {
+                return None;
+            }
+            if id.eq_ignore_ascii_case(NAMESAKE_ID) {
                 return None;
             }
             Some(Package {
@@ -243,6 +251,19 @@ Some Long Na…   Vendor.SomeLongNam…     1.0             2.0           winget
         assert!(packages[1].can_upgrade);
         // A cut id cannot be told to winget exactly: it is listed, not upgraded
         assert!(!packages[3].can_upgrade);
+    }
+
+    #[test]
+    fn a_program_of_another_author_named_vitals_is_not_an_update_of_the_panel() {
+        let packages = packages_of(
+            "Name   Id            Version Available Source\r
+-----------------------------------------------\r
+Vitals Vitals.Vitals 0.1.0   1.8.0     winget\r
+Git    Git.Git       2.51.2  2.56.0.3  winget\r
+",
+        );
+        let ids: Vec<&str> = packages.iter().map(|package| package.id.as_str()).collect();
+        assert_eq!(ids, ["Git.Git"]);
     }
 
     #[test]
