@@ -71,7 +71,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4) var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-4);
   background: var(--color-bg);
 
   @media (width >= 720px) {
@@ -80,13 +80,14 @@
     flex: none;
     width: var(--sidebar-width);
     height: calc(100vh - var(--size-titlebar));
+    overflow-y: auto;
   }
 
   nav {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 2px;
   }
 }
 
@@ -114,13 +115,16 @@
 .nav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.nav-settings {
+// The card and the settings stay at the bottom, with or without the card
+.nav-foot {
+  display: flex;
+  flex-direction: column;
   margin-top: auto;
 }
 
@@ -128,7 +132,7 @@
   display: flex;
   gap: var(--space-3);
   align-items: center;
-  min-height: var(--size-row);
+  min-height: max(var(--size-nav-row), var(--touch-target));
   padding: 0 var(--space-3);
   border-radius: var(--radius-inner);
   color: var(--color-text-muted);
@@ -139,15 +143,66 @@
     color: var(--color-text);
   }
 
+  // The current row is inverted
   &[aria-current='page'] {
-    background: var(--color-accent-soft);
-    color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-bg);
     font-weight: var(--font-weight-semibold);
+
+    .nav-value {
+      color: inherit;
+    }
   }
 
   .glyph {
     width: 20px;
     height: 20px;
+  }
+}
+
+.nav-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-value,
+.nav-badge {
+  flex: none;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.nav-value {
+  color: var(--color-text-muted);
+}
+
+.nav-badge {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-alarm);
+  color: var(--color-on-alarm);
+}
+
+.nav-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  padding: 0;
+}
+
+.pc-card {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-inner);
+  background: var(--color-surface);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+
+  button {
+    min-height: max(var(--size-row), var(--touch-target));
+    margin-top: var(--space-2);
+    border: 1px solid var(--color-border-control);
+    background: transparent;
   }
 }
 
@@ -166,9 +221,5 @@
 .content {
   flex: 1;
   min-width: 0;
-  padding: var(--space-6) var(--space-4);
-
-  @media (width >= 720px) {
-    padding: var(--space-6);
-  }
+  padding: var(--space-1) var(--space-4) var(--space-4);
 }

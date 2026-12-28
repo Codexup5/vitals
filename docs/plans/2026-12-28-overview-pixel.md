@@ -166,7 +166,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: 3
   - Check: `cargo test -p vitals-ui --locked overview_store`, `cargo test -p vitals-ui --locked shell`
   - Commit: `test(ui): share one overview answer with the frame`
-- [ ] **8 The menu with values, badges and the PC card** (D6, D8)
+- [x] **8 The menu with values, badges and the PC card** (D6, D8)
   - Files: `crates/vitals-ui/src/views/shell.rs` — nav_value(&Overview, Module, Locale) -> Option<String> (Errors:
     events in 30 days; Disks: free space; Runners: "2/3"; Sensors: CPU temperature, or load; Startup: heavy programs;
     Updates: waiting; Network: ms; Optimize: to apply; a failed part or nothing to count gives None),

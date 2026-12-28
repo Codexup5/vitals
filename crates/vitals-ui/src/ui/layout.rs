@@ -14,6 +14,7 @@ use crate::ipc;
 use crate::modules::Module;
 use crate::overview_store::OverviewStore;
 use crate::preferences::PreferencesStore;
+use crate::views::shell::{nav_value, needs_attention, pc_card};
 
 /// The label of a section in the sidebar
 fn label_of(section: Section, locale: Locale) -> &'static str {
@@ -30,6 +31,66 @@ pub fn LayoutOutlet() -> impl IntoView {
         <Layout>
             <Outlet />
         </Layout>
+    }
+}
+
+/// What stands beside the label of a module: its value, drawn as a badge when the core lists the module for
+/// attention, and a dot when such a module has no value
+#[component]
+fn NavMark(module: Module) -> impl IntoView {
+    let store = PreferencesStore::get();
+    let overview = OverviewStore::get();
+    let mark = Memo::new(move |_| {
+        let locale = store.locale();
+        overview.with(|state| {
+            state.answer.as_ref().map_or((None, false), |answer| {
+                (
+                    nav_value(answer, module, locale),
+                    needs_attention(answer, module),
+                )
+            })
+        })
+    });
+    move || match mark.get() {
+        (value, true) => {
+            let is_dot = value.is_none();
+            view! {
+                <span class="nav-badge" class:nav-dot=is_dot>
+                    {value}
+                    <span class="visually-hidden">
+                        {move || store.locale().texts().menu.needs_attention}
+                    </span>
+                </span>
+            }
+            .into_any()
+        }
+        (Some(value), false) => view! { <span class="nav-value">{value}</span> }.into_any(),
+        (None, false) => ().into_any(),
+    }
+}
+
+/// The uptime of the PC, the time of the last check and the button that reads the overview again; absent until the
+/// first answer. The button stays in place across answers, so it keeps the focus
+#[component]
+fn PcInfo() -> impl IntoView {
+    let store = PreferencesStore::get();
+    let overview = OverviewStore::get();
+    let card = Memo::new(move |_| {
+        let locale = store.locale();
+        overview.with(|state| state.answer.as_ref().map(|answer| pc_card(answer, locale)))
+    });
+    let is_reading = move || overview.with(|state| state.is_reading);
+
+    view! {
+        <Show when=move || card.with(Option::is_some)>
+            <div class="pc-card">
+                <p>{move || card.get().map(|card| card.uptime)}</p>
+                <p>{move || card.get().map(|card| card.checked)}</p>
+                <button type="button" disabled=is_reading on:click=move |_| overview.ask()>
+                    {move || store.locale().texts().menu.check_again}
+                </button>
+            </div>
+        </Show>
     }
 }
 
@@ -58,6 +119,7 @@ pub fn Layout(children: Children) -> impl IntoView {
     });
     let is_shown = move |section: Section| section != Section::Runners || has_runners.get();
     let item = move |section: Section| {
+        let module = Module::parse(section.id());
         view! {
             <li hidden=move || !is_shown(section)>
                 <A
@@ -66,7 +128,8 @@ pub fn Layout(children: Children) -> impl IntoView {
                     attr:class="nav-link"
                 >
                     <Glyph icon=icon_of(section) />
-                    <span>{move || label_of(section, store.locale())}</span>
+                    <span class="nav-label">{move || label_of(section, store.locale())}</span>
+                    {module.map(|module| view! { <NavMark module /> })}
                 </A>
             </li>
         }
@@ -85,7 +148,10 @@ pub fn Layout(children: Children) -> impl IntoView {
                                 .map(item)
                                 .collect_view()}
                         </ul>
-                        <ul class="nav nav-settings">{item(Section::Settings)}</ul>
+                        <div class="nav-foot">
+                            <PcInfo />
+                            <ul class="nav nav-settings">{item(Section::Settings)}</ul>
+                        </div>
                     </nav>
                 </aside>
                 <div class="content">{children()}</div>

@@ -13,6 +13,7 @@ pub struct Texts {
     pub common: Common,
     pub app: App,
     pub titlebar: Titlebar,
+    pub menu: Menu,
     pub overview: OverviewPage,
     pub modules: Modules,
     pub module_page: ModulePage,
@@ -67,6 +68,19 @@ pub struct Titlebar {
     /// The streak of days without a crash, from 1 day up
     pub streak: fn(i64) -> String,
     pub crash_today: &'static str,
+}
+
+/// The badge of a section and the card about this PC, both in the menu
+#[derive(Debug)]
+pub struct Menu {
+    /// The word of the badge, read out and not drawn: a tone is never colour alone
+    pub needs_attention: &'static str,
+    /// Uptime from a day up, under a day and under an hour
+    pub up_days: fn(u64, u64) -> String,
+    pub up_hours: fn(u64) -> String,
+    pub up_minutes: fn(u64) -> String,
+    pub checked_at: fn(&str) -> String,
+    pub check_again: &'static str,
 }
 
 #[derive(Debug)]
@@ -828,6 +842,14 @@ pub static RU: Texts = Texts {
             format!("{days} {word} без падений")
         },
         crash_today: "Падение сегодня",
+    },
+    menu: Menu {
+        needs_attention: "Требует внимания",
+        up_days: |days, hours| format!("Работает {days} д {hours} ч"),
+        up_hours: |hours| format!("Работает {hours} ч"),
+        up_minutes: |minutes| format!("Работает {minutes} мин"),
+        checked_at: |time| format!("Проверено в {time}"),
+        check_again: "Проверить снова",
     },
     overview: OverviewPage {
         title: "Обзор",
@@ -1693,6 +1715,14 @@ pub static EN: Texts = Texts {
             }
         },
         crash_today: "Crash today",
+    },
+    menu: Menu {
+        needs_attention: "Needs attention",
+        up_days: |days, hours| format!("Up for {days} d {hours} h"),
+        up_hours: |hours| format!("Up for {hours} h"),
+        up_minutes: |minutes| format!("Up for {minutes} min"),
+        checked_at: |time| format!("Checked at {time}"),
+        check_again: "Check again",
     },
     overview: OverviewPage {
         title: "Overview",
