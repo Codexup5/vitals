@@ -222,15 +222,17 @@ const factsOf = ({ tone }) =>
   );
 const NAV = { values: ({ short }) => `<b>${short}</b>`, marks: ({ tone }) => `<b class="dot" data-tone="${tone}"></b>`, names: () => '' };
 const PARTS = {
-  nav: ({ data, set }) => {
+  nav: ({ data, set, state }) => {
     const kind = set.menu ?? 'values';
-    const mark = NAV[kind];
+    // before the first reading the menu has nothing to say
+    const hasData = state === 'ok' || state === 'error';
+    const mark = hasData ? NAV[kind] : null;
     const link = (one, isOn = false) =>
-      `<button type="button" class="link${isOn ? ' on' : ''}" data-tone="${one.tone ?? ''}">${icon(one.icon)}<span>${one.name}</span>${mark && one.short ? mark(one) : ''}</button>`;
+      `<button type="button" class="link${isOn ? ' on' : ''}" data-tone="${hasData ? (one.tone ?? '') : ''}">${icon(one.icon)}<span>${one.name}</span>${mark && one.short ? mark(one) : ''}</button>`;
 
     return `<nav class="nav nav-${kind}" data-part="nav">
       ${link({ icon: 'overview', name: 'Обзор' }, true)}${each(sections(data.tone === 'warn'), (one) => link(one))}
-      <div class="pc"><p><span>Без перезагрузки</span><b>2 дня</b></p><p><span>Проверено</span><b>2 мин назад</b></p>
+      <div class="pc"${hasData ? '' : ' hidden'}><p><span>Без перезагрузки</span><b>2 дня</b></p><p><span>Проверено</span><b>2 мин назад</b></p>
         <button type="button">Проверить снова</button></div>
       ${link({ icon: 'settings', name: 'Настройки' })}</nav>`;
   },

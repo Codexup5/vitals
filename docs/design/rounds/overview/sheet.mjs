@@ -36,12 +36,13 @@ const BASE = `
 .link .dot[data-tone='warn'] { background: var(--alarm); }
 .pc { display: grid; gap: 2px; margin-top: auto; padding: 14px 12px; border-radius: min(var(--look-radius), 14px); background: var(--cell);
   font-size: var(--look-small); }
+.pc[hidden] { display: none; }
 .pc p { display: flex; justify-content: space-between; }
 .pc span { color: var(--soft); }
 .pc button { min-height: 36px; text-align: center; margin-top: 8px; padding: 0; border: 1px solid var(--look-line-strong); border-radius: min(var(--look-radius), 18px); background: none; }
 .pc button:hover { background: var(--look-fill); }
 .nav-icons .pc { display: none; }
-.nav-icons .link:last-child { margin-top: auto; }
+.nav-icons .link:last-child, .pc[hidden] + .link { margin-top: auto; }
 
 .verdict[data-tone='ok'] { --state: var(--calm); }
 .told { display: flex; flex-direction: column; align-items: flex-start; }
@@ -335,7 +336,7 @@ const NARROW = `
 [data-device='phone'] .app, [data-device='phone'] .old { min-height: 844px; }
 [data-device='phone'] .bar .win { display: none; }
 :is([data-device='phone'], [data-device='tablet']) .body { flex-direction: column; padding-inline: 12px; }
-:is([data-device='phone'], [data-device='tablet']) .app .nav { flex-direction: row; width: auto; overflow-x: auto; }
+:is([data-device='phone'], [data-device='tablet']) .app .nav { flex-direction: row; width: auto; overflow-x: auto; scrollbar-width: none; }
 :is([data-device='phone'], [data-device='tablet']) .app .link { flex: none; min-height: 44px; }
 :is([data-device='phone'], [data-device='tablet']) .app .link:last-child { margin: 0; }
 :is([data-device='phone'], [data-device='tablet']) .pc { display: none; }
@@ -365,4 +366,44 @@ const NARROW = `
 [data-device='phone'] .old nav { width: auto; }
 `;
 
-export const sheet = [BASE, FILLED, PIXEL, BLOCKS, COCKPIT, BLUE, TODAY, NARROW].join('\n');
+const WINDOW = `
+/* The window as it opens, 1280 by 800: the whole page is seen without a scroll */
+[data-device='laptop'] .app { --look-h1: 34px; }
+[data-device='laptop'] .app .t h3 em { display: block; margin: 0; }
+[data-device='laptop'] .app .t .aside { font-size: 12px; white-space: nowrap; }
+[data-device='laptop'] .app .rest li b, [data-device='laptop'] .app .use li { white-space: nowrap; }
+[data-device='laptop'] .d-pixel .verdict { padding: 18px 20px; }
+[data-device='laptop'] .d-pixel .proof { padding: 10px 14px; }
+[data-device='laptop'] .d-pixel .t { padding: 14px 16px; }
+[data-device='laptop'] .d-pixel .t .fig b { font-size: calc(60px * var(--digits)); }
+[data-device='laptop'] .d-pixel .t .aside { margin-bottom: 4px; }
+[data-device='laptop'] .d-pixel .t .when { margin-top: -16px; }
+[data-device='laptop'] .app.d-pixel .t .plot:not(.plot-dots) { height: 64px; }
+[data-device='laptop'] .d-pixel :is(.todo, .rest) { padding: 14px 18px 8px; }
+[data-device='laptop'] .d-pixel .todo li { padding: 6px 0; }
+[data-device='laptop'] .d-pixel .rest li { min-height: 32px; }
+[data-device='laptop'] .d-blocks .main { grid-template-rows: auto minmax(0, 1fr) auto; }
+[data-device='laptop'] .d-blocks .verdict { gap: 14px; padding: 20px 24px; }
+[data-device='laptop'] .d-blocks .told .say { font-size: 16px; }
+[data-device='laptop'] .d-blocks .use-bar { height: 40px; }
+[data-device='laptop'] .d-blocks .t { padding: 16px 16px 0; }
+[data-device='laptop'] .d-blocks :is(.todo, .rest) { padding: 14px 20px 8px; }
+[data-device='laptop'] .d-blocks .todo li { padding: 8px 0; }
+[data-device='laptop'] .d-blocks .rest li { min-height: 31px; }
+[data-device='laptop'] .d-cockpit .lead { gap: 12px; padding: 16px; }
+[data-device='laptop'] .d-cockpit .use-bar { height: 32px; }
+[data-device='laptop'] .d-cockpit .use li { font-size: 12px; }
+[data-device='laptop'] .d-cockpit .use ul { gap: 2px 12px; }
+[data-device='laptop'] .d-cockpit .readings li { gap: 8px; min-height: 32px; font-size: 13px; }
+[data-device='laptop'] .d-cockpit .verdict { grid-template-rows: 130px minmax(0, 1fr); }
+[data-device='laptop'] .d-deep-blue .lead { grid-template-columns: minmax(0, 1fr) 200px; gap: 20px; padding: 18px 20px; }
+[data-device='laptop'] .d-deep-blue .gauges { padding: 2px 20px; }
+[data-device='laptop'] .d-deep-blue .gauges li { grid-template-columns: 200px 88px minmax(0, 1fr) auto; gap: 14px; min-height: 46px; }
+[data-device='laptop'] .d-deep-blue .gauges .aside { min-width: 128px; }
+[data-device='laptop'] .d-deep-blue :is(.list, .rest, .readings) { padding: 14px 20px; }
+[data-device='laptop'] .d-deep-blue .todo li { padding: 8px 0; }
+[data-device='laptop'] .d-deep-blue .todo .rest li { min-height: 32px; }
+[data-device='laptop'] .app.d-deep-blue .plots .plot { height: 40px; min-height: 40px; }
+`;
+
+export const sheet = [BASE, FILLED, PIXEL, BLOCKS, COCKPIT, BLUE, TODAY, WINDOW, NARROW].join('\n');
