@@ -181,7 +181,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: 5, 7
   - Check: `cargo test -p vitals-ui --locked shell`
   - Commit: `feat(ui): show values, badges and the PC card in the menu`
-- [ ] **9 The reading tiles and the disk bar as data, with tests** (D2, D4, D7, D9)
+- [x] **9 The reading tiles and the disk bar as data, with tests** (D2, D4, D7, D9)
   - Files: `crates/vitals-ui/src/views/readings.rs` — create: four tiles from Overview, each with icon, title, digits,
     unit, status line with its tone, and DotsView; CPU temperature "normal, up to 85", without a temperature the CPU
     load under its own title; GPU "normal, up to 80"; at or over the limit "hot"; memory "of 64 GB" with no tone; network

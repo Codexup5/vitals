@@ -30,6 +30,8 @@ pub struct Texts {
     pub optimize: OptimizePage,
     pub settings: SettingsPage,
     pub appearance: Appearance,
+    pub readings: Readings,
+    pub usage: Usage,
     /// Short month names, January first
     pub months: [&'static str; 12],
 }
@@ -115,6 +117,53 @@ pub struct OverviewPage {
     pub sensors_ram_hint: fn(&str) -> String,
     pub startup_hint: fn(usize) -> String,
     pub optimize_hint: fn(usize, usize) -> String,
+}
+
+/// The four reading tiles of the overview
+#[derive(Debug)]
+pub struct Readings {
+    pub cpu_temp: &'static str,
+    pub cpu_load: &'static str,
+    pub gpu_temp: &'static str,
+    pub memory: &'static str,
+    pub network: &'static str,
+    /// The status of a temperature under its limit, in degrees
+    pub normal_up_to: fn(&str) -> String,
+    pub hot: &'static str,
+    /// Under the processor load, which stands in for a temperature that is not read
+    pub no_temperature: &'static str,
+    /// The size of the memory, whole gigabytes
+    pub memory_of: fn(&str) -> String,
+    pub memory_in_use: &'static str,
+    pub network_ok: &'static str,
+    /// The share of lost packets, with its sign
+    pub network_loses: fn(&str) -> String,
+    pub milliseconds: &'static str,
+    pub no_fresh_reading: &'static str,
+    /// The label of a dot chart: what it draws, then its numbers
+    pub over_two_hours: fn(&str) -> String,
+    pub lowest: &'static str,
+    pub highest: &'static str,
+    pub now: &'static str,
+    pub no_readings: &'static str,
+}
+
+/// What takes the system drive: the bar and its legend
+#[derive(Debug)]
+pub struct Usage {
+    /// The drive letter and the size of the drive
+    pub title: fn(&str, &str) -> String,
+    pub system: &'static str,
+    pub code: &'static str,
+    pub files: &'static str,
+    pub reclaim: &'static str,
+    pub used: &'static str,
+    pub free: &'static str,
+    /// A size the cleanup may not reach
+    pub up_to: fn(&str) -> String,
+    /// The day of the scan the shares come from
+    pub scanned: fn(&str) -> String,
+    pub scan_hint: &'static str,
 }
 
 #[derive(Debug)]
@@ -1654,6 +1703,39 @@ pub static RU: Texts = Texts {
         status_title: "Полоска статуса",
         status_hint: "Добавьте в свой скрипт полоски Claude Code вызов ниже: он печатает одну строку — дни без падений, свободное место на C:, раннеры, температуру видеокарты — за доли секунды.",
     },
+    readings: Readings {
+        cpu_temp: "Температура процессора",
+        cpu_load: "Загрузка процессора",
+        gpu_temp: "Температура видеокарты",
+        memory: "Память",
+        network: "Сеть",
+        normal_up_to: |limit| format!("в норме, до {limit}"),
+        hot: "горячо",
+        no_temperature: "температура не читается",
+        memory_of: |total| format!("из {total} ГБ"),
+        memory_in_use: "занято",
+        network_ok: "в норме, без потерь",
+        network_loses: |loss| format!("потери {loss}"),
+        milliseconds: "мс",
+        no_fresh_reading: "нет свежих замеров",
+        over_two_hours: |title| format!("{title} за 2 часа"),
+        lowest: "минимум",
+        highest: "максимум",
+        now: "сейчас",
+        no_readings: "замеров нет",
+    },
+    usage: Usage {
+        title: |letter, size| format!("Чем занят диск {letter}, {size}"),
+        system: "Windows и программы",
+        code: "Код и инструменты",
+        files: "Ваши файлы",
+        reclaim: "Можно убрать",
+        used: "Занято",
+        free: "Свободно",
+        up_to: |size| format!("до {size}"),
+        scanned: |day| format!("Скан от {day}"),
+        scan_hint: "Просканируйте диск в разделе «Диски и очистка», чтобы увидеть, чем он занят.",
+    },
     appearance: Appearance {
         title: "Оформление",
         language: "Язык",
@@ -2520,6 +2602,39 @@ pub static EN: Texts = Texts {
         connect_failed: "It could not connect. The panel's log has the details.",
         status_title: "Status line",
         status_hint: "Add the call below to your Claude Code status line script: it prints one line (days without crashes, free space on C:, runners, the GPU temperature) in a fraction of a second.",
+    },
+    readings: Readings {
+        cpu_temp: "CPU temperature",
+        cpu_load: "CPU load",
+        gpu_temp: "GPU temperature",
+        memory: "Memory",
+        network: "Network",
+        normal_up_to: |limit| format!("normal, up to {limit}"),
+        hot: "hot",
+        no_temperature: "no temperature reading",
+        memory_of: |total| format!("of {total} GB"),
+        memory_in_use: "in use",
+        network_ok: "normal, no loss",
+        network_loses: |loss| format!("loses {loss}"),
+        milliseconds: "ms",
+        no_fresh_reading: "no fresh reading",
+        over_two_hours: |title| format!("{title} for 2 hours"),
+        lowest: "lowest",
+        highest: "highest",
+        now: "now",
+        no_readings: "no readings",
+    },
+    usage: Usage {
+        title: |letter, size| format!("What takes drive {letter}, {size}"),
+        system: "Windows and programs",
+        code: "Code and tools",
+        files: "Your files",
+        reclaim: "Can be freed",
+        used: "Used",
+        free: "Free",
+        up_to: |size| format!("up to {size}"),
+        scanned: |day| format!("Scanned {day}"),
+        scan_hint: "Scan the drive in Disks and cleanup to see what takes it.",
     },
     appearance: Appearance {
         title: "Appearance",

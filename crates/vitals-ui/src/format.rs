@@ -60,6 +60,30 @@ pub fn bytes(bytes: u64, locale: Locale) -> String {
     }
 }
 
+/// A number apart from its unit: a tile sets the digits in the dot font, which has Latin letters only, and the unit
+/// beside them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Figure {
+    pub digits: String,
+    pub unit: &'static str,
+}
+
+/// A reading as a whole number.
+pub fn figure(value: f64, unit: &'static str) -> Figure {
+    Figure {
+        digits: format!("{value:.0}"),
+        unit,
+    }
+}
+
+/// The whole gigabytes in `percent` of `bytes`, in binary units as [`bytes`] counts them.
+pub fn gigabytes_of(bytes: u64, percent: f64, locale: Locale) -> Figure {
+    figure(
+        as_float(bytes) * percent / 100.0 / GIGABYTE,
+        locale.texts().common.gigabytes,
+    )
+}
+
 /// Unix seconds from the core as the local time of this PC.
 pub fn local_time(seconds: i64) -> Option<NaiveDateTime> {
     DateTime::from_timestamp(seconds, 0)
@@ -138,6 +162,27 @@ mod tests {
             bytes(1_500 * 1024 * 1024 * 1024, Locale::Ru),
             format!("1\u{a0}500,0 {gigabytes}")
         );
+    }
+
+    #[test]
+    fn a_figure_keeps_the_number_apart_from_its_unit() {
+        let temperature = figure(46.4, "\u{b0}C");
+        assert_eq!(
+            (temperature.digits.as_str(), temperature.unit),
+            ("46", "\u{b0}C")
+        );
+        assert_eq!(figure(46.6, "%").digits, "47");
+    }
+
+    #[test]
+    fn gigabytes_are_whole_and_follow_the_language() {
+        let total = 64 * 1024 * 1024 * 1024 - 100 * 1024 * 1024;
+        for locale in [Locale::Ru, Locale::En] {
+            let all = gigabytes_of(total, 100.0, locale);
+            assert_eq!(all.digits, "64");
+            assert_eq!(all.unit, locale.texts().common.gigabytes);
+            assert_eq!(gigabytes_of(total, 22.0, locale).digits, "14");
+        }
     }
 
     #[test]
