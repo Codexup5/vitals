@@ -1,7 +1,7 @@
 {
   "format": 1,
   "skeleton": 3,
-  "language": "en",
+  "language": "ru",
   "project": "vitals",
   "studied": "2026-12-07",
   "reading": {
@@ -13,44 +13,44 @@
       "crates/vitals-ui/src/ui/overview.rs",
       "docs/perf-baseline.md"
     ],
-    "about": "Vitals is a local health panel for one Windows PC, all in Rust: it says whether the PC is well, what needs attention, and helps with cleanup, updates and startup.",
+    "about": "Vitals — локальная панель здоровья одного ПК с Windows, целиком на Rust: говорит, всё ли в порядке, что требует внимания, и помогает с очисткой, обновлениями и автозапуском.",
     "found": [
-      "Ten screens work: Overview, eight sections and Settings",
-      "Russian and English texts, dark and light by the Windows theme",
-      "Tests, size budgets and CI on this PC",
-      "No design identity yet: Windows neutral with a blue accent",
-      "No update check inside the panel yet"
+      "Работают десять экранов: Обзор, восемь разделов и Настройки",
+      "Тексты на русском и английском, тёмная и светлая тема вслед за Windows",
+      "Тесты, лимиты размера и CI на этом ПК",
+      "Своего лица у дизайна ещё нет: нейтральный Windows с синим акцентом",
+      "Проверки обновлений внутри панели ещё нет"
     ],
     "proposal": {
       "name": "Vitals",
       "facts": {
-        "what": "A local health panel for a Windows PC",
-        "who": "The owner of the PC, for a minute at a time",
-        "act": "Hear the verdict, then fix what needs attention",
-        "mood": "Calm, exact, alive"
+        "what": "Локальная панель здоровья ПК с Windows",
+        "who": "Владелец ПК, по минуте за раз",
+        "act": "Узнать вердикт и исправить то, что требует внимания",
+        "mood": "Спокойно, точно, живо"
       },
       "ask": null,
       "own": null,
       "characters": [
         {
-          "name": "Pulse",
-          "why": "The panel listens to the PC: one living line says it is well.",
+          "name": "Пульс",
+          "why": "Панель слушает ПК: одна живая линия говорит, что всё хорошо.",
           "color": "teal",
           "data": "wave",
           "mark": "pulse",
           "ground": "big"
         },
         {
-          "name": "Instrument",
-          "why": "Exact gauges and quiet colour, for one who reads numbers first.",
+          "name": "Прибор",
+          "why": "Точные шкалы и тихий цвет для того, кто сначала читает цифры.",
           "color": "ink",
           "data": "bars",
           "mark": "ring",
           "ground": "calm"
         },
         {
-          "name": "Night shift",
-          "why": "A dark window with one bright signal, seen from across the room.",
+          "name": "Ночная смена",
+          "why": "Тёмное окно с одним ярким сигналом, который видно через всю комнату.",
           "color": "neon",
           "data": "cells",
           "mark": "bolt",
@@ -59,30 +59,30 @@
       ],
       "preview": {
         "app": {
-          "tab": "Overview",
+          "tab": "Обзор",
           "n": "12",
-          "unit": "days without a crash",
-          "chart": "CPU temperature",
+          "unit": "дней без сбоев",
+          "chart": "Температура CPU",
           "rows": [
             [
-              "Disk C",
-              "50 GB free"
+              "Диск C",
+              "свободно 50 ГБ"
             ],
             [
-              "Updates",
-              "3 waiting"
+              "Обновления",
+              "ждут 3"
             ]
           ],
-          "cta": "Fix now"
+          "cta": "Исправить"
         },
         "board": {
-          "hero": "The PC is well",
-          "first": "Overview design",
+          "hero": "С ПК всё хорошо",
+          "first": "Дизайн Обзора",
           "work": [
-            "NVML readings",
-            "Update check"
+            "Показания NVML",
+            "Проверка обновлений"
           ],
-          "wait": "Pick a layout"
+          "wait": "Выбрать раскладку"
         }
       }
     }
@@ -91,91 +91,91 @@
     "plan": {
       "now": null,
       "star": "max20",
-      "why": "1470 units in 7 days is above what Max 5x carries.",
+      "why": "1470 единиц за 7 дней — больше, чем тянет Max 5x.",
       "src": "kit-doctor usage --days 7"
     },
     "paidCi": {
       "now": null,
       "star": "zero",
-      "why": "The global rule: CI always on the self-hosted runner, paid GitHub minutes are not used.",
+      "why": "Общее правило: CI всегда на раннере этого ПК, платные минуты GitHub не используются.",
       "src": "~/.claude/CLAUDE.md, Git section"
     },
     "hosting": {
       "now": null,
       "star": "free",
-      "why": "Nothing is hosted: the panel is a local exe, the pages are claude.ai artifacts.",
+      "why": "Размещать нечего: панель — локальный exe, страницы — артефакты claude.ai.",
       "src": "CLAUDE.md: no back end"
     },
     "pace": {
       "now": null,
       "star": "auto",
-      "why": "Approved plans run to the PR through /kit:ship; the owner merges.",
+      "why": "Утверждённые планы идут до PR через /kit:ship, сливает владелец.",
       "src": "docs/plans/; gh pr list"
     },
     "where": {
       "now": null,
       "star": "pc",
-      "why": "The panel is checked live on this PC (cargo tauri dev, CDP); Remote Control is the exception.",
+      "why": "Панель проверяют вживую на этом ПК (cargo tauri dev, CDP), Remote Control — исключение.",
       "src": "memory vitals-live-check"
     },
     "skill": {
       "now": null,
       "star": null,
-      "why": "Nothing in the repository says how well the owner knows git and Rust: answer it yourself.",
+      "why": "По репозиторию не видно, насколько хорошо владелец знает git и Rust: ответьте сами.",
       "src": "git log --since=30.days"
     },
     "mode": {
       "now": "canon",
       "star": "canon",
-      "why": "Registry writes, file deletion and app removal need the full route with the step review.",
+      "why": "Запись в реестр, удаление файлов и приложений требуют полного маршрута с ревью шагов.",
       "src": ".claude/rules/rust.md §3"
     },
     "language": {
       "now": "ru",
       "star": "ru",
-      "why": "The owner writes in Russian; dialogs and final messages are in Russian.",
+      "why": "Владелец пишет по-русски, диалоги и итоговые сообщения на русском.",
       "src": "~/.claude/CLAUDE.md, Language"
     },
     "prePush": {
       "now": "off",
       "star": "off",
-      "why": "CI is free on this PC and Stop already runs clippy and xtask; a pre-push run would repeat minutes of clippy.",
+      "why": "CI на этом ПК бесплатный, а clippy и xtask уже идут в конце каждого ответа: проверка перед push повторила бы минуты clippy.",
       "src": "kit.json gates; .github/workflows"
     },
     "tests": {
       "now": "on",
       "star": "risk",
-      "why": "Tests first on the dangerous steps (cleanup, optimizer, migrations) without a test step for every UI edit; the owner planned this switch.",
+      "why": "Тесты вперёд на опасных шагах (очистка, оптимизатор, миграции) и без шага тестов на каждую правку интерфейса; владелец планировал это переключение.",
       "src": "kit.json; handoff 2026-12-07"
     },
     "runner": {
       "now": "self",
       "star": "self",
-      "why": "The runner OlegPC-vitals is online and CI_RUNNER=vitals.",
+      "why": "Раннер OlegPC-vitals в сети, CI_RUNNER=vitals.",
       "src": "gh variable list"
     },
     "session": {
       "now": "opus-xhigh",
       "star": "opus-xhigh",
-      "why": "Unsafe Windows wrappers and the action safety rules pay for the effort.",
+      "why": "Unsafe-обёртки Windows и правила безопасных действий оправдывают усилие.",
       "src": "kit.json profiles.default"
     },
     "search": {
       "now": "off",
       "star": "off",
-      "why": "129 Rust files: grep finds them; the index costs a Milvus and Ollama pair for little.",
+      "why": "129 файлов Rust: grep их находит, а индекс ради малого требует Milvus и Ollama.",
       "src": "find . -name \"*.rs\""
     },
     "work": {
       "now": "off",
       "star": "off",
-      "why": "Work is tracked in GitHub issues one at a time; cards on the board would repeat them.",
+      "why": "Работа идёт по одной задаче в GitHub issues: карточки на доске повторяли бы их.",
       "src": "gh issue list"
     },
     "playwright": {
       "now": "on",
       "star": "on",
-      "why": "A screen is checked live before \"done\"; the MCP does it without a script.",
+      "why": "Экран проверяют вживую до слова «готово»: MCP делает это без отдельного скрипта.",
       "src": ".mcp.json; docs/known-issues.md",
       "file": "kit.json"
     }
@@ -184,17 +184,17 @@
     {
       "id": "playwright",
       "section": "tools",
-      "label": "Playwright MCP attached to the dev panel",
+      "label": "Playwright MCP, подключённый к dev-панели",
       "options": [
         {
           "v": "on",
-          "name": "On",
-          "meaning": "The session drives the running dev panel over CDP."
+          "name": "Включён",
+          "meaning": "Сессия управляет запущенной dev-панелью через CDP."
         },
         {
           "v": "off",
-          "name": "Off",
-          "meaning": "The panel is checked by hand or through a Node CDP script."
+          "name": "Выключен",
+          "meaning": "Панель проверяют руками или скриптом через CDP."
         }
       ]
     }
