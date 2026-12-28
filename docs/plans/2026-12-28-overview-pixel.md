@@ -213,7 +213,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: 9
   - Check: `cargo test -p vitals-ui --locked advice`
   - Commit: `test(ui): add the verdict and the list of what to do`
-- [ ] **11 The new Overview page** (D1, D8, D9)
+- [x] **11 The new Overview page** (D1, D8, D9)
   - Files: `crates/vitals-ui/src/views/overview.rs` — the screen value becomes loading, error, first start or ready (the
     verdict, usage, to-do, rest, readings, the failed parts and the error of a refresh); the rest block: the strip with
     "Failures in 30 days: N" and the date of the last one, the fact rows of Runners, Startup, Updates and Optimize; the

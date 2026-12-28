@@ -1,98 +1,442 @@
-// The overview: the verdict, then grids of tiles, one link per module with its reading, hint and the pill of its tone
+// The overview, the dot-screen design: the verdict with the disk bar, what to do beside the rest of the system, then
+// four reading tiles. It fills the window as it opens; a narrow one is a single column with the readings two by two
 @use 'mixins';
 
-// The glyph takes the tone; the words keep the text colour and carry the meaning
-.verdict {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  margin: 0;
-  font-size: var(--font-size-display);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-display);
+// Under this width of the window the page is one column
+$narrow: 1080px;
 
-  .glyph {
-    flex: none;
-    color: var(--color-text-muted);
-  }
-
-  &[data-tone='ok'] .glyph {
-    color: var(--color-ok);
-  }
-
-  &[data-tone='warn'] .glyph {
-    color: var(--color-warn);
-  }
-
-  &[data-tone='danger'] .glyph {
-    color: var(--color-danger);
-  }
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--size-tile-min), 100%), 1fr));
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  > li {
-    display: flex;
-  }
-}
-
-.tile {
+@mixin block {
   @include mixins.card;
 
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-2);
-  align-items: flex-start;
   min-width: 0;
-  color: inherit;
-  text-decoration: none;
-  transition: box-shadow var(--duration-motion);
+  padding: var(--space-4) var(--space-card);
+}
 
-  &:hover {
-    box-shadow: inset 0 0 0 1px var(--color-accent), var(--shadow-tile);
+.page.overview {
+  gap: var(--space-3);
+  max-width: var(--width-overview);
+
+  // The window less the title bar and the padding of the content, from the width that puts the sidebar beside it
+  @media (width >= 720px) {
+    min-height: calc(100vh - var(--size-titlebar) - var(--space-1) - var(--space-4));
+  }
+}
+
+.overview {
+  h2 {
+    font-size: var(--font-size-heading);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
   }
 
-  .empty {
-    align-self: stretch;
-    padding: var(--space-2) 0;
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-}
 
-.tile-head {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  color: var(--color-text-muted);
-}
+  figure {
+    margin: 0;
+  }
 
-.tile-title {
-  font-weight: var(--font-weight-semibold);
-}
+  .verdict {
+    @include block;
 
-.tile-reading {
-  font-family: var(--font-family);
-  font-size: var(--font-size-stat);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-stat);
-  overflow-wrap: anywhere;
-}
+    --verdict-ink: var(--color-text);
+    --verdict-page: var(--color-bg);
+    --panel: var(--color-on-calm);
 
-// A failed tile says so in words; the block of a tile still loading keeps its place
-.tile-note {
-  color: var(--color-danger);
-}
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
 
-.tile-placeholder {
-  align-self: stretch;
-  height: var(--size-row);
-  border-radius: var(--radius-sm);
-  background: var(--color-border);
+    &:has(> .usage) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 330px);
+
+      @media (width < $narrow) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4);
+      }
+    }
+
+    // Filled with its colour, the block takes the ink of that fill, the focus ring too
+    @each $mood in alarm, calm {
+      &[data-mood='#{$mood}'] {
+        --color-focus: var(--color-on-#{$mood});
+        --verdict-ink: var(--color-on-#{$mood});
+        --verdict-page: var(--color-on-panel);
+        --panel: var(--color-on-#{$mood});
+
+        background: var(--color-#{$mood});
+        color: var(--color-on-#{$mood});
+      }
+    }
+  }
+
+  .verdict-told {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    align-items: flex-start;
+    min-width: 0;
+
+    h1 {
+      font-size: var(--font-size-verdict);
+      line-height: var(--line-height-verdict);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .verdict-eyebrow {
+    margin-bottom: var(--space-2);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .verdict-sentence {
+    max-width: 52ch;
+    margin-top: var(--space-2);
+  }
+
+  .verdict-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    margin-top: auto;
+  }
+
+  // The hover rule repeats the colours, so the neutral hover of a button does not reach this one
+  .verdict .verdict-action,
+  .verdict .verdict-action:hover:not(:disabled) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--space-card);
+    border-radius: var(--radius-control);
+    background: var(--verdict-ink);
+    color: var(--verdict-page);
+    font-weight: var(--font-weight-bold);
+    text-decoration: none;
+  }
+
+  .verdict .verdict-action:hover {
+    text-decoration: underline;
+  }
+
+  .usage {
+    --color-focus: var(--color-on-panel);
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    justify-content: center;
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-inner);
+    background: var(--panel);
+    color: var(--color-on-panel);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
+
+    h2 {
+      font-size: var(--font-size-small);
+    }
+
+    a {
+      color: inherit;
+    }
+
+    li {
+      display: flex;
+      gap: var(--space-2);
+      align-items: center;
+
+      i {
+        flex: none;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+      }
+
+      span {
+        flex: 1;
+      }
+
+      b {
+        font-size: var(--font-size-body);
+        white-space: nowrap;
+      }
+    }
+  }
+
+  .usage-bar {
+    display: block;
+    width: 100%;
+    height: 28px;
+    border-radius: var(--radius-md);
+  }
+
+  @each $share in system, code, files, reclaim, free, used {
+    // Without a scan all the used space is one share, in the first colour of the shares
+    $token: if($share == used, system, $share);
+
+    rect[data-share='#{$share}'] {
+      fill: var(--color-usage-#{$token});
+    }
+
+    i[data-share='#{$share}'] {
+      background: var(--color-usage-#{$token});
+    }
+  }
+
+  .overview-columns {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: var(--space-3);
+
+    @media (width < $narrow) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .overview-todo,
+  .overview-rest {
+    @include block;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+
+    > ol,
+    > ul {
+      display: grid;
+      flex: 1;
+    }
+  }
+
+  .overview-todo li {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-1) 0;
+
+    & + li {
+      border-top: 1px solid var(--color-border);
+    }
+
+    p {
+      color: var(--color-text-muted);
+      font-size: var(--font-size-small);
+      line-height: var(--line-height-small);
+    }
+  }
+
+  .todo-gain {
+    font-size: var(--font-size-heading);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .todo-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: max(var(--size-row), var(--touch-target));
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    color: var(--color-text);
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+      background: color-mix(in srgb, var(--color-text) 8%, var(--color-surface));
+    }
+  }
+
+  .strip figcaption,
+  .strip-missing {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-3);
+    justify-content: space-between;
+
+    b {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    span {
+      color: var(--color-text-muted);
+      font-size: var(--font-size-small);
+    }
+  }
+
+  .strip div {
+    display: grid;
+    grid-template-columns: repeat(30, minmax(0, 1fr));
+    gap: 3px;
+    margin-top: var(--space-2);
+
+    i {
+      height: 18px;
+      border-radius: 3px;
+      background: var(--color-border);
+    }
+
+    i[data-day='quiet'] {
+      background: color-mix(in oklab, var(--color-ok) 62%, var(--color-surface));
+    }
+
+    i[data-day='failed'] {
+      background: var(--color-alarm);
+    }
+  }
+
+  .overview-rest li {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-height: 32px;
+    border-top: 1px solid var(--color-border);
+
+    .glyph {
+      width: 16px;
+      height: 16px;
+      color: var(--color-accent);
+    }
+
+    span {
+      flex: 1;
+    }
+
+    b {
+      min-width: 0;
+      text-align: right;
+    }
+
+    .failed {
+      color: var(--color-danger);
+      font-weight: var(--font-weight-medium);
+    }
+  }
+
+  .overview-readings {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+
+    @media (width < $narrow) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    > li {
+      @include block;
+
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-3) var(--space-4);
+    }
+
+    @each $kind in cpu, gpu, memory, network {
+      > li[data-kind='#{$kind}'] {
+        --hue: var(--color-hue-#{$kind});
+      }
+    }
+
+    h2 {
+      display: flex;
+      gap: var(--space-2);
+      align-items: center;
+      font-size: var(--font-size-body);
+      font-weight: var(--font-weight-medium);
+
+      .glyph {
+        width: 20px;
+        height: 20px;
+        color: var(--hue);
+      }
+    }
+
+    .dots {
+      margin-top: auto;
+      color: var(--hue);
+    }
+  }
+
+  .reading-figure {
+    color: var(--hue);
+    font-size: var(--font-size-heading);
+    white-space: nowrap;
+
+    b {
+      font-family: var(--font-family-dots);
+      font-size: var(--font-size-dots);
+      font-weight: var(--font-weight-bold);
+      line-height: var(--line-height-dots);
+    }
+  }
+
+  .reading-status,
+  .reading-missing {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
+  }
+
+  .reading-status {
+    &[data-tone='warn'] {
+      color: var(--color-warn);
+    }
+
+    &[data-tone='danger'] {
+      color: var(--color-danger);
+    }
+  }
+
+  // The first start: one tile in place of the page
+  .overview-blank {
+    @include mixins.card;
+
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-items: flex-start;
+    justify-content: center;
+    padding: var(--space-6);
+
+    h1 {
+      font-size: var(--font-size-verdict);
+      line-height: var(--line-height-verdict);
+    }
+
+    p {
+      max-width: 56ch;
+      color: var(--color-text-muted);
+    }
+  }
+
+  // Still blocks in the shape of the page
+  .overview-bones {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+
+    > p {
+      color: var(--color-text-muted);
+    }
+
+    .bone {
+      min-height: 200px;
+      border-radius: var(--radius-tile);
+      background: var(--color-surface);
+    }
+
+    .bone-verdict {
+      min-height: 240px;
+    }
+  }
 }

@@ -88,36 +88,32 @@ pub struct Menu {
 
 #[derive(Debug)]
 pub struct OverviewPage {
-    pub title: &'static str,
-    /// The words of the tone pill: a tone is never colour alone
-    pub tone_ok: &'static str,
-    pub tone_todo: &'static str,
-    pub tone_warn: &'static str,
-    pub tone_danger: &'static str,
-    /// What the runners tile says of Docker when the runners were not counted, and when they were
-    pub runners_docker_on: &'static str,
+    /// What the bones say while the first answer is read
+    pub reading: &'static str,
+    pub first_title: &'static str,
+    /// The heading of the list of what to do, while something is wrong or unknown and while all is calm
+    pub todo_title: &'static str,
+    pub todo_calm_title: &'static str,
+    pub todo_empty: &'static str,
+    pub rest_title: &'static str,
+    /// The crash-like events of the days of the strip, and the date of the last one
+    pub failures_in: fn(u32) -> String,
+    pub last_failure: fn(&str) -> String,
+    /// In place of the strip while the health log is empty
+    pub no_history: &'static str,
+    /// The runners online, then all of them
+    pub runners_online: fn(u32, u32) -> String,
+    /// Why the runners were not counted
     pub runners_docker_off: &'static str,
     pub runners_not_checked: &'static str,
-    /// The hint of the updates tile while winget works
-    pub updates_busy: &'static str,
-    /// The verdict over the tiles: all is well, "N sections need attention", or no problem in what answered
-    pub verdict_ok: &'static str,
-    pub verdict_attention: fn(usize) -> String,
-    pub verdict_partial: &'static str,
-    /// The headings of the two grids of tiles
-    pub attention_title: &'static str,
-    pub calm_title: &'static str,
-    pub refresh: &'static str,
-    /// Beside the used space when nothing says how the drives are
-    pub disks_health_unknown: &'static str,
-    /// "N sections did not answer", the banner over the tiles that stand
-    pub partial: fn(usize) -> String,
-    pub errors_hint: fn(u32) -> String,
-    pub disks_hint: fn(u8) -> String,
-    pub sensors_gpu_hint: fn(&str) -> String,
-    pub sensors_ram_hint: fn(&str) -> String,
     pub startup_hint: fn(usize) -> String,
+    /// The row of the updates while winget works, and after a check
+    pub updates_busy: &'static str,
+    pub updates_waiting: fn(u32) -> String,
+    /// The base settings in place, then all the screen offers
     pub optimize_hint: fn(usize, usize) -> String,
+    /// "N sections did not answer", the banner over the blocks that stand
+    pub partial: fn(usize) -> String,
 }
 
 /// The four reading tiles of the overview
@@ -990,30 +986,22 @@ pub static RU: Texts = Texts {
         check_again: "Проверить снова",
     },
     overview: OverviewPage {
-        title: "Обзор",
-        tone_ok: "В норме",
-        tone_todo: "К применению",
-        tone_warn: "Внимание",
-        tone_danger: "Проблема",
-        runners_docker_on: "Docker запущен",
+        reading: "Читаю датчики, диски и журнал Windows…",
+        first_title: "Первый запуск",
+        todo_title: "Что сделать",
+        todo_calm_title: "Можно сделать, не срочно",
+        todo_empty: "Делать ничего не нужно",
+        rest_title: "Остальная система",
+        failures_in: |count| format!("Падения за 30 дней: {count}"),
+        last_failure: |date| format!("последнее {date}"),
+        no_history: "Журнал ещё пуст",
+        runners_online: |online, total| format!("{online} из {total} в сети"),
         runners_docker_off: "Не проверялись: Docker выключен",
         runners_not_checked: "Ещё не проверялись",
+        startup_hint: |count| format!("Высокая нагрузка: {count}"),
         updates_busy: "winget работает…",
-        verdict_ok: "Всё в порядке",
-        verdict_attention: |count| {
-            let (word, verb) = match (count % 10, count % 100) {
-                (_, 11..=14) => ("разделов", "требуют"),
-                (1, _) => ("раздел", "требует"),
-                (2..=4, _) => ("раздела", "требуют"),
-                _ => ("разделов", "требуют"),
-            };
-            format!("{count} {word} {verb} внимания")
-        },
-        verdict_partial: "Нет проблем в разделах, которые ответили",
-        attention_title: "Требуют внимания",
-        calm_title: "Остальные разделы",
-        refresh: "Обновить",
-        disks_health_unknown: "состояние дисков неизвестно",
+        updates_waiting: |count| format!("Ждут обновления: {count}"),
+        optimize_hint: |held, offered| format!("{held} из {offered} в норме"),
         partial: |count| {
             let (word, verb) = match (count % 10, count % 100) {
                 (_, 11..=14) => ("разделов", "не ответили"),
@@ -1023,12 +1011,6 @@ pub static RU: Texts = Texts {
             };
             format!("{count} {word} {verb}")
         },
-        errors_hint: |count| format!("Падений и сбоев за 30 дней: {count}"),
-        disks_hint: |percent| format!("Занято {percent} %"),
-        sensors_gpu_hint: |temperature| format!("Видеокарта {temperature}"),
-        sensors_ram_hint: |used| format!("Память занята: {used}"),
-        startup_hint: |count| format!("Высокая нагрузка: {count}"),
-        optimize_hint: |held, total| format!("Базовых настроек в норме: {held} из {total}"),
     },
     modules: Modules {
         errors: "Ошибки и падения",
@@ -1984,28 +1966,22 @@ pub static EN: Texts = Texts {
         check_again: "Check again",
     },
     overview: OverviewPage {
-        title: "Overview",
-        tone_ok: "OK",
-        tone_todo: "To do",
-        tone_warn: "Attention",
-        tone_danger: "Problem",
-        runners_docker_on: "Docker is running",
+        reading: "Reading the sensors, the disks and the Windows log…",
+        first_title: "First start",
+        todo_title: "What to do",
+        todo_calm_title: "Can be done, not urgent",
+        todo_empty: "Nothing to do",
+        rest_title: "The rest of the system",
+        failures_in: |count| format!("Failures in 30 days: {count}"),
+        last_failure: |date| format!("last on {date}"),
+        no_history: "No history yet",
+        runners_online: |online, total| format!("{online} of {total} online"),
         runners_docker_off: "Not checked: Docker is off",
         runners_not_checked: "Not checked yet",
+        startup_hint: |count| format!("{count} with high impact"),
         updates_busy: "winget is working…",
-        verdict_ok: "All OK",
-        verdict_attention: |count| {
-            if count == 1 {
-                "1 section needs attention".to_owned()
-            } else {
-                format!("{count} sections need attention")
-            }
-        },
-        verdict_partial: "No problems in the sections that answered",
-        attention_title: "Need attention",
-        calm_title: "Other sections",
-        refresh: "Refresh",
-        disks_health_unknown: "drive health unknown",
+        updates_waiting: |count| format!("{count} waiting"),
+        optimize_hint: |held, offered| format!("{held} of {offered} in place"),
         partial: |count| {
             if count == 1 {
                 "1 section did not answer".to_owned()
@@ -2013,12 +1989,6 @@ pub static EN: Texts = Texts {
                 format!("{count} sections did not answer")
             }
         },
-        errors_hint: |count| format!("Crash-like events in 30 days: {count}"),
-        disks_hint: |percent| format!("Used {percent} %"),
-        sensors_gpu_hint: |temperature| format!("GPU {temperature}"),
-        sensors_ram_hint: |used| format!("RAM used {used}"),
-        startup_hint: |count| format!("{count} with high impact"),
-        optimize_hint: |held, total| format!("{held} of {total} base settings hold"),
     },
     modules: Modules {
         errors: "Errors and crashes",
