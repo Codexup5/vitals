@@ -139,7 +139,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: 4
   - Check: `cargo test -p xtask --locked`
   - Commit: `feat(ui): deepen the grounds and drop yellow from the status`
-- [ ] **6 The dot chart, with tests** (D4, D9)
+- [x] **6 The dot chart, with tests** (D4, D9)
   - Files: `crates/vitals-ui/src/views/dots.rs` — create: DotsView { width, height, lit: String, off: String,
     label: String } and a pure function from a Trend, its top and its label texts; 8 rows, 8x8 squares with rx 2 in a
     10x10 cell, lit from the bottom, an empty slot has no lit and no off squares; the label gives lowest, highest and now,

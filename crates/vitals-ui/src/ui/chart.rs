@@ -1,9 +1,11 @@
 //! The area chart: the grid, the ticks and the times, per series the translucent area under its line, and a hover
 //! title over each measurement. A chart with no ticks and no times is a tile's: it fills its box and stretches.
+//! The dot chart beside it: a reading of the last two hours as lit and unlit squares.
 
 use leptos::prelude::*;
 
 use crate::views::chart::{AreaChart, Series, area_path, line_path};
+use crate::views::dots::DotsView;
 
 /// A measurement that stands alone has no line to show: it is a dot this big
 const DOT_RADIUS: f64 = 2.5;
@@ -88,6 +90,24 @@ pub fn AreaChartFigure(
                     }
                 })
                 .collect_view()}
+        </svg>
+    }
+}
+
+/// The dot chart in the colour of the text around it: one path for the unlit squares, one for the lit
+#[component]
+pub fn DotsFigure(dots: DotsView) -> impl IntoView {
+    let DotsView {
+        width,
+        height,
+        lit,
+        off,
+        label,
+    } = dots;
+    view! {
+        <svg class="dots" viewBox=format!("0 0 {width} {height}") role="img" aria-label=label>
+            <path class="dots-off" d=off />
+            <path class="dots-lit" d=lit />
         </svg>
     }
 }

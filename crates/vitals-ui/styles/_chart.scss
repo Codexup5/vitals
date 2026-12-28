@@ -64,6 +64,22 @@
   }
 }
 
+// The dot chart takes the colour of the reading around it
+.dots {
+  --chart-dots-off: 16%;
+
+  width: 100%;
+  height: auto;
+}
+
+.dots-lit {
+  fill: currentColor;
+}
+
+.dots-off {
+  fill: color-mix(in srgb, currentColor var(--chart-dots-off), transparent);
+}
+
 // The series of the area chart: a translucent area under a line of the same colour
 .plot {
   --chart-area-opacity: 0.2;
