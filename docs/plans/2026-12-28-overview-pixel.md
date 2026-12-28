@@ -229,7 +229,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: 10
   - Check: `cargo test -p vitals-ui --locked overview`, `cargo test -p vitals-ui --locked advice`
   - Commit: `feat(ui): rebuild the overview around the verdict`
-- [ ] **12 Walk the window, measure it, fit the styles**
+- [x] **12 Walk the window, measure it, fit the styles**
   - Files: `crates/vitals-ui/styles/_overview.scss` — what the walk shows; `crates/vitals-ui/styles/_layout.scss` — the
     same; `docs/perf-baseline.md` — a section "Overview in the dot-screen design" with the sizes, start and idle cost
   - Executor: session — the panel runs on the owner's real database and Telegram, and the look is judged by eye

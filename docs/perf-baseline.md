@@ -167,6 +167,20 @@ is one run: the growth is in the WebView2 processes, not in `vitals.exe`, and it
 In the dev panel, an invoke counter put in over CDP: one `overview` and no other call in 120 s on the open page; one
 more per press of Refresh, and none for a press while a call runs.
 
+## Overview in the dot-screen design, 2026-12-28
+
+`feat/overview-pixel` at `c8c5f1a`: the page around the verdict, the dot charts, the menu values, Onest and Handjet
+instead of Golos and Unbounded; still one `overview` call on open and no timer. Same machine, after `cargo tauri build`.
+
+| What           | With the verdict | Dot-screen design |     Change |
+| -------------- | ---------------: | ----------------: | ---------: |
+| `vitals.exe`   |      8 412 672 B |       8 263 680 B | −148 992 B |
+| NSIS installer |      3 585 782 B |       3 424 558 B | −161 224 B |
+| window `.wasm` |      1 772 002 B |       1 856 177 B |  +84 175 B |
+
+Every size is within its budget (`cargo xtask budgets` green). The start time and the idle cost are **not measured**:
+`scripts/measure.ps1` refuses to run beside a running Vitals, and the installed one was running.
+
 ## Budgets
 
 Gates, checked by `cargo xtask budgets` after `cargo tauri build` (CI job `budgets`, on every pull request):
