@@ -3,6 +3,7 @@
   "picked": "2026-12-07",
   "issue": 33,
   "note": "The owner's picks for the window, made from scratch on the UI-0 canvas; every earlier window pick is void. UI-1 (#34) builds the window from this file.",
+  "overridden": "2026-12-28: the design pixel of the round overview (docs/design/rounds.json) replaces the picks of the palette, the status colours and the font in the whole window, and the density of Overview and the navigation. The picks below stay as history; the accent, the themes, the sidebar and the own title bar still hold.",
   "groups": {
     "base": {
       "nav": { "pick": "side", "label": "Sidebar", "meaning": "Icons and labels on the left, 232 px" },

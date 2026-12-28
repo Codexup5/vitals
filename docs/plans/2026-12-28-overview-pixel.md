@@ -48,7 +48,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
 
 ## Steps
 
-- [ ] **1 Record the pick and change the canon** (D1, D3, D5)
+- [x] **1 Record the pick and change the canon** (D1, D3, D5)
   - Files: `docs/design/rounds.json` — design: "pixel" on the round overview, the status stays open;
     `docs/design/window-spec.json` — one top-level note: which picks of 2026-12-07 the round overrides (style ground,
     status colours, font, density of Overview and the menu), with the date; the picks themselves stay as history;
