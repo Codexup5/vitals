@@ -3,11 +3,11 @@
 
 use leptos::ev;
 use leptos::prelude::*;
-use vitals_ipc::{HealthOverview, HealthOverviewArgs, command};
 
 use super::icons::{Glyph, Icon};
 use super::widgets::Tag;
 use crate::ipc::{self, WindowControl};
+use crate::overview_store::OverviewStore;
 use crate::preferences::PreferencesStore;
 use crate::views::shell::title_status;
 
@@ -15,11 +15,8 @@ use crate::views::shell::title_status;
 pub fn Titlebar() -> impl IntoView {
     let store = PreferencesStore::get();
     let texts = move || &store.locale().texts().titlebar;
-    // One day is asked: only the streak is shown; no answer yet, or a failed one, shows no pill
-    let overview = LocalResource::new(|| async {
-        ipc::call::<HealthOverview, _>(command::HEALTH_OVERVIEW, &HealthOverviewArgs { days: 1 })
-            .await
-    });
+    // No answer yet, or a failed errors part, shows no pill
+    let overview = OverviewStore::get();
     // The window is asked again whenever it is resized: maximizing and restoring both resize it
     let resized = RwSignal::new(0_u32);
     window_event_listener(ev::resize, move |_| resized.update(|count| *count += 1));
@@ -29,12 +26,14 @@ pub fn Titlebar() -> impl IntoView {
     });
     let is_maximized = move || maximized.get().unwrap_or(false);
     let status = move || {
-        let answer = overview.get();
-        let summary = answer
-            .as_ref()
-            .and_then(|answer| answer.as_ref().ok())
-            .map(|overview| &overview.summary);
-        title_status(summary, store.locale())
+        let locale = store.locale();
+        overview.with(|state| {
+            let errors = state
+                .answer
+                .as_ref()
+                .and_then(|answer| answer.errors.as_ref().ok());
+            title_status(errors, locale)
+        })
     };
 
     view! {

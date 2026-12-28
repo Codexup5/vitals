@@ -7,12 +7,11 @@
 
 use leptos::prelude::*;
 use leptos_router::components::A;
-use vitals_ipc::{Overview, command};
 
 use super::icons::{Glyph, Icon, icon_of};
 use super::widgets::{Empty, Failure, Skeleton, SkeletonKind, Tag};
-use crate::ipc::{self, IpcError};
 use crate::modules::Module;
+use crate::overview_store::OverviewStore;
 use crate::preferences::PreferencesStore;
 use crate::views::disks::Tone;
 use crate::views::overview::{
@@ -53,31 +52,15 @@ fn tile_of(screen: &OverviewView, module: Module) -> Option<TileView> {
 pub fn OverviewPage() -> impl IntoView {
     let store = PreferencesStore::get();
     let locale = move || store.locale();
-    let is_reading = RwSignal::new(false);
-    let overview: LocalResource<Result<Overview, IpcError>> =
-        LocalResource::new(move || async move {
-            is_reading.set(true);
-            let answer = ipc::call(command::OVERVIEW, &()).await;
-            // The page may be closed by now, and its signal with it
-            is_reading.try_set(false);
-            answer
-        });
-    // One call at a time: a press while it runs asks for nothing new
-    let refresh = move || {
-        if !is_reading.get_untracked() {
-            overview.refetch();
-        }
-    };
+    let overview = OverviewStore::get();
+    overview.ask();
+    let refresh = move || overview.ask();
+    let is_reading = Memo::new(move |_| overview.with(|state| state.is_reading));
+    let stale = Memo::new(move |_| overview.with(|state| state.stale_error(locale())));
 
     let screen = Memo::new(move |_| {
         let locale = locale();
-        let answer = overview.get();
-        screen_of(
-            answer
-                .as_ref()
-                .map(|answer| answer.as_ref().map_err(|error| error.text(locale))),
-            locale,
-        )
+        overview.with(|state| screen_of(state.shown(locale), locale))
     });
     let phase = Memo::new(move |_| match screen.get() {
         OverviewView::Loading => Phase::Loading,
@@ -122,6 +105,15 @@ pub fn OverviewPage() -> impl IntoView {
                         .into_any()
                 }
                 Phase::Ready => ().into_any(),
+            }}
+            {move || {
+                stale
+                    .get()
+                    .map(|message| {
+                        view! {
+                            <Failure message retry=locale().texts().common.retry on_retry=refresh />
+                        }
+                    })
             }}
             {move || banner.get().map(|message| view! { <PartialBanner message retry=refresh /> })}
             <div role="status">

@@ -1,15 +1,15 @@
 //! What the window frame shows beside the navigation: the crash streak in the title bar.
 
-use vitals_ipc::HealthSummary;
+use vitals_ipc::ErrorsPart;
 
 use super::disks::Tone;
 use crate::i18n::Locale;
 
 /// The status pill of the title bar: the days without a crash in the ok tone, the crash of today in the danger tone,
 /// nothing while the streak is unknown (not loaded yet, or no day recorded).
-pub fn title_status(summary: Option<&HealthSummary>, locale: Locale) -> Option<(String, Tone)> {
+pub fn title_status(errors: Option<&ErrorsPart>, locale: Locale) -> Option<(String, Tone)> {
     let texts = &locale.texts().titlebar;
-    let days = summary?.days_without_crash?;
+    let days = errors?.days_without_crash?;
     Some(if days <= 0 {
         (texts.crash_today.to_owned(), Tone::Danger)
     } else {
@@ -21,15 +21,19 @@ pub fn title_status(summary: Option<&HealthSummary>, locale: Locale) -> Option<(
 mod tests {
     use super::*;
 
-    fn summary(days: Option<i64>) -> HealthSummary {
-        HealthSummary {
+    fn errors(days: Option<i64>) -> ErrorsPart {
+        ErrorsPart {
             days_without_crash: days,
-            system_drive_free_gb: None,
+            has_history: days.is_some(),
+            crash_like: 0,
+            strip: Vec::new(),
+            recent: 0,
+            tone: None,
         }
     }
 
     fn status(days: i64, locale: Locale) -> Option<(String, Tone)> {
-        title_status(Some(&summary(Some(days))), locale)
+        title_status(Some(&errors(Some(days))), locale)
     }
 
     #[test]
@@ -78,6 +82,6 @@ mod tests {
     #[test]
     fn an_unknown_streak_shows_nothing() {
         assert_eq!(title_status(None, Locale::En), None);
-        assert_eq!(title_status(Some(&summary(None)), Locale::En), None);
+        assert_eq!(title_status(Some(&errors(None)), Locale::En), None);
     }
 }

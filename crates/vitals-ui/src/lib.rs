@@ -11,6 +11,7 @@ pub mod format;
 pub mod i18n;
 pub mod ipc;
 pub mod modules;
+pub mod overview_store;
 pub mod preferences;
 pub mod texts;
 pub mod ui;

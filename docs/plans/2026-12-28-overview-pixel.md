@@ -152,7 +152,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: 5
   - Check: `cargo test -p vitals-ui --locked dots`, `cargo test -p vitals-ui --locked icons`
   - Commit: `test(ui): add the dot chart of the last two hours`
-- [ ] **7 One overview answer for the page and the frame, with tests** (D6)
+- [x] **7 One overview answer for the page and the frame, with tests** (D6)
   - Files: `crates/vitals-ui/src/overview_store.rs` — create, on the pattern of preferences.rs (provide(), get()): a
     pure state (the last answer, the error of the last call, is_reading) with tested transitions: a start while reading
     changes nothing, a success clears the error, a failure keeps the last answer; the signal wrapper calls overview and
