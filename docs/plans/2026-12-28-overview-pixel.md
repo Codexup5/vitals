@@ -101,7 +101,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: 2
   - Check: `cargo test -p vitals-ipc --locked overview`, `cargo test -p vitals-core --locked overview`, `cargo test -p vitals-ui --locked overview`
   - Commit: `feat(app): send usage, trends and uptime in the overview`
-- [ ] **4 Onest and Handjet replace Golos Text and Unbounded** (D3)
+- [x] **4 Onest and Handjet replace Golos Text and Unbounded** (D3)
   - Files: `crates/vitals-ui/assets/fonts/` — add onest-latin-wght-normal.woff2, onest-latin-ext-wght-normal.woff2,
     onest-cyrillic-wght-normal.woff2, onest-cyrillic-ext-wght-normal.woff2, handjet-latin-wght-normal.woff2,
     onest-OFL.txt, handjet-OFL.txt; delete the golos-text-* and unbounded-* files (approved by the owner), keep
