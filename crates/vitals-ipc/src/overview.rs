@@ -188,6 +188,32 @@ pub struct OptimizePart {
     pub tone: Option<Tone>,
 }
 
+/// What fills the system drive, in shares that with its free space sum to its size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskUsage {
+    /// Windows and programs: the used space no other share claims
+    pub system_bytes: u64,
+    /// Code and developer tools
+    pub code_bytes: u64,
+    /// Documents, media and the other folders of the user
+    pub files_bytes: u64,
+    /// What the safe cleanup candidates hold
+    pub reclaim_bytes: u64,
+    /// The cleanup may free less than `reclaim_bytes`
+    pub is_upper_bound: bool,
+    /// Unix seconds of the end of the scan the shares come from
+    pub scanned_at: i64,
+}
+
+/// A reading over the last two hours.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Trend {
+    /// Five-minute slots, the oldest first; `None` where nothing was read
+    pub slots: Vec<Option<f64>>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

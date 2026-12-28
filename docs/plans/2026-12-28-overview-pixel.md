@@ -63,7 +63,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - Check: `cargo test -p xtask --locked`, then read the diff of `CLAUDE.md` and `.claude/rules/ui.md` against D1, D3 and
     D5
   - Commit: `docs(design): record the pixel pick and change the canon`
-- [ ] **2 The disk shares and the two-hour series, with tests** (D2, D4)
+- [x] **2 The disk shares and the two-hour series, with tests** (D2, D4)
   - Files: `crates/vitals-ipc/src/overview.rs` — add the types only, not yet used by Overview:
     DiskUsage { system_bytes, code_bytes, files_bytes, reclaim_bytes: u64, is_upper_bound: bool, scanned_at: i64 } and
     Trend { slots: Vec<Option<f64>> }, camelCase, with doc comments; `crates/vitals-core/src/usage.rs` — create:
