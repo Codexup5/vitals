@@ -1,394 +1,90 @@
 {
   "format": 1,
-  "skeleton": 1,
+  "skeleton": 3,
   "language": "en",
   "project": "vitals",
   "studied": "2026-12-07",
-  "start": "code",
-  "intro": "Built from a study of the Vitals repository on 2026-12-07: each setting shows its value now, a recommendation, the reason and the source. The phone and desktop devices apply to the kit board; the panel itself is a Windows window, shown in its own frames.",
-  "devices": {
-    "phone": {
-      "width": 390,
-      "height": 844
-    },
-    "desktop": {
-      "width": 1440,
-      "height": 900
-    }
-  },
-  "capacity": {
-    "computer": {
-      "text": "24 threads, 64 GB memory, 309 GB free on C; Docker 29.9.3 with 16 CPUs for its VM.",
-      "src": "kit-configurator collect; docker info"
-    },
-    "subscription": {
-      "text": "1470 units over 7 days, the main session 52 % of them. The plan is a guess: Max 20x.",
-      "src": "kit-doctor usage --days 7"
-    },
-    "money": {
-      "text": "No paid minutes: CI runs on the self-hosted runner OlegPC-vitals. No hosting: the panel is a local exe.",
-      "src": "gh api repos/Codexup5/vitals/actions/runners; gh variable list"
-    },
-    "time": {
-      "text": "About 10 merged PRs a month, plans run through /kit:ship, work from the PC and sometimes Remote Control.",
-      "src": "gh pr list --state merged; docs/plans/"
-    }
-  },
-  "preset": {
-    "star": "balanced",
-    "why": "The panel writes the registry, deletes files and removes apps: the canon route with tests on every step fits that risk better than fast.",
-    "src": ".claude/rules/rust.md §3; PR #26 (stage 11a)"
-  },
-  "sections": {
-    "capacity": {
-      "lead": "Max 20x (guess), no paid minutes, work from the PC.",
+  "reading": {
+    "read": [
+      "CLAUDE.md",
+      "README.md",
+      "docs/blueprint.md",
+      "docs/design/window-spec.json",
+      "crates/vitals-ui/src/ui/overview.rs",
+      "docs/perf-baseline.md"
+    ],
+    "about": "Vitals is a local health panel for one Windows PC, all in Rust: it says whether the PC is well, what needs attention, and helps with cleanup, updates and startup.",
+    "found": [
+      "Ten screens work: Overview, eight sections and Settings",
+      "Russian and English texts, dark and light by the Windows theme",
+      "Tests, size budgets and CI on this PC",
+      "No design identity yet: Windows neutral with a blue accent",
+      "No update check inside the panel yet"
+    ],
+    "proposal": {
+      "name": "Vitals",
       "facts": {
-        "computer": [
-          {
-            "key": "cpu",
-            "label": "Processor, threads",
-            "value": 24
-          },
-          {
-            "key": "memory",
-            "label": "Memory, GB",
-            "value": 64
-          },
-          {
-            "key": "disk",
-            "label": "Free disk, GB",
-            "value": 306
-          }
-        ],
-        "usage": [
-          {
-            "key": "main",
-            "label": "main",
-            "percent": 52
-          },
-          {
-            "key": "kit:implementer",
-            "label": "kit:implementer",
-            "percent": 16
-          },
-          {
-            "key": "kit:planner",
-            "label": "kit:planner",
-            "percent": 9
-          },
-          {
-            "key": "kit:reviewer",
-            "label": "kit:reviewer",
-            "percent": 9
-          },
-          {
-            "key": "workflow-subagent",
-            "label": "workflow-subagent",
-            "percent": 9
-          },
-          {
-            "key": "other",
-            "label": "other",
-            "percent": 4
-          }
-        ],
-        "spend": [
-          {
-            "key": "units",
-            "label": "Spend over 7 days, units",
-            "value": 1474
-          }
-        ]
-      }
-    },
-    "work": {
-      "lead": "canon mode, answers in Russian, no pre-push hook.",
-      "facts": {
-        "routes": {
-          "fast": {
-            "planner": "Opus",
-            "implementer": "Sonnet",
-            "step": "Sonnet",
-            "review": "Opus"
-          },
-          "canon": {
-            "planner": "Opus",
-            "implementer": "Sonnet",
-            "step": "Sonnet",
-            "review": "Opus"
-          },
-          "strict": {
-            "planner": "Opus",
-            "implementer": "Opus",
-            "step": "Opus",
-            "review": "Opus"
-          },
-          "explore": {
-            "planner": "Sonnet",
-            "implementer": "Haiku",
-            "step": "Haiku",
-            "review": "Sonnet"
-          },
-          "max": {
-            "planner": "Opus",
-            "implementer": "Sonnet",
-            "step": "Sonnet",
-            "review": "Opus"
-          }
+        "what": "A local health panel for a Windows PC",
+        "who": "The owner of the PC, for a minute at a time",
+        "act": "Hear the verdict, then fix what needs attention",
+        "mood": "Calm, exact, alive"
+      },
+      "ask": null,
+      "own": null,
+      "characters": [
+        {
+          "name": "Pulse",
+          "why": "The panel listens to the PC: one living line says it is well.",
+          "color": "teal",
+          "data": "wave",
+          "mark": "pulse",
+          "ground": "big"
+        },
+        {
+          "name": "Instrument",
+          "why": "Exact gauges and quiet colour, for one who reads numbers first.",
+          "color": "ink",
+          "data": "bars",
+          "mark": "ring",
+          "ground": "calm"
+        },
+        {
+          "name": "Night shift",
+          "why": "A dark window with one bright signal, seen from across the room.",
+          "color": "neon",
+          "data": "cells",
+          "mark": "bolt",
+          "ground": "pattern"
+        }
+      ],
+      "preview": {
+        "app": {
+          "tab": "Overview",
+          "n": "12",
+          "unit": "days without a crash",
+          "chart": "CPU temperature",
+          "rows": [
+            [
+              "Disk C",
+              "50 GB free"
+            ],
+            [
+              "Updates",
+              "3 waiting"
+            ]
+          ],
+          "cta": "Fix now"
+        },
+        "board": {
+          "hero": "The PC is well",
+          "first": "Overview design",
+          "work": [
+            "NVML readings",
+            "Update check"
+          ],
+          "wait": "Pick a layout"
         }
       }
-    },
-    "tests": {
-      "lead": "317 tests in the workspace; the dangerous paths (cleanup, optimizer journal) carry table tests.",
-      "facts": {
-        "rows": [
-          {
-            "where": "CI, job verify (30 days)",
-            "what": "cargo test --workspace, 317 tests, with the clippy gates",
-            "runs": 2,
-            "median": 156000
-          }
-        ]
-      }
-    },
-    "gates": {
-      "lead": "five gates; CI ran twice in 30 days and failed once (a new clippy lint).",
-      "facts": {
-        "gates": [
-          {
-            "name": "CI verify, 30 days",
-            "runs": 2,
-            "failures": 1,
-            "median": 156000
-          },
-          {
-            "name": "Stop gates (no log kept)",
-            "runs": 0,
-            "failures": 0,
-            "median": 0
-          }
-        ]
-      },
-      "empty": "The gates follow the kit mode and kit.json; there is no separate choice here."
-    },
-    "ci": {
-      "lead": "CI runs on the own Windows runner of this PC.",
-      "facts": {
-        "runners": [
-          {
-            "name": "OlegPC-vitals",
-            "kind": "project, Windows",
-            "online": true
-          }
-        ]
-      }
-    },
-    "models": {
-      "lead": "main session on Opus, effort xhigh.",
-      "facts": {
-        "byRole": [
-          {
-            "key": "main",
-            "label": "main",
-            "units": 771
-          },
-          {
-            "key": "kit:implementer",
-            "label": "kit:implementer",
-            "units": 234
-          },
-          {
-            "key": "kit:planner",
-            "label": "kit:planner",
-            "units": 139
-          },
-          {
-            "key": "kit:reviewer",
-            "label": "kit:reviewer",
-            "units": 135
-          },
-          {
-            "key": "workflow-subagent",
-            "label": "workflow-subagent",
-            "units": 133
-          },
-          {
-            "key": "general-purpose",
-            "label": "general-purpose",
-            "units": 25
-          },
-          {
-            "key": "kit:runner",
-            "label": "kit:runner",
-            "units": 11
-          },
-          {
-            "key": "kit:step-reviewer",
-            "label": "kit:step-reviewer",
-            "units": 10
-          }
-        ],
-        "byPhase": [
-          {
-            "key": "before-run",
-            "label": "before-run",
-            "units": 454
-          },
-          {
-            "key": "run",
-            "label": "run",
-            "units": 71
-          },
-          {
-            "key": "after-run",
-            "label": "after-run",
-            "units": 155
-          },
-          {
-            "key": "after-pr",
-            "label": "after-pr",
-            "units": 92
-          }
-        ]
-      }
-    },
-    "tools": {
-      "lead": "kit, relay and Playwright (attached over CDP to the dev panel) are on; code search is off.",
-      "facts": {
-        "modules": [
-          {
-            "key": "plugin:kit@kit",
-            "name": "kit",
-            "what": "Hooks, gates, agents, plan runs",
-            "on": true
-          },
-          {
-            "key": "plugin:relay@kit",
-            "name": "relay",
-            "what": "The brief for the next session",
-            "on": true
-          },
-          {
-            "key": "mcp:playwright",
-            "name": "playwright",
-            "what": "Drives the dev panel over CDP (WebView2 on port 9222)",
-            "on": true
-          }
-        ]
-      }
-    },
-    "design": {
-      "lead": "the look of the kit board: Lavender accent of the panel, dark Mocha, 44 px targets."
-    },
-    "stack": {
-      "lead": "Rust end to end: Tauri 2 and Leptos; the stack is fixed by the move of 2026-10-27, not by a setting.",
-      "facts": {
-        "rows": [
-          {
-            "label": "Core",
-            "value": "Rust, Tauri 2"
-          },
-          {
-            "label": "Window",
-            "value": "Leptos 0.8 to WebAssembly, Trunk 0.21"
-          },
-          {
-            "label": "Styles",
-            "value": "SCSS from DTCG tokens (cargo xtask)"
-          },
-          {
-            "label": "Data",
-            "value": "SQLite in %APPDATA%Vitals"
-          }
-        ],
-        "src": "Cargo.toml; CLAUDE.md"
-      }
-    },
-    "board": {
-      "lead": "the project page is not published yet; work cards are off.",
-      "facts": {
-        "rows": [
-          {
-            "key": "version",
-            "label": "Published by kit version",
-            "value": "none"
-          },
-          {
-            "key": "time",
-            "label": "Published at",
-            "value": "none"
-          },
-          {
-            "key": "work",
-            "label": "Work project",
-            "value": "off"
-          }
-        ]
-      }
-    },
-    "canon": {
-      "lead": "seven canon globs, one forbidden pattern (#[ignore]), Cyrillic in three files.",
-      "facts": {
-        "counts": [
-          {
-            "key": "canon",
-            "label": "Canon files",
-            "value": 7
-          },
-          {
-            "key": "forbid",
-            "label": "Forbidden lines",
-            "value": 1
-          },
-          {
-            "key": "cyrillic",
-            "label": "Cyrillic allowed in",
-            "value": 3
-          }
-        ],
-        "lists": [
-          {
-            "key": "canon",
-            "title": "Canon files",
-            "items": [
-              "**/.claude/rules/**",
-              "**/CLAUDE.md",
-              "**/kit.json",
-              "**/.claude/settings.json",
-              "Cargo.toml",
-              "clippy.toml",
-              "**/Trunk.toml"
-            ]
-          },
-          {
-            "key": "forbid",
-            "title": "Forbidden lines",
-            "items": ["ignore: #\\[ignore"]
-          },
-          {
-            "key": "cyrillic",
-            "title": "Cyrillic allowed in",
-            "items": [
-              "crates/vitals-ui/src/texts.rs",
-              "src-tauri/src/tray.rs",
-              "src-tauri/src/alerts/texts.rs"
-            ]
-          }
-        ]
-      },
-      "empty": "The canon changes by an edit of its files with the owner's yes, not by a setting."
-    },
-    "structure": {
-      "lead": "Сейчас: боковое меню из восьми модулей, окно открывается на «Ошибки и падения»; обзорной страницы нет."
-    },
-    "style": {
-      "lead": "Сейчас: «blueprint» — карточки с рамкой, углы 12 px, Unbounded в заголовках, Maple Mono в числах."
-    },
-    "wdensity": {
-      "lead": "Сейчас: свободно — строки 44 px, показания 32 px; таблица ошибок на 1280×800 уходит в прокрутку."
-    },
-    "palette": {
-      "lead": "Сейчас: Catppuccin Mocha по умолчанию, Latte на светлой теме. Каждая палитра здесь — пара тёмная + светлая, контраст проверен справа."
     }
   },
   "controls": {
@@ -470,64 +166,6 @@
       "why": "129 Rust files: grep finds them; the index costs a Milvus and Ollama pair for little.",
       "src": "find . -name \"*.rs\""
     },
-    "accent": {
-      "now": "#03B5E4",
-      "star": "#b4befe",
-      "why": "The board should read as part of Vitals; Lavender on Mocha base holds over 4.5:1.",
-      "src": "crates/vitals-ui/tokens/base.tokens.json",
-      "file": "docs/design/board-spec.json",
-      "options": [
-        {
-          "v": "#b4befe",
-          "name": "Lavender",
-          "meaning": "The accent of the panel itself: the board looks like Vitals.",
-          "color": "#b4befe"
-        },
-        {
-          "v": "#03B5E4",
-          "name": "Kit cyan",
-          "meaning": "The plugin default of the kit board.",
-          "color": "#03B5E4"
-        },
-        {
-          "v": "#cba6f7",
-          "name": "Mauve",
-          "meaning": "Another Mocha accent, warmer than Lavender.",
-          "color": "#cba6f7"
-        }
-      ],
-      "pluginDefault": true
-    },
-    "theme": {
-      "now": "dark",
-      "star": "dark",
-      "why": "Mocha is the default of the panel.",
-      "src": "crates/vitals-ui/src/preferences.rs",
-      "file": "docs/design/board-spec.json",
-      "pluginDefault": true
-    },
-    "density": {
-      "now": {
-        "phone": "regular",
-        "desktop": "compact"
-      },
-      "star": {
-        "phone": "regular",
-        "desktop": "compact"
-      },
-      "why": "The board is read on the PC mostly; on the phone the rows need room for a finger.",
-      "src": "docs/design/analysis.md, Capacity",
-      "file": "docs/design/board-spec.json",
-      "pluginDefault": true
-    },
-    "touch": {
-      "now": "32",
-      "star": "44",
-      "why": "A target under 44 px is a fail-level rule of the kit canon.",
-      "src": "kit-configurator rules, [touch]",
-      "file": "docs/design/board-spec.json",
-      "pluginDefault": true
-    },
     "work": {
       "now": "off",
       "star": "off",
@@ -540,55 +178,6 @@
       "why": "A screen is checked live before \"done\"; the MCP does it without a script.",
       "src": ".mcp.json; docs/known-issues.md",
       "file": "kit.json"
-    },
-    "nav": {
-      "now": "sidebar",
-      "star": "sidebar",
-      "why": "Девять разделов на настольном окне: подписи видны всегда, как в «Параметрах» Windows 11; значки без подписей и вкладки не проходят проверку на 720 px.",
-      "src": "https://learn.microsoft.com/en-us/windows/apps/design/controls/navigationview; src-tauri/tauri.conf.json (minWidth 720)",
-      "file": "crates/vitals-ui/src/ui/layout.rs"
-    },
-    "home": {
-      "now": "first",
-      "star": "overview",
-      "why": "Панель открывают, чтобы за секунду понять, всё ли в порядке: обзор со статусом каждого раздела отвечает на это без кликов.",
-      "src": "docs/blueprint.md; https://learn.microsoft.com/en-us/windows/apps/design/",
-      "file": "crates/vitals-ui/src/ui/layout.rs"
-    },
-    "style": {
-      "now": "blueprint",
-      "star": "fluent",
-      "why": "Владельцу не нравится текущий вид; окно живёт рядом с Windows 11 — родной стиль не спорит с системой и читается без привыкания.",
-      "src": "https://learn.microsoft.com/en-us/windows/apps/design/style/; запрос владельца 2026-12-07",
-      "file": "crates/vitals-ui/tokens/base.tokens.json"
-    },
-    "numbers": {
-      "now": "mono",
-      "star": "tabular",
-      "why": "Табличные цифры основного шрифта держат колонки ровными без «терминального» вида; моноширинный остаётся для кодов событий.",
-      "src": "https://developer.mozilla.org/docs/Web/CSS/font-variant-numeric",
-      "file": "crates/vitals-ui/tokens/base.tokens.json"
-    },
-    "wdensity": {
-      "now": "comfortable",
-      "star": "compact",
-      "why": "При 36 px таблица ошибок помещается в 1280×800 без прокрутки, показания 24 px остаются крупным текстом; 28 px ниже цели 32 px канона окна.",
-      "src": ".claude/rules/ui.md (цель 32 px); https://www.hwinfo.com/",
-      "file": "crates/vitals-ui/tokens/base.tokens.json"
-    },
-    "palette": {
-      "now": "catppuccin",
-      "star": "fluent",
-      "why": "Нейтральные поверхности Windows и системный синий: цвет остаётся у состояний (как в Process Explorer), окно выглядит частью системы. Все четыре палитры проходят AA.",
-      "src": "https://learn.microsoft.com/en-us/windows/apps/design/style/color; https://learn.microsoft.com/en-us/sysinternals/downloads/process-explorer",
-      "file": "crates/vitals-ui/tokens/base.tokens.json"
-    },
-    "wtheme": {
-      "now": "dark",
-      "star": "system",
-      "why": "Окно следует теме Windows, как остальные системные окна; ручной переключатель остаётся.",
-      "src": "crates/vitals-ui/src/preferences.rs; https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-windows-themes",
-      "file": "crates/vitals-ui/src/preferences.rs"
     }
   },
   "extras": [
