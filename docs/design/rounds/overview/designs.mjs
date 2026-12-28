@@ -22,7 +22,7 @@ export const designs = [
     refs: ['pixel-widgets'],
     layout: 'pixel',
     tree: [row(block('nav'), column(block('verdict', 3), row(block('todo', 2), block('sections')), block('readings')))],
-    look: { font: 'Onest', ground: 'deep', radius: 20, gap: 12, pad: 16, padc: 20, h1: 42, text: 14 },
+    look: { mono: 'same', rctl: 22, row: 40, icons: 18, h2: 16, lead: 1.4, font: 'Onest', ground: 'deep', radius: 20, gap: 12, pad: 16, padc: 20, h1: 42, text: 14 },
     allows: [
       leave('equal-cards', 'readings', 'pixel-widgets', 'виджеты одного размера, отличаются цветом и рисунком'),
       leave('coloured-text', 'readings', 'pixel-widgets', 'цифра одного цвета со своим экраном'),
@@ -39,7 +39,7 @@ export const designs = [
     refs: ['pixel-widgets', 'mono-mosaic'],
     layout: 'blocks',
     tree: [row(block('nav'), column(row(block('verdict', 3), block('readings')), row(block('todo', 2), block('sections'))))],
-    look: { font: 'Golos Text', ground: 'deep', radius: 28, gap: 12, pad: 16, padc: 24, h1: 40, text: 14 },
+    look: { mono: 'same', rctl: 22, row: 40, icons: 18, h2: 16, lead: 1.4, font: 'Golos Text', ground: 'deep', radius: 28, gap: 12, pad: 16, padc: 24, h1: 40, text: 14 },
     allows: [
       leave('equal-cards', 'readings', 'pixel-widgets', 'цветные блоки одного размера, как на картинке'),
       leave('big-number', 'readings', 'pixel-widgets', 'владелец просил, чтобы показатели выделялись'),
@@ -54,7 +54,7 @@ export const designs = [
     card: 'panel',
     refs: ['mono-mosaic', 'prtg'],
     layout: 'cockpit',
-    look: { font: 'JetBrains Mono', mono: 'JetBrains Mono', ground: 'deep', radius: 4, gap: 4, pad: 12, padc: 16, h1: 40, text: 14 },
+    look: { mono: 'same', rctl: 2, row: 40, icons: 18, h2: 16, lead: 1.4, font: 'JetBrains Mono', ground: 'deep', radius: 4, gap: 4, pad: 12, padc: 16, h1: 40, text: 14 },
     allows: [
       leave('equal-cards', 'verdict', 'mono-mosaic', 'малые плитки равны, вердикт и диск крупнее'),
       leave('big-number', 'verdict', 'mono-mosaic', 'крупная цифра с мелким пределом и есть приём картинки'),
@@ -70,7 +70,7 @@ export const designs = [
     refs: ['mono-mosaic', 'healia'],
     layout: 'blue',
     tree: [row(block('nav'), column(block('verdict', 3), block('readings')), block('todo', 2))],
-    look: { font: 'Sofia Sans', ground: 'deep', radius: 16, gap: 12, pad: 16, padc: 20, h1: 38, text: 16, small: 14 },
+    look: { mono: 'same', rctl: 16, row: 40, icons: 18, h2: 20, lead: 1.4, font: 'Sofia Sans', ground: 'deep', radius: 16, gap: 12, pad: 16, padc: 20, h1: 38, text: 16, small: 14 },
     allows: [leave('big-number', 'verdict', 'mono-mosaic', 'цифры и пределы читают раньше всего')],
   },
   {
@@ -126,11 +126,12 @@ const pathOf = (series) =>
 const PICTURE_OF = { pixel: 'dots-of', blocks: 'columns', cockpit: 'trace', 'deep-blue': 'trace' };
 const pictureOf = ({ design, set }) => PLOT[set[PICTURE_OF[design]] ?? 'area'];
 
+const FINE = '<i class="fine"></i>';
 const beside = ({ set }, { limit, unit, note }) =>
   ({
     limit: `предел ${limit}&nbsp;${unit}`,
-    word: 'в норме',
-    both: `в норме, до ${limit}&nbsp;${unit}`,
+    word: `${FINE}в норме`,
+    both: `${FINE}в норме, до ${limit}&nbsp;${unit}`,
     note,
   })[set.beside ?? 'both'];
 
@@ -338,7 +339,7 @@ const pictures = (id, only, why, first) =>
 
 export const settings = [
   setting('alarm', 'Цвет «нужно внимание»', 'Жёлтый вам не понравился. Этим цветом залито только то, что требует дела.', TOKENS, {
-    of: ['verdict'],
+    of: ['verdict', 'nav', 'readings', 'sections', 'todo'],
     options: options(
       ['#ff7a5c', 'Коралловый', 'тёплый и заметный, но не пугает'],
       ['#ff5f6d', 'Красный', 'строже, похож на тревогу'],
@@ -348,8 +349,8 @@ export const settings = [
     ),
     css: (value) => ({ '--alarm': value }),
   }),
-  setting('calm', 'Цвет «всё в порядке»', 'Его вы будете видеть чаще всего: виден в примере «Всё хорошо».', TOKENS, {
-    of: ['verdict'],
+  setting('calm', 'Цвет «всё в порядке»', 'Точка у нормальных показателей и дни без падений. В примере «Всё хорошо» им залит вердикт.', TOKENS, {
+    of: ['verdict', 'readings', 'sections', 'todo'],
     options: options(
       ['#6fdc9c', 'Зелёный', 'понятен без слов'],
       ['#b6ec5c', 'Лаймовый', 'ярче и бодрее'],
