@@ -207,7 +207,7 @@ const CARD = {
   </section>`,
 };
 
-export const card = (ctx) => `<div class="v">${CARD[ctx.card](ctx.data)}</div>`;
+export const drawStyle = (ctx) => `<div class="v">${CARD[ctx.card](ctx.data)}</div>`;
 
 export const styles = `
 /* The grey blocks around the card take their true places: the menu is 232 px wide beside the rest, and stands over it

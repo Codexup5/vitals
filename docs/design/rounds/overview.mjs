@@ -1,8 +1,10 @@
-// The design round of the Overview page and the window frame around it, at its second stage: styles of the verdict.
+// The design round of the Overview page and the window frame around it, at its third stage: whole designs.
 // The answers of the owner of 2026-12-28 lead it: the verdict comes first, the look today is dull, crowded and empty at
 // once, and it does not say what to do next. The page texts are in Russian: the owner reads the page to choose.
 
-import { card, cards, data, styles } from './overview/cards.mjs';
+import { cards, data, styles } from './overview/cards.mjs';
+import { card, designs, fonts, layouts, render, settings } from './overview/designs.mjs';
+import { sheet } from './overview/sheet.mjs';
 
 const block = (part, weight = 1) => ({ part, weight });
 const row = (...members) => ({ row: members });
@@ -10,7 +12,7 @@ const column = (...members) => ({ column: members });
 
 export const round = {
   format: 3,
-  stage: 'cards',
+  stage: 'designs',
   id: 'overview',
   language: 'ru',
   device: 'desktop',
@@ -20,8 +22,8 @@ export const round = {
     'Панель — окно на компьютере, 1280 на 800. Его открывают на минуту, чтобы узнать, всё ли в порядке с ПК.',
     'Первый взгляд — на один вердикт: всё хорошо или нужно ваше внимание.',
     'Сразу за ним — что сделать: сначала самое важное, и у каждого пункта один шаг, который поможет.',
-    'Восемь одинаковых плиток выглядят скучно и тесно, а говорят мало. Блоков будет меньше, но каждый скажет больше.',
-    'Графики стоят там, где важна динамика: температура, свободное место, сбои по дням.',
+    'Нужна одна идея цвета и шрифта на всю страницу, без жёлтого, без пустот и без скуки.',
+    'Показатели выделяются: у каждого подписано, что это, нормально ли это и какой предел. Графики маленькие.',
     'До любого раздела одно нажатие, тема следует за Windows, а раздел без ответа не прячет остальные.',
     'Обзор показывает всю систему сразу: что не так, что с этим сделать и как ПК работает в целом.',
   ],
@@ -177,17 +179,24 @@ export const round = {
         row(block('verdict', 3), column(block('todo', 2), row(block('readings'), block('sections')))),
       ],
     },
-  ],  carried: {
-    sentAt: '2026-12-28T06:17:43.836Z',
+  ],
+  carried: {
+    sentAt: '2026-12-28T06:30:59.737Z',
     sketches: ['verdict-lead'],
+    cards: ['signal', 'panel'],
     words:
-      'Чтобы всё было гармонично и приятно глазу: сразу посмотреть детали о системе, понять, что не так и что нужно ' +
-      'сделать, и видеть, как в целом работает компьютер.',
+      'Жёлтый не нравится, график занимает слишком много места, показатели не выделяются и непонятно, что они значат. ' +
+      'Нет общей идеи по цвету и шрифтам, слишком много пустого места, выглядит скучно и примитивно: сделать намного лучше.',
   },
   look: { font: 'Golos Text', radius: 20 },
   key: 'verdict',
   cards,
   card,
-  styles,
+  styles: `${styles}\n${sheet}`,
   data,
+  designs,
+  layouts,
+  fonts,
+  settings,
+  render,
 };
