@@ -119,7 +119,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: none
   - Check: `cargo test -p xtask --locked`
   - Commit: `feat(ui): set the window in Onest with Handjet digits`
-- [ ] **5 Grounds, status colours, radii and the new sizes** (D1, D5)
+- [x] **5 Grounds, status colours, radii and the new sizes** (D1, D5)
   - Files: `crates/vitals-ui/tokens/base.tokens.json` — bg #040404, surface #151515, border #333333; ok #6fdc9c, ok-soft
     #23352b; warn #ff7a5c, warn-soft #3a2520; danger #ff5f6d, danger-soft #3a2123; category-system #8fa3c7 and
     chart-app-crash #2aa198 (they were yellow and amber). New: alarm #ff7a5c with on-alarm #1a0d08, calm #6fdc9c with
