@@ -196,7 +196,7 @@ The owner decided D1–D4 and D10 on 2026-12-28; the rest are the planner's, ope
   - After: 3, 6, 8
   - Check: `cargo test -p vitals-ui --locked readings`, `cargo test -p vitals-ui --locked usage`, `cargo test -p vitals-ui --locked format`
   - Commit: `test(ui): add the reading tiles and the disk bar`
-- [ ] **10 The verdict and what to do as data, with tests** (D5, D8)
+- [x] **10 The verdict and what to do as data, with tests** (D5, D8)
   - Files: `crates/vitals-ui/src/views/advice.rs` — create: verdict_of (mood alarm, calm or neutral; eyebrow; headline;
     sentence; action; gain; D10) and todo_of (at most three rows: gain, title, note, button and the section it opens).
     Headlines: Errors "A failure today" or "3 failures in 7 days"; Disks "Drive C is low on space" with is_low, else "A

@@ -32,6 +32,7 @@ pub struct Texts {
     pub appearance: Appearance,
     pub readings: Readings,
     pub usage: Usage,
+    pub advice: Advice,
     /// Short month names, January first
     pub months: [&'static str; 12],
 }
@@ -164,6 +165,94 @@ pub struct Usage {
     /// The day of the scan the shares come from
     pub scanned: fn(&str) -> String,
     pub scan_hint: &'static str,
+}
+
+/// The verdict of the overview and the list of what to do
+#[derive(Debug)]
+pub struct Advice {
+    /// The eyebrow of an alarmed verdict: over a warning and over a danger
+    pub needs_attention: &'static str,
+    pub problem: &'static str,
+    /// The headlines, by the cause
+    pub failure_today: &'static str,
+    pub failures_week: fn(u32) -> String,
+    /// The drive letter
+    pub disk_low: fn(&str) -> String,
+    pub drive_attention: &'static str,
+    /// The runners that do not answer, then all of them
+    pub runners_silent: fn(u32, u32) -> String,
+    pub cpu_hot: &'static str,
+    pub gpu_hot: &'static str,
+    pub no_reply: &'static str,
+    /// The share of lost packets, with its sign
+    pub line_loses: fn(&str) -> String,
+    pub all_well: &'static str,
+    pub not_everything: &'static str,
+    pub first_start: &'static str,
+    /// The sentences under the headline
+    pub rest_works: &'static str,
+    pub all_works: &'static str,
+    pub answered_well: &'static str,
+    pub drives_unknown: &'static str,
+    /// A hot card, named where the rest would be said to work; the temperature
+    pub cpu_hot_at: fn(&str) -> String,
+    pub gpu_hot_at: fn(&str) -> String,
+    pub reads_now: fn(&str) -> String,
+    pub week_total: fn(u32) -> String,
+    pub last_failure: fn(u32) -> String,
+    /// The free space, then the size of the drive
+    pub free_of: fn(&str, &str) -> String,
+    pub drive_fault: &'static str,
+    /// The runners online, then all of them
+    pub github_online: fn(u32, u32) -> String,
+    pub probe_unanswered: &'static str,
+    pub average_reply: fn(&str) -> String,
+    pub days_calm: fn(u32) -> String,
+    /// The free space, then the drive letter
+    pub free_on: fn(&str, &str) -> String,
+    /// The gain line, where the cleanup reaches the size and where it may not
+    pub gain_about: fn(&str) -> String,
+    pub gain_up_to: fn(&str) -> String,
+    /// The main button of an alarmed verdict
+    pub see_errors: &'static str,
+    pub free_space: &'static str,
+    pub open_disks: &'static str,
+    pub open_runners: &'static str,
+    pub open_sensors: &'static str,
+    pub open_network: &'static str,
+    /// The buttons of the rows of what to do
+    pub open: &'static str,
+    pub choose: &'static str,
+    pub update: &'static str,
+    pub look: &'static str,
+    /// The titles of the rows
+    pub see_failures: &'static str,
+    /// The drive letter
+    pub free_up: fn(&str) -> String,
+    pub check_drives: &'static str,
+    /// The runners that do not answer
+    pub bring_back: fn(u32) -> String,
+    pub cool_cpu: &'static str,
+    pub cool_gpu: &'static str,
+    pub check_line: &'static str,
+    pub trim_startup: &'static str,
+    pub update_programs: fn(u32) -> String,
+    pub apply_settings: fn(u32) -> String,
+    /// The notes of the rows
+    pub temporary_files: &'static str,
+    pub slow_start: fn(u32) -> String,
+    pub winget_installs: &'static str,
+    pub settings_waiting: &'static str,
+}
+
+/// The Russian form of a counted word: for 1, 21, 31, then for 2 to 4, then for the rest
+const fn ru_form(count: u32, forms: [&'static str; 3]) -> &'static str {
+    match (count % 10, count % 100) {
+        (_, 11..=14) => forms[2],
+        (1, _) => forms[0],
+        (2..=4, _) => forms[1],
+        _ => forms[2],
+    }
 }
 
 #[derive(Debug)]
@@ -1736,6 +1825,94 @@ pub static RU: Texts = Texts {
         scanned: |day| format!("Скан от {day}"),
         scan_hint: "Просканируйте диск в разделе «Диски и очистка», чтобы увидеть, чем он занят.",
     },
+    advice: Advice {
+        needs_attention: "Нужно внимание",
+        problem: "Проблема",
+        failure_today: "Сбой сегодня",
+        failures_week: |count| {
+            let word = ru_form(count, ["сбой", "сбоя", "сбоев"]);
+            format!("{count} {word} за 7 дней")
+        },
+        disk_low: |letter| format!("На диске {letter} мало места"),
+        drive_attention: "Диск требует внимания",
+        runners_silent: |silent, total| {
+            let runners = ru_form(total, ["раннера", "раннеров", "раннеров"]);
+            let verb = ru_form(silent, ["не отвечает", "не отвечают", "не отвечают"]);
+            format!("{silent} из {total} {runners} {verb}")
+        },
+        cpu_hot: "Процессор греется",
+        gpu_hot: "Видеокарта греется",
+        no_reply: "Интернет не отвечает",
+        line_loses: |loss| format!("Линия теряет {loss} пакетов"),
+        all_well: "Всё в порядке",
+        not_everything: "Ответили не все разделы",
+        first_start: "Vitals собирает первые показания",
+        rest_works: "Остальное работает нормально.",
+        all_works: "Всё работает нормально.",
+        answered_well: "В ответивших разделах проблем нет.",
+        drives_unknown: "Состояние дисков неизвестно.",
+        cpu_hot_at: |temperature| format!("Процессор греется: {temperature}."),
+        gpu_hot_at: |temperature| format!("Видеокарта греется: {temperature}."),
+        reads_now: |temperature| format!("Сейчас {temperature}."),
+        week_total: |count| format!("Сбоев за последние 7 дней: {count}."),
+        last_failure: |days| {
+            let word = ru_form(days, ["день", "дня", "дней"]);
+            format!("Последний был {days} {word} назад.")
+        },
+        free_of: |free, total| format!("Свободно {free} из {total}."),
+        drive_fault: "Windows сообщает о проблеме с одним из дисков.",
+        github_online: |online, total| format!("GitHub видит в сети {online} из {total}."),
+        probe_unanswered: "Последняя проверка не получила ответа.",
+        average_reply: |time| format!("Средний отклик {time}."),
+        days_calm: |days| {
+            let word = ru_form(days, ["день", "дня", "дней"]);
+            format!("{days} {word} без сбоев.")
+        },
+        free_on: |free, letter| format!("На диске {letter} свободно {free}."),
+        gain_about: |size| format!("Можно вернуть около {size}"),
+        gain_up_to: |size| format!("Можно вернуть до {size}"),
+        see_errors: "Открыть ошибки",
+        free_space: "Освободить место",
+        open_disks: "Открыть диски",
+        open_runners: "Открыть раннеры",
+        open_sensors: "Открыть датчики",
+        open_network: "Открыть сеть",
+        open: "Открыть",
+        choose: "Выбрать",
+        update: "Обновить",
+        look: "Посмотреть",
+        see_failures: "Посмотреть недавние сбои",
+        free_up: |letter| format!("Освободить место на диске {letter}"),
+        check_drives: "Проверить диски",
+        bring_back: |silent| {
+            if silent == 1 {
+                "Вернуть раннер в сеть".to_owned()
+            } else {
+                let word = ru_form(silent, ["раннер", "раннера", "раннеров"]);
+                format!("Вернуть {silent} {word} в сеть")
+            }
+        },
+        cool_cpu: "Остудить процессор",
+        cool_gpu: "Остудить видеокарту",
+        check_line: "Проверить соединение",
+        trim_startup: "Убрать лишнее из автозагрузки",
+        update_programs: |count| {
+            let word = ru_form(count, ["программу", "программы", "программ"]);
+            format!("Обновить {count} {word}")
+        },
+        apply_settings: |count| {
+            let word = ru_form(count, ["настройку", "настройки", "настроек"]);
+            format!("Применить {count} {word} Windows")
+        },
+        temporary_files: "Временные файлы и кэши программ",
+        slow_start: |count| {
+            let word = ru_form(count, ["программа", "программы", "программ"]);
+            let verb = ru_form(count, ["замедляет", "замедляют", "замедляют"]);
+            format!("{count} {word} {verb} запуск")
+        },
+        winget_installs: "Поставит winget",
+        settings_waiting: "Базовые настройки, которые ещё не применены",
+    },
     appearance: Appearance {
         title: "Оформление",
         language: "Язык",
@@ -2635,6 +2812,95 @@ pub static EN: Texts = Texts {
         up_to: |size| format!("up to {size}"),
         scanned: |day| format!("Scanned {day}"),
         scan_hint: "Scan the drive in Disks and cleanup to see what takes it.",
+    },
+    advice: Advice {
+        needs_attention: "Needs attention",
+        problem: "Problem",
+        failure_today: "A failure today",
+        failures_week: |count| {
+            let word = if count == 1 { "failure" } else { "failures" };
+            format!("{count} {word} in 7 days")
+        },
+        disk_low: |letter| format!("Drive {letter} is low on space"),
+        drive_attention: "A drive needs attention",
+        runners_silent: |silent, total| {
+            let runners = if total == 1 { "runner" } else { "runners" };
+            let verb = if silent == 1 { "does" } else { "do" };
+            format!("{silent} of {total} {runners} {verb} not answer")
+        },
+        cpu_hot: "The CPU is hot",
+        gpu_hot: "The graphics card is hot",
+        no_reply: "The internet does not reply",
+        line_loses: |loss| format!("The line loses {loss} of packets"),
+        all_well: "All is well",
+        not_everything: "Not everything answered",
+        first_start: "Vitals is collecting its first readings",
+        rest_works: "Everything else works normally.",
+        all_works: "Everything works normally.",
+        answered_well: "No problems in the sections that answered.",
+        drives_unknown: "The health of the drives is unknown.",
+        cpu_hot_at: |temperature| format!("The CPU is hot: {temperature}."),
+        gpu_hot_at: |temperature| format!("The graphics card is hot: {temperature}."),
+        reads_now: |temperature| format!("It reads {temperature} now."),
+        week_total: |count| format!("Failures in the last 7 days: {count}."),
+        last_failure: |days| {
+            let word = if days == 1 { "day" } else { "days" };
+            format!("The last one was {days} {word} ago.")
+        },
+        free_of: |free, total| format!("{free} free of {total}."),
+        drive_fault: "Windows reports a problem with one of the drives.",
+        github_online: |online, total| format!("GitHub reports {online} of {total} online."),
+        probe_unanswered: "The last check got no answer.",
+        average_reply: |time| format!("The average reply takes {time}."),
+        days_calm: |days| {
+            let word = if days == 1 { "day" } else { "days" };
+            format!("{days} {word} without failures.")
+        },
+        free_on: |free, letter| format!("{free} free on drive {letter}."),
+        gain_about: |size| format!("You can get back about {size}"),
+        gain_up_to: |size| format!("You can get back up to {size}"),
+        see_errors: "See the errors",
+        free_space: "Free up space",
+        open_disks: "Open Disks",
+        open_runners: "Open Runners",
+        open_sensors: "Open Sensors",
+        open_network: "Open Network",
+        open: "Open",
+        choose: "Choose",
+        update: "Update",
+        look: "Look",
+        see_failures: "Look at the recent failures",
+        free_up: |letter| format!("Free up space on drive {letter}"),
+        check_drives: "Check the drives",
+        bring_back: |silent| {
+            if silent == 1 {
+                "Bring the runner back".to_owned()
+            } else {
+                format!("Bring {silent} runners back")
+            }
+        },
+        cool_cpu: "Cool the CPU down",
+        cool_gpu: "Cool the graphics card down",
+        check_line: "Check the connection",
+        trim_startup: "Trim the startup list",
+        update_programs: |count| {
+            let word = if count == 1 { "program" } else { "programs" };
+            format!("Update {count} {word}")
+        },
+        apply_settings: |count| {
+            let word = if count == 1 { "setting" } else { "settings" };
+            format!("Apply {count} Windows {word}")
+        },
+        temporary_files: "Temporary files and program caches",
+        slow_start: |count| {
+            if count == 1 {
+                "1 program slows the start down".to_owned()
+            } else {
+                format!("{count} programs slow the start down")
+            }
+        },
+        winget_installs: "winget installs them",
+        settings_waiting: "Base settings not applied yet",
     },
     appearance: Appearance {
         title: "Appearance",
