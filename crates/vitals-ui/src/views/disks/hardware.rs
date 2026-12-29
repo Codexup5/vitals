@@ -32,6 +32,8 @@ pub struct VolumeRow {
     pub letter: String,
     pub name: String,
     pub used: String,
+    /// The used and the whole size in words
+    pub used_of: String,
     pub free: String,
     pub used_percent: u8,
     pub ring: Ring,
@@ -50,6 +52,8 @@ pub struct DriveRow {
     pub temperature: String,
     pub wear: String,
     pub hours: String,
+    /// The counters Windows reports, in one line, or the sentence that it reports none
+    pub counters: String,
 }
 
 #[allow(
@@ -87,8 +91,31 @@ pub(super) fn volume_row(volume: &Volume, locale: Locale) -> VolumeRow {
             &format::bytes(used, locale),
             &format::bytes(volume.total_bytes, locale),
         ),
+        used_of: (texts.used_of)(
+            &format::bytes(used, locale),
+            &format::bytes(volume.total_bytes, locale),
+        ),
         free: (texts.volume_free)(&format::bytes(volume.free_bytes, locale)),
         used_percent,
+    }
+}
+
+fn counters_line(drive: &PhysicalDisk, locale: Locale) -> String {
+    let texts = &locale.texts().disks;
+    let counters: Vec<String> = [
+        drive.temperature_c.map(texts.temperature),
+        drive.wear_percent.map(texts.worn),
+        drive
+            .power_on_hours
+            .map(|hours| (texts.in_use)(&format::count(hours, locale))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if counters.is_empty() {
+        texts.no_counters.to_owned()
+    } else {
+        counters.join(", ")
     }
 }
 
@@ -121,6 +148,7 @@ pub(super) fn drive_row(index: usize, drive: &PhysicalDisk, locale: Locale) -> D
             || missing.to_owned(),
             |value| (texts.hours_value)(&format::count(value, locale)),
         ),
+        counters: counters_line(drive, locale),
     }
 }
 
@@ -136,5 +164,70 @@ mod tests {
         assert!(close(ring_of(100).arc, 263.894));
         assert!(close(ring_of(50).circumference, 263.894));
         assert!(close(ring_of(200).arc, 263.894));
+    }
+
+    const GIB: u64 = 1024 * 1024 * 1024;
+
+    fn drive(temperature: Option<u32>, wear: Option<u32>, hours: Option<u64>) -> PhysicalDisk {
+        PhysicalDisk {
+            name: "Disk".to_owned(),
+            media: "SSD".to_owned(),
+            size_bytes: 500 * GIB,
+            health: DiskHealth::Healthy,
+            temperature_c: temperature,
+            wear_percent: wear,
+            power_on_hours: hours,
+        }
+    }
+
+    fn counters(drive: &PhysicalDisk, locale: Locale) -> String {
+        drive_row(0, drive, locale).counters
+    }
+
+    #[test]
+    fn the_counters_of_a_drive_stand_in_one_line() {
+        let all = drive(Some(41), Some(3), Some(12_345));
+        assert_eq!(
+            counters(&all, Locale::En),
+            "41 °C, 3 % worn, 12,345 h in use"
+        );
+        let hours = format::count(12_345, Locale::Ru);
+        assert_eq!(
+            counters(&all, Locale::Ru),
+            format!("41 °C, износ 3 %, в работе {hours} ч")
+        );
+        assert_eq!(drive_row(0, &all, Locale::En).health, "healthy");
+    }
+
+    #[test]
+    fn a_counter_windows_does_not_report_is_left_out() {
+        let no_wear = drive(Some(41), None, Some(7));
+        assert_eq!(counters(&no_wear, Locale::En), "41 °C, 7 h in use");
+        let none = drive(None, None, None);
+        assert_eq!(
+            counters(&none, Locale::En),
+            "Windows reports no counters for this drive."
+        );
+    }
+
+    #[test]
+    fn a_volume_says_how_much_of_it_is_used() {
+        let row = |total_bytes, free_bytes| {
+            let volume = Volume {
+                letter: "C".to_owned(),
+                label: String::new(),
+                total_bytes,
+                free_bytes,
+            };
+            let row = volume_row(&volume, Locale::En);
+            (row.used_of, row.used_percent)
+        };
+        let said = |words: &str, percent| (words.to_owned(), percent);
+        assert_eq!(row(500 * GIB, 0), said("500.0 GB of 500.0 GB used", 100));
+        assert_eq!(
+            row(500 * GIB, 500 * GIB),
+            said("0.0 MB of 500.0 GB used", 0)
+        );
+        assert_eq!(row(0, 0), said("0.0 MB of 0.0 MB used", 0));
     }
 }

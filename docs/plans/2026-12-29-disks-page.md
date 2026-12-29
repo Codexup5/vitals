@@ -144,7 +144,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked disks::map`
   - Commit: `test(ui): group the scanned folders for the map`
-- [ ] **10 The list rows and the drive lines as data, with tests** (D5, D10, D12)
+- [x] **10 The list rows and the drive lines as data, with tests** (D5, D10, D12)
   - Files: `crates/vitals-ui/src/views/disks/lists.rs` — beside the old rows: CleanupLists { safe, review } and cleanup_lists(candidates, locale); a row has id, title, size ("up to" for an upper bound, "unknown" for an unread item that needs admin), note, path, can_tick, and its path as a second line when the kind stands twice in the list; the review list has its sum with "up to"; ticked_label(n, m, locale). Cases with the items of D4: safe rows b, a, c, e in this order, d absent; review rows g, f, sum "up to 24.0 GB", g without a tick; "3 of 4 ticked" and "all ticked"; two NextCache items show their paths;
     `crates/vitals-ui/src/views/disks/hardware.rs` — DriveRow gets one line of counters that leaves out what Windows does not report, and a sentence when it reports none; VolumeRow says "x of y used". Cases: all three counters, wear missing, none; a full, an empty and a zero-sized volume;
     `crates/vitals-ui/src/texts.rs` — the list and foot texts of D12, RU and EN; the words of the drive health in lower case
