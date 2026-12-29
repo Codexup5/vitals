@@ -1,0 +1,189 @@
+// The folder map of the Disks page: a tile for each group, a soft ground and a corner square for what to do with it, so
+// that nothing competes with the verdict
+
+.disks-map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-4);
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  h2 {
+    font-size: var(--font-size-heading);
+    line-height: var(--line-height-heading);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  [data-fate='safe'] {
+    --tone: var(--color-ok);
+    --ground: var(--color-ok-soft);
+  }
+
+  [data-fate='check'] {
+    --tone: var(--color-warn);
+    --ground: var(--color-warn-soft);
+  }
+
+  [data-fate='keep'] {
+    --tone: var(--color-border-control);
+    --ground: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
+  }
+
+  .tag {
+    background: var(--ground);
+    color: var(--tone);
+
+    // the edge colour is too faint for words
+    &[data-fate='keep'] {
+      color: var(--color-text);
+    }
+  }
+}
+
+.disks-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+
+  li {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+  }
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--tone);
+  }
+}
+
+// The tiles fill the height the column leaves them
+.disks-tiles {
+  position: relative;
+  flex: 1 0 300px;
+  min-height: 300px;
+}
+
+// A tile is a button placed by the share of its group: the hover and the pressed looks of a button are set over
+.disks-tile {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid var(--color-surface);
+  text-align: left;
+  container: tile / size;
+
+  &,
+  &:hover:not(:disabled),
+  &[aria-pressed='true'] {
+    background: var(--ground);
+    color: var(--color-text);
+    font-weight: inherit;
+  }
+
+  &:hover {
+    filter: brightness(1.12);
+  }
+
+  &[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--color-text);
+  }
+
+  &::after {
+    position: absolute;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--tone);
+    content: '';
+  }
+
+  span {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2) var(--space-3);
+    overflow: hidden;
+    line-height: 1.3;
+  }
+
+  b {
+    font-weight: var(--font-weight-semibold);
+    overflow-wrap: break-word;
+  }
+
+  i {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-style: normal;
+    white-space: nowrap;
+  }
+}
+
+@container tile (width < 84px) or (height < 48px) {
+  .disks-tile span {
+    padding: var(--space-1);
+    font-size: var(--font-size-label);
+
+    i {
+      font-size: var(--font-size-label);
+    }
+  }
+}
+
+// What is said of the pressed group, with its biggest folders
+.disks-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-inner);
+  background: color-mix(in srgb, var(--color-text) 5%, var(--color-surface));
+
+  .disks-line {
+    justify-content: flex-start;
+  }
+
+  h3 {
+    margin-top: var(--space-1);
+    font-size: var(--font-size-small);
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    min-height: var(--size-row);
+  }
+
+  .disks-folder {
+    flex: 1 1 160px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  // the button lies on the ground of the block: only its edge tells it apart
+  button {
+    border: 1px solid var(--color-border-control);
+  }
+}

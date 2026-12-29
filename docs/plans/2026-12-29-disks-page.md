@@ -164,7 +164,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Risk: critical — this step wires the button that ends in a deletion; the way over preview, dialog and plan id stays the only one
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p vitals-ui --locked icons`, `cargo test -p xtask --locked`
   - Commit: `feat(ui): open the disks page with what can be freed`
-- [ ] **12 The map, the volumes, the drives and the layout** (D3, D7, D10, D11)
+- [x] **12 The map, the volumes, the drives and the layout** (D3, D7, D10, D11)
   - Files: `crates/vitals-ui/src/ui/disks.rs` — the two columns and the foot, the block of a page that was never scanned, still blocks while loading, the chosen group as a signal; the old map with its textures and the old hardware sections leave;
     `crates/vitals-ui/src/ui/disks/map.rs` — create: the three keys, the tiles as buttons with aria-pressed and a full label, placed with style: properties (D7), the block about the chosen group with its folders and "Open in Explorer";
     `crates/vitals-ui/src/ui/disks/hardware.rs` — create: a bar per volume, two lines per drive with the pill, and for an empty answer a sentence with "Retry" that reads the overview again;
