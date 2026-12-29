@@ -11,7 +11,9 @@ pub mod cleanup;
 pub mod hardware;
 pub mod lists;
 pub mod squarify;
+pub mod ticks;
 pub mod treemap;
+pub mod verdict;
 
 pub use hardware::{DriveRow, RING_CIRCUMFERENCE, RING_RADIUS, Ring, VolumeRow, ring_of};
 use hardware::{drive_row, volume_row};
@@ -47,6 +49,20 @@ impl Tone {
             Self::Warn => "warn",
             Self::Danger => "danger",
         }
+    }
+}
+
+/// The last answer the page has, and what became of the read after it
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Shown {
+    pub overview: Option<DisksOverview>,
+    pub error: Option<IpcError>,
+}
+
+impl Shown {
+    /// An answer replaces the overview; a failed read keeps the last one under its error.
+    pub fn take(&mut self, answer: Result<DisksOverview, IpcError>) {
+        let _ = (&mut self.overview, &mut self.error, answer);
     }
 }
 
@@ -192,6 +208,48 @@ mod tests {
     use vitals_ipc::{Candidate, CandidateKind, ScanResult, Volume};
 
     use super::*;
+    use crate::ipc::IpcErrorKind;
+
+    fn answered(free_bytes: u64) -> DisksOverview {
+        DisksOverview {
+            volumes: vec![Volume {
+                letter: "C".to_owned(),
+                label: String::new(),
+                total_bytes: 1000,
+                free_bytes,
+            }],
+            physical_disks: vec![],
+            scan: None,
+        }
+    }
+
+    fn failed() -> IpcError {
+        IpcError {
+            kind: IpcErrorKind::Timeout,
+            message: "disks_overview".to_owned(),
+        }
+    }
+
+    #[test]
+    fn an_answer_replaces_the_overview_and_clears_the_error() {
+        let mut shown = Shown::default();
+        shown.take(Err(failed()));
+        assert_eq!(shown.overview, None);
+        assert_eq!(shown.error, Some(failed()));
+        shown.take(Ok(answered(1)));
+        shown.take(Ok(answered(2)));
+        assert_eq!(shown.overview, Some(answered(2)));
+        assert_eq!(shown.error, None);
+    }
+
+    #[test]
+    fn an_error_keeps_the_last_overview() {
+        let mut shown = Shown::default();
+        shown.take(Ok(answered(1)));
+        shown.take(Err(failed()));
+        assert_eq!(shown.overview, Some(answered(1)));
+        assert_eq!(shown.error, Some(failed()));
+    }
 
     pub(super) fn candidate(path: &str, group: Group, bytes: u64) -> Candidate {
         Candidate::new(

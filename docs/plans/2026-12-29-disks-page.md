@@ -114,7 +114,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked disks`
   - Commit: `refactor(ui): move the cleanup component under the disks page`
-- [ ] **7 The cases of the ticks, the sums, the verdict and the dialog** (D4, D5, D6, D12)
+- [x] **7 The cases of the ticks, the sums, the verdict and the dialog** (D4, D5, D6, D12)
   - Files: `crates/vitals-ui/src/views/disks/ticks.rs` — create: Ticks with is_ticked, set, tick_safe, untick, ids (each takes the scan or its finished_at), and Sum { count, bytes, is_upper_bound, on_system, system_is_upper_bound, has_own_files } with sum_of_ticks; the cases T1 to T9 of D4;
     `crates/vitals-ui/src/views/disks/verdict.rs` — create: Deed { Scan, Clean, TickSafe }, DisksVerdict (mood, headline, warning, sentence, counter, report lines, alert, button with its label, deed and busy flag, panel), Panel (label, caption, the three counts of squares, the two readings with digits, unit and "up to"), and verdict_of over one input struct (overview, scan status, ticks, stage, starting flag); the cases V1 to V13 of D5;
     `crates/vitals-ui/src/views/disks/cleanup.rs` — beside the old items: Question (plan id, ids, rows, total, notes, empty flag) with question_of(preview, candidates, locale), Outcome { freed, lines } with outcome_of(report, locale), and CleanupStage { Idle, Preparing, Asking(Question), Running, Done(Outcome), PreviewFailed, RunFailed }; the cases of D6;
