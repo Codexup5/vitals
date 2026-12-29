@@ -1,7 +1,7 @@
 //! What the disks screen shows, computed from the answers of the core: a module for each block, the answer the page
 //! holds and the time of the last scan.
 
-use vitals_ipc::{DisksOverview, ScanStatus};
+use vitals_ipc::DisksOverview;
 
 use crate::format;
 use crate::i18n::Locale;
@@ -57,18 +57,9 @@ impl Shown {
     }
 }
 
-pub fn scan_label(
-    overview: Option<&DisksOverview>,
-    status: Option<&ScanStatus>,
-    locale: Locale,
-) -> String {
+/// When the last scan finished, or that there was none
+pub fn scan_label(overview: Option<&DisksOverview>, locale: Locale) -> String {
     let texts = &locale.texts().disks;
-    if let Some(status) = status.filter(|status| status.is_running) {
-        return (texts.scan_running)(
-            &format::count(status.files, locale),
-            &format::bytes(status.bytes, locale),
-        );
-    }
     let Some(scan) = overview.and_then(|overview| overview.scan.as_ref()) else {
         return texts.scan_never.to_owned();
     };

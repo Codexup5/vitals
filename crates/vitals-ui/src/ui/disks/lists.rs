@@ -10,7 +10,7 @@ use super::super::widgets::Tag;
 use crate::i18n::Locale;
 use crate::texts::DisksPage;
 use crate::views::disks::Tone;
-use crate::views::disks::lists::{CleanupLists, CleanupRow, ticked_label};
+use crate::views::disks::lists::{CleanupLists, CleanupRow, ticked_count, ticked_label};
 
 /// What a row reads and whom it tells
 #[derive(Clone, Copy)]
@@ -39,7 +39,7 @@ pub fn Lists(
                 lists
                     .get()
                     .map(|lists| {
-                        if lists.safe.is_empty() && lists.review.rows.is_empty() {
+                        if lists.is_empty() {
                             view! { <BareList title=texts.lists_title text=texts.lists_empty /> }
                                 .into_any()
                         } else {
@@ -83,9 +83,7 @@ fn BothLists(
     let CleanupLists { safe, review } = lists;
     let safe_ids: Vec<String> = safe.iter().map(|row| row.id.clone()).collect();
     let summary = Signal::derive(move || {
-        let ticked = wiring
-            .ticked
-            .with(|ticked| safe_ids.iter().filter(|id| ticked.contains(id)).count());
+        let ticked = wiring.ticked.with(|ticked| ticked_count(&safe_ids, ticked));
         ticked_label(ticked, safe_ids.len(), locale)
     });
     let review_sum = review.sum;

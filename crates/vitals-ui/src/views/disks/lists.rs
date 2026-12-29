@@ -13,6 +13,11 @@ pub(super) fn is_shown(candidate: &Candidate) -> bool {
     candidate.bytes >= WORTH_SHOWING || candidate.needs_admin
 }
 
+/// Only admin rights can read its size, and they were not given yet.
+pub(super) fn is_size_unread(candidate: &Candidate) -> bool {
+    candidate.needs_admin && candidate.bytes == 0
+}
+
 /// The rows of a group, biggest first
 fn shown_of(candidates: &[Candidate], group: Group) -> Vec<&Candidate> {
     let mut shown: Vec<&Candidate> = candidates
@@ -50,6 +55,13 @@ pub struct CleanupLists {
     pub review: ReviewList,
 }
 
+impl CleanupLists {
+    /// Neither list has a row
+    pub fn is_empty(&self) -> bool {
+        self.safe.is_empty() && self.review.rows.is_empty()
+    }
+}
+
 fn cleanup_row(candidate: &Candidate, is_twice: bool, locale: Locale) -> CleanupRow {
     let texts = &locale.texts().disks;
     let (title, note) = locale.texts().disk.candidate(candidate.kind);
@@ -61,7 +73,7 @@ fn cleanup_row(candidate: &Candidate, is_twice: bool, locale: Locale) -> Cleanup
     CleanupRow {
         id: candidate.id.clone(),
         title,
-        size: if candidate.needs_admin && candidate.bytes == 0 {
+        size: if is_size_unread(candidate) {
             texts.size_unknown.to_owned()
         } else if candidate.is_upper_bound {
             (texts.up_to)(&size)
@@ -105,6 +117,11 @@ pub fn cleanup_lists(candidates: &[Candidate], locale: Locale) -> CleanupLists {
     }
 }
 
+/// How many of the rows of the safe list are among the ticked ids
+pub fn ticked_count(safe_ids: &[String], ticked: &[String]) -> usize {
+    safe_ids.iter().filter(|id| ticked.contains(id)).count()
+}
+
 /// How many items of the safe list are ticked, in words
 pub fn ticked_label(ticked: usize, of: usize, locale: Locale) -> String {
     let texts = &locale.texts().disks;
@@ -119,7 +136,7 @@ pub fn ticked_label(ticked: usize, of: usize, locale: Locale) -> String {
 mod tests {
     use super::*;
     use crate::views::disks::tests::candidate;
-    use crate::views::disks::ticks::tests::{GIB, a, b, c, e, f, g, items};
+    use crate::views::disks::ticks::tests::{GIB, a, b, c, d, e, f, g, items};
 
     fn ids(rows: &[CleanupRow]) -> Vec<String> {
         rows.iter().map(|row| row.id.clone()).collect()
@@ -192,6 +209,21 @@ mod tests {
                 Some(r"E:\site\.next\cache")
             ]
         );
+    }
+
+    #[test]
+    fn the_lists_are_empty_only_without_a_row_in_either() {
+        assert!(cleanup_lists(&[], Locale::En).is_empty());
+        assert!(cleanup_lists(&[d()], Locale::En).is_empty());
+        assert!(!cleanup_lists(&[a()], Locale::En).is_empty());
+        assert!(!cleanup_lists(&[f()], Locale::En).is_empty());
+    }
+
+    #[test]
+    fn only_the_ticked_rows_of_the_safe_list_are_counted() {
+        let safe = [a().id, b().id, c().id];
+        assert_eq!(ticked_count(&safe, &[]), 0);
+        assert_eq!(ticked_count(&safe, &[c().id, a().id, f().id]), 2);
     }
 
     #[test]

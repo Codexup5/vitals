@@ -185,7 +185,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`
   - Commit: `refactor(ui): delete the old disks counters, rings and treemap`
-- [ ] **14 Move what decides out of the components** (D1, D4, D5)
+- [x] **14 Move what decides out of the components** (D1, D4, D5)
   - Files: `crates/vitals-ui/src/views/disks/lists.rs` — is_empty of CleanupLists and the count of the ticked safe rows beside ticked_label, each with a test;
     `crates/vitals-ui/src/views/disks/cleanup.rs` — is_busy of CleanupStage (Preparing, Asking, Running), with a test over every stage;
     `crates/vitals-ui/src/views/disks/verdict.rs` — the three path strings of the squares as part of the panel, with a test of 0, 25 and 100 squares. A shown safe item whose size is unread and that is not ticked, with nothing else ticked or to tick, gives the headline and the hint of "nothing ticked" with the button "Scan again", never "Nothing to clean". Two cases: that state; and no green squares and no "After cleanup" while scanning, after a finished run and after a failed run, though items are still ticked;

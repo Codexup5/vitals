@@ -1,11 +1,13 @@
 //! The verdict of the Disks page as data: the words, the one button, and the panel with drive C as a hundred squares
 //! before and after the cleanup of what is ticked.
 
+use std::fmt::Write as _;
+
 use vitals_ipc::{DisksOverview, Group, ScanResult, ScanStatus, Volume};
 
 use super::cleanup::{CleanupStage, Outcome};
 use super::hardware::volume_row;
-use super::lists::is_shown;
+use super::lists::{is_shown, is_size_unread};
 use super::ticks::{SYSTEM_DRIVE, Sum, Ticks, is_safe_default, sum_of_ticks};
 use crate::format::{self, Figure};
 use crate::i18n::Locale;
@@ -36,6 +38,14 @@ pub struct Reading {
     pub figure: Figure,
 }
 
+/// The squares of the panel as they are drawn: one path for each of the three kinds
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SquarePaths {
+    pub used: String,
+    pub freed: String,
+    pub free: String,
+}
+
 /// Drive C as a hundred squares, a percent each, in the order used, freed, free
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Panel {
@@ -46,6 +56,7 @@ pub struct Panel {
     /// The squares the cleanup would free
     pub green: u8,
     pub empty: u8,
+    pub paths: SquarePaths,
     pub now: Reading,
     /// Absent when nothing ticked lies on the drive
     pub after: Option<Reading>,
@@ -217,12 +228,22 @@ fn resting(scan: Option<&ScanResult>, ticks: &Ticks, sum: &Sum, locale: Locale) 
     let is_unticked = scan.candidates.iter().any(|candidate| {
         is_safe_default(candidate) && !ticks.is_ticked(scan.finished_at, candidate)
     });
-    if is_unticked {
+    // with nothing ticked, a safe item of unread size may still hold something
+    let is_unread = scan
+        .candidates
+        .iter()
+        .any(|candidate| candidate.group == Group::Safe && is_size_unread(candidate));
+    if is_unticked || is_unread {
+        let pressed = if is_unticked {
+            button(texts.tick_safe, Deed::TickSafe)
+        } else {
+            button(texts.scan_again, Deed::Scan)
+        };
         return words(
             Mood::Neutral,
             texts.none_ticked,
             texts.none_ticked_hint,
-            button(texts.tick_safe, Deed::TickSafe),
+            pressed,
         );
     }
     let has_to_check = scan
@@ -291,12 +312,31 @@ fn panel_of(volumes: &[Volume], sum: &Sum, locale: Locale) -> Option<Panel> {
         lit: used - green,
         green,
         empty: 100 - used,
+        paths: SquarePaths {
+            used: squares_path(0, used - green),
+            freed: squares_path(used - green, green),
+            free: squares_path(used, 100 - used),
+        },
         now: Reading {
             label: texts.free_on_c,
             up_to: None,
             figure: format::size_figure(volume.free_bytes, locale),
         },
         after,
+    })
+}
+
+/// The squares from `from` on as one path, 25 in a row: a square of 10 with corners of 2, 2 apart from the next one.
+fn squares_path(from: u8, count: u8) -> String {
+    (from..from.saturating_add(count)).fold(String::new(), |mut path, index| {
+        // writing into a String cannot fail
+        let _ = write!(
+            path,
+            "M{} {}h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z",
+            u32::from(index % 25) * 12 + 2,
+            u32::from(index / 25) * 12,
+        );
+        path
     })
 }
 
@@ -455,6 +495,11 @@ mod tests {
                     lit: 78,
                     green: 2,
                     empty: 20,
+                    paths: SquarePaths {
+                        used: squares_path(0, 78),
+                        freed: squares_path(78, 2),
+                        free: squares_path(80, 20),
+                    },
                     now: Reading {
                         label: texts().free_on_c,
                         up_to: None,
@@ -621,6 +666,44 @@ mod tests {
             u32::from(panel.lit) + u32::from(panel.green) + u32::from(panel.empty),
             100
         );
+    }
+
+    #[test]
+    fn an_unticked_item_of_unread_size_is_not_nothing_to_clean() {
+        let verdict = Page::new(vec![e()]).verdict();
+        assert_eq!(verdict.mood, Mood::Neutral);
+        assert_eq!(verdict.headline, texts().none_ticked);
+        assert_eq!(verdict.sentence, texts().none_ticked_hint);
+        assert_eq!(verdict.button, Some(button(texts().scan_again, Deed::Scan)));
+    }
+
+    #[test]
+    fn what_is_over_or_under_way_promises_nothing_for_the_ticks() {
+        let mut scanning = Page::new(items());
+        scanning.status = Some(running_scan());
+        let finished = Page::new(items()).at(done(GIB));
+        let failed = Page::new(items()).at(CleanupStage::RunFailed);
+        for page in [scanning, finished, failed] {
+            assert_eq!(page.ticks.ids(page.overview.scan.as_ref()).len(), 3);
+            let panel = page.verdict().panel.unwrap();
+            assert_eq!(panel.after, None);
+            assert_eq!(squares(&panel), (80, 0, 20));
+            assert_eq!(panel.paths.freed, "");
+        }
+    }
+
+    #[test]
+    fn the_squares_stand_25_in_a_row() {
+        let square = "h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z";
+        assert_eq!(squares_path(0, 0), "");
+        let row = squares_path(0, 25);
+        assert_eq!(row.matches('M').count(), 25);
+        assert!(row.starts_with(&format!("M2 0{square}M14 0h")));
+        assert!(row.ends_with(&format!("M290 0{square}")));
+        let all = squares_path(0, 100);
+        assert_eq!(all.matches('M').count(), 100);
+        assert!(all.starts_with(&row));
+        assert!(all.ends_with(&format!("M290 36{square}")));
     }
 
     #[test]

@@ -365,6 +365,22 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn a_bound_on_another_drive_leaves_what_the_system_drive_frees_exact() {
+        let scan = scan(SCAN, vec![a(), upper(c())]);
+        assert_eq!(
+            sum_of_ticks(&Ticks::default(), Some(&scan)),
+            Sum {
+                count: 2,
+                bytes: 5 * GIB,
+                is_upper_bound: true,
+                on_system: 3 * GIB,
+                system_is_upper_bound: false,
+                has_own_files: false,
+            }
+        );
+    }
+
+    #[test]
     fn a_path_in_lower_case_is_on_the_system_drive_and_so_is_no_path() {
         let lower = item(Group::Safe, CandidateKind::ShaderCache, r"c:\cache", GIB);
         let pathless = Candidate::new(Group::Safe, CandidateKind::DockerDangling, None, 2 * GIB);

@@ -163,6 +163,13 @@ pub enum CleanupStage {
     RunFailed,
 }
 
+impl CleanupStage {
+    /// The list is being made, the dialog asks or the files are going
+    pub const fn is_busy(&self) -> bool {
+        matches!(self, Self::Preparing | Self::Asking(_) | Self::Running)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -285,6 +292,22 @@ mod tests {
         let admin = asked(vec![previewed(&e(), CleanupHow::Files, 0, 0)], &[e()]);
         assert!(admin.is_empty);
         assert_eq!(admin.notes, [texts.preview_admin]);
+    }
+
+    #[test]
+    fn the_page_is_busy_from_the_preview_to_the_end_of_the_run() {
+        let stages = [
+            (CleanupStage::Idle, false),
+            (CleanupStage::Preparing, true),
+            (CleanupStage::Asking(Question::default()), true),
+            (CleanupStage::Running, true),
+            (CleanupStage::Done(Outcome::default()), false),
+            (CleanupStage::PreviewFailed, false),
+            (CleanupStage::RunFailed, false),
+        ];
+        for (stage, is_busy) in stages {
+            assert_eq!(stage.is_busy(), is_busy, "{stage:?}");
+        }
     }
 
     fn finished() -> CleanupReport {

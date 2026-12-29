@@ -1,11 +1,9 @@
 //! The verdict of the Disks page: the words with their one button, and the dark panel with drive C as a hundred
 //! squares and the two big readings.
 
-use std::fmt::Write as _;
-
 use leptos::prelude::*;
 
-use crate::views::disks::verdict::{Deed, DisksVerdict, Reading};
+use crate::views::disks::verdict::{Deed, DisksVerdict, Reading, SquarePaths};
 
 /// The block keeps its elements while its words change: the live regions announce, and the button keeps the focus
 #[component]
@@ -109,7 +107,7 @@ fn Screen(verdict: Memo<Option<DisksVerdict>>) -> impl IntoView {
         panel.with(|panel| {
             panel
                 .as_ref()
-                .map(|panel| (panel.label.clone(), panel.lit, panel.green, panel.empty))
+                .map(|panel| (panel.label.clone(), panel.paths.clone()))
         })
     });
     let caption = Memo::new(move |_| panel.with(|panel| panel.as_ref().map(|panel| panel.caption)));
@@ -124,7 +122,7 @@ fn Screen(verdict: Memo<Option<DisksVerdict>>) -> impl IntoView {
                 {move || {
                     squares
                         .get()
-                        .map(|(label, lit, green, empty)| view! { <Squares label lit green empty /> })
+                        .map(|(label, paths)| view! { <Squares label paths /> })
                 }}
                 <p class="disks-caption">{move || caption.get()}</p>
                 <div class="disks-readings" aria-live="polite" aria-atomic="true">
@@ -136,27 +134,14 @@ fn Screen(verdict: Memo<Option<DisksVerdict>>) -> impl IntoView {
     }
 }
 
-/// A square is a percent of the drive: 25 in a row, one path for each of the three kinds
+/// A square is a percent of the drive; the paths come from the view model
 #[component]
-fn Squares(label: String, lit: u8, green: u8, empty: u8) -> impl IntoView {
-    // a square of 10 with corners of 2, 2 apart from the next one
-    let path = |from: u8, count: u8| -> String {
-        (from..from.saturating_add(count)).fold(String::new(), |mut path, index| {
-            // writing into a String cannot fail
-            let _ = write!(
-                path,
-                "M{} {}h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z",
-                u32::from(index % 25) * 12 + 2,
-                u32::from(index / 25) * 12,
-            );
-            path
-        })
-    };
+fn Squares(label: String, paths: SquarePaths) -> impl IntoView {
     view! {
         <svg class="disks-squares" viewBox="0 0 298 46" role="img" aria-label=label>
-            <path data-share="used" d=path(0, lit) />
-            <path data-share="freed" d=path(lit, green) />
-            <path data-share="free" d=path(lit.saturating_add(green), empty) />
+            <path data-share="used" d=paths.used />
+            <path data-share="freed" d=paths.freed />
+            <path data-share="free" d=paths.free />
         </svg>
     }
 }

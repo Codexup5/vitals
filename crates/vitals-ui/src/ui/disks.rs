@@ -231,15 +231,7 @@ pub fn DisksPage() -> impl IntoView {
         Memo::new(move |_| shown.with(|shown| ticks.with(|ticks| ticks.ids(scan_of(shown)))));
     let verdict = watch_verdict(shown, status, is_starting, ticks, stage, locale);
     // A scan, a preview, the dialog or a cleanup is on: the ticks and the scan wait
-    let locked = Signal::derive(move || {
-        scan_busy.get()
-            || stage.with(|stage| {
-                matches!(
-                    stage,
-                    CleanupStage::Preparing | CleanupStage::Asking(_) | CleanupStage::Running
-                )
-            })
-    });
+    let locked = Signal::derive(move || scan_busy.get() || stage.with(CleanupStage::is_busy));
 
     // A new scan ends what was said of the last run, and so does a tick
     let scan = move || {
@@ -320,15 +312,10 @@ fn Heading(
 ) -> impl IntoView {
     let scanned = Memo::new(move |_| {
         let locale = locale.get();
-        shown
-            .with(|shown| scan_of(shown).map(|_| scan_label(shown.overview.as_ref(), None, locale)))
+        shown.with(|shown| scan_of(shown).map(|_| scan_label(shown.overview.as_ref(), locale)))
     });
     let has_items = Memo::new(move |_| {
-        lists.with(|lists| {
-            lists
-                .as_ref()
-                .is_some_and(|lists| !lists.safe.is_empty() || !lists.review.rows.is_empty())
-        })
+        lists.with(|lists| lists.as_ref().is_some_and(|lists| !lists.is_empty()))
     });
     view! {
         <header class="disks-head">
