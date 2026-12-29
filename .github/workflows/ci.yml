@@ -37,6 +37,18 @@ jobs:
       - run: cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings
       - run: cargo test --workspace --locked
 
+  # its own job: a new advisory is told apart from a failing test; unmaintained crates only warn
+  audit:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo audit --version || cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit
+
   commits:
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
