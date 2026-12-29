@@ -4,8 +4,8 @@ The work runs on `docs/disks-round`, so the PR carries the design round too (no 
 Acceptance criterion holds. Each step is its own commit, and its step gates are green after it, except step 7, whose tests
 stay red until step 8; `kit-verify` runs once at the end of the run. The file is deleted after the merge.
 
-Step 2 is a session step near the start (a canon edit) and step 14 a session step at the end, before the PR. Steps 1 and
-3–13 are the run.
+Step 2 is a session step near the start (a canon edit) and step 15 a session step at the end, before the PR. Steps 1 and
+3–14 are the run.
 
 The design is `fused` ("Вердикт с экраном") of the round `disks`: `docs/design/rounds/disks/designs.mjs` (markup, texts,
 states), `docs/design/rounds/disks/cards.mjs` (the verdict, `told()`), `docs/design/rounds/disks/sheet.mjs` (`.d-fused`,
@@ -15,10 +15,10 @@ height 300, volumes as bars, drives as two lines. Its older pictures show dotted
 
 ## Acceptance
 
-- The page `/disks` stands in this order: the heading with the time of the scan and "Scan again", the verdict at full width (words and one button on the left, the dark panel with 100 squares and the big dotted digits on the right), then two columns 1 : 1.1 with "Safe to delete" above "Check one by one" on the left and the folder map on the right, then the volumes as bars beside the drives as two lines. Oracle: design — design `fused` of the round `disks`, route `/disks`: open the page with a scan result, read it top to bottom, open and close one row, press three map tiles; walked in the running Tauri window over CDP (step 14), not in a browser, because without the core the route shows only its error state
-- The verdict has its states: never scanned, scanning, items ticked, own files ticked, nothing ticked, nothing to clean, preparing the list, cleaning, freed, nothing deleted, cleanup failed. Each has the words of D12 and at most one button. Oracle: design — `told()` of `docs/design/rounds/disks/cards.mjs`, route `/disks`: walk the states in the order of step 14; in the Tauri window, not in a browser
-- Loading shows still blocks in the shape of the page; a failed first answer shows the banner with a retry; a failed refresh keeps the last answer under the banner; no volume or no drive data shows a sentence and "Retry" in its own block and the rest of the page works. Oracle: design — the states `loading` and `failed` of `docs/design/rounds/disks/designs.mjs`, route `/disks`: step 14, in the Tauri window, not in a browser
-- Under a window width of 1080 px the page is one column in the order verdict, safe, check, map, volumes, drives; at 720x520 nothing is cut and nothing scrolls sideways, in both themes and both languages. Oracle: design — the phone sheet of design `fused`, route `/disks`: step 14, in the Tauri window, not in a browser
+- The page `/disks` stands in this order: the heading with the time of the scan and "Scan again", the verdict at full width (words and one button on the left, the dark panel with 100 squares and the big dotted digits on the right), then two columns 1 : 1.1 with "Safe to delete" above "Check one by one" on the left and the folder map on the right, then the volumes as bars beside the drives as two lines. Oracle: design — design `fused` of the round `disks`, route `/disks`: open the page with a scan result, read it top to bottom, open and close one row, press three map tiles; walked in the running Tauri window over CDP (step 15), not in a browser, because without the core the route shows only its error state
+- The verdict has its states: never scanned, scanning, items ticked, own files ticked, nothing ticked, nothing to clean, preparing the list, cleaning, freed, nothing deleted, cleanup failed. Each has the words of D12 and at most one button. Oracle: design — `told()` of `docs/design/rounds/disks/cards.mjs`, route `/disks`: walk the states in the order of step 15; in the Tauri window, not in a browser
+- Loading shows still blocks in the shape of the page; a failed first answer shows the banner with a retry; a failed refresh keeps the last answer under the banner; no volume or no drive data shows a sentence and "Retry" in its own block and the rest of the page works. Oracle: design — the states `loading` and `failed` of `docs/design/rounds/disks/designs.mjs`, route `/disks`: step 15, in the Tauri window, not in a browser
+- Under a window width of 1080 px the page is one column in the order verdict, safe, check, map, volumes, drives; at 720x520 nothing is cut and nothing scrolls sideways, in both themes and both languages. Oracle: design — the phone sheet of design `fused`, route `/disks`: step 15, in the Tauri window, not in a browser
 - As soon as a scan result is there, every shown safe item with a size above zero is ticked; nothing of the check group is; an item to do by hand has no tick at all; an item that the page does not show is never ticked. Oracle: spec — the owner's decision of 2026-12-29 (D4), expected values in the table of D4
 - A tick the user changed survives a refresh of the page data for the same scan; a new scan result starts from the safe ticks again; the items of a finished cleanup stay unticked until the next scan. Oracle: spec — the rule of D4, cases T4 to T7
 - For drive C of 500 GiB with 100 free and the items of D4, the default ticks give "Up to 10.0 GB can be freed", 80 squares in use of which 2 turn green, "Free on C" 100.0 and "After cleanup" up to 108.0. Oracle: formula — the table of D5: after = min(total, free + ticked bytes on the system drive); green = 0 when that sum is 0, else max(1, round(sum / total x 100))
@@ -176,7 +176,8 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Commit: `feat(ui): show the folders as groups with a word for each`
 - [ ] **13 Delete what the old page left** (D10)
   - Files: `crates/vitals-ui/src/views/disks.rs` — Kpi, DisksView, disks_view, the links in scan_label and their tests; scan_label stays with the time of the scan;
-    `crates/vitals-ui/src/views/disks/` — treemap.rs (its is_inside and the test of a common prefix move to map.rs), the rings, the old recommendation rows, sum_of when unused, safe_ids, selection, PreviewView, preview_view and their tests; the new tests cover the same rules;
+    `crates/vitals-ui/src/ui/disks/hardware.rs` — reads the volumes and the drives from the new function of the view model in place of disks_view; an empty overview gives two empty lists, as now;
+    `crates/vitals-ui/src/views/disks/` — treemap.rs (its is_inside and the test of a common prefix move to map.rs), one public function in hardware.rs from the overview to the volume rows and the drive rows, the rings, the old recommendation rows, sum_of when unused, safe_ids, selection, PreviewView, preview_view and their tests; the new tests cover the same rules;
     `crates/vitals-ui/src/texts.rs` — every field of DisksPage that nothing reads, and categories with category() of Disk, in the struct, RU and EN; search each name in `crates/` first, since other pages have fields of the same name;
     `crates/vitals-ui/tokens/` — the eight category-… colours, on-category and the size ring, after a search shows no other user; size.tile-min stays, Network and Sensors use it;
     `crates/vitals-ui/styles/_tokens.scss` — rebuilt by the xtask command for tokens;
@@ -184,7 +185,19 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`
   - Commit: `refactor(ui): delete the old disks counters, rings and treemap`
-- [ ] **14 Walk the page in the running panel** (D4, D5, D6, D7, D8)
+- [ ] **14 Move what decides out of the components** (D1, D4, D5)
+  - Files: `crates/vitals-ui/src/views/disks/lists.rs` — is_empty of CleanupLists and the count of the ticked safe rows beside ticked_label, each with a test;
+    `crates/vitals-ui/src/views/disks/cleanup.rs` — is_busy of CleanupStage (Preparing, Asking, Running), with a test over every stage;
+    `crates/vitals-ui/src/views/disks/verdict.rs` — the three path strings of the squares as part of the panel, with a test of 0, 25 and 100 squares. A shown safe item whose size is unread and that is not ticked, with nothing else ticked or to tick, gives the headline and the hint of "nothing ticked" with the button "Scan again", never "Nothing to clean". Two cases: that state; and no green squares and no "After cleanup" while scanning, after a finished run and after a failed run, though items are still ticked;
+    `crates/vitals-ui/src/views/disks/ticks.rs` — a case with an exact item on C and an upper bound on D: is_upper_bound is true, system_is_upper_bound is false;
+    `crates/vitals-ui/src/views/disks.rs` — scan_label without the status, which its one caller never gives;
+    `crates/vitals-ui/src/ui/disks.rs` — has_items and locked read the view model; the call of scan_label;
+    `crates/vitals-ui/src/ui/disks/lists.rs` — the empty rule and the count read the view model;
+    `crates/vitals-ui/src/ui/disks/verdict.rs` — draws the given paths
+  - Executor: implementer
+  - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`
+  - Commit: `refactor(ui): judge the disks page in its view model`
+- [ ] **15 Walk the page in the running panel** (D4, D5, D6, D7, D8)
   - Files: `crates/vitals-ui/styles/` — corrections the walk asks for; `crates/vitals-ui/src/ui/disks/` — the same; `crates/vitals-ui/src/ui/disks.rs` — the same; `docs/known-issues.md` — a row only when a trap was met. The session walks it: the walk deletes files and answers an admin prompt, and the look is judged by eye against the drawing
   - Executor: session
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`, then the walk.
@@ -204,7 +217,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
 - Not a step, the session's work once the PR exists: the entry `disks` gets `"status": "applied"` and the number of the PR, in a commit of its own on this branch.
 - The branch `docs/disks-round` carries code too: it was opened for the round and the project sets no branch pattern. No issue stands behind the task, so the header has no number.
 - `kit-debt.json` keeps the known finding for `ui/disks.rs`. A finding for any new file means that a plain function landed in `ui/disks/`: move it (D1), do not freeze it.
-- `style:` properties are new in this code base. Should WebView2 refuse them under the CSP, the map goes into one SVG with the positions as attributes; step 14 looks at the console for it.
+- `style:` properties are new in this code base. Should WebView2 refuse them under the CSP, the map goes into one SVG with the positions as attributes; step 15 looks at the console for it.
 - Between steps 11 and 12 the page mixes the new verdict with the old map: right in function, not in look. The PR shows only the end.
 - No open question to the owner beyond the yes to this plan, which covers the canon edit (step 2) and the losses of D10.
 
