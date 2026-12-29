@@ -324,9 +324,14 @@ fn Heading(
             <Show when=move || has_items.get()>
                 <button
                     type="button"
-                    disabled=move || locked.get()
+                    // not `disabled`, so the pressed button keeps the focus while the scan runs
+                    aria-disabled=move || locked.get().to_string()
                     aria-busy=move || scan_busy.get().to_string()
-                    on:click=move |_| on_scan()
+                    on:click=move |_| {
+                        if !locked.get_untracked() {
+                            on_scan();
+                        }
+                    }
                 >
                     {move || locale.get().texts().disks.scan_again}
                 </button>

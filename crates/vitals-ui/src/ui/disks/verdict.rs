@@ -82,10 +82,12 @@ fn Told(verdict: Memo<Option<DisksVerdict>>, on_deed: Callback<Deed>) -> impl In
                 <button
                     type="button"
                     class="disks-act"
-                    disabled=is_busy
+                    // not `disabled`: a pressed button that turns disabled drops the focus, and the dialog has nowhere
+                    // to return it
+                    aria-disabled=move || is_busy().to_string()
                     aria-busy=move || is_busy().to_string()
                     on:click=move |_| {
-                        if let Some(button) = button.get_untracked() {
+                        if let Some(button) = button.get_untracked().filter(|button| !button.is_busy) {
                             on_deed.run(button.deed);
                         }
                     }

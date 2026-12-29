@@ -51,6 +51,16 @@
   p {
     margin: 0;
   }
+
+  button {
+    border: 1px solid var(--color-border-control);
+    background: transparent;
+
+    &[aria-disabled='true'] {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
 }
 
 // The verdict: the words with their one button, the panel beside them. A narrow window puts the panel under the words
@@ -72,6 +82,11 @@
     }
   }
 
+  // With no colour of its own the block has a black panel, not the tinted one of a calm verdict
+  &:not([data-mood='alarm'], [data-mood='calm']) {
+    --panel: light-dark(var(--color-text), var(--color-bg));
+  }
+
   h2,
   p {
     margin: 0;
@@ -80,8 +95,9 @@
   .disks-act {
     @include mixins.verdict-button;
 
-    &:disabled {
+    &[aria-disabled='true'] {
       opacity: 0.6;
+      cursor: default;
     }
   }
 }
@@ -104,6 +120,7 @@
 
   h2 {
     font-size: var(--font-size-verdict);
+    font-weight: var(--font-weight-bold);
     line-height: var(--line-height-verdict);
     overflow-wrap: anywhere;
   }
@@ -213,6 +230,25 @@
     }
   }
 
+  h2[data-fate]::before {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: var(--space-2);
+    border-radius: 3px;
+    background: var(--tone);
+    content: '';
+  }
+
+  // the size is what a row is read for
+  .row-title {
+    font-weight: inherit;
+  }
+
+  .mono {
+    font-weight: var(--font-weight-semibold);
+  }
+
   li + li {
     border-top: 1px solid var(--color-border);
   }
@@ -222,6 +258,7 @@
 :is(.disks-list, .disks-hardware) {
   h2 {
     font-size: var(--font-size-heading);
+    font-weight: var(--font-weight-semibold);
     line-height: var(--line-height-heading);
   }
 
@@ -259,6 +296,12 @@
 
   small {
     display: block;
+  }
+
+  // "by hand" is a remark, not a call to act
+  .tag {
+    background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
+    color: var(--color-text);
   }
 }
 

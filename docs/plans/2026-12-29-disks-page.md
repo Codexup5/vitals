@@ -197,7 +197,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`
   - Commit: `refactor(ui): judge the disks page in its view model`
-- [ ] **15 Walk the page in the running panel** (D4, D5, D6, D7, D8)
+- [x] **15 Walk the page in the running panel** (D4, D5, D6, D7, D8)
   - Files: `crates/vitals-ui/styles/` — corrections the walk asks for; `crates/vitals-ui/src/ui/disks/` — the same; `crates/vitals-ui/src/ui/disks.rs` — the same; `docs/known-issues.md` — a row only when a trap was met. The session walks it: the walk deletes files and answers an admin prompt, and the look is judged by eye against the drawing
   - Executor: session
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`, then the walk.

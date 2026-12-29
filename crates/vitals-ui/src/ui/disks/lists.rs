@@ -11,6 +11,7 @@ use crate::i18n::Locale;
 use crate::texts::DisksPage;
 use crate::views::disks::Tone;
 use crate::views::disks::lists::{CleanupLists, CleanupRow, ticked_count, ticked_label};
+use crate::views::disks::map::Fate;
 
 /// What a row reads and whom it tells
 #[derive(Clone, Copy)]
@@ -63,10 +64,16 @@ pub fn Lists(
 }
 
 #[component]
-fn BareList(title: &'static str, text: &'static str) -> impl IntoView {
+fn BareList(
+    title: &'static str,
+    text: &'static str,
+    /// The word of the map whose colour stands before the title; none for the two lists in one
+    #[prop(optional)]
+    fate: Option<Fate>,
+) -> impl IntoView {
     view! {
         <section class="card disks-list" aria-label=title>
-            <h2>{title}</h2>
+            <h2 data-fate=fate.map(Fate::code)>{title}</h2>
             <p class="muted">{text}</p>
         </section>
     }
@@ -90,12 +97,12 @@ fn BothLists(
 
     view! {
         {if safe.is_empty() {
-            view! { <BareList title=texts.safe_list text=texts.list_empty /> }.into_any()
+            view! { <BareList title=texts.safe_list text=texts.list_empty fate=Fate::Safe /> }.into_any()
         } else {
             view! {
                 <section class="card disks-list" aria-label=texts.safe_list>
                     <header>
-                        <h2>{texts.safe_list}</h2>
+                        <h2 data-fate=Fate::Safe.code()>{texts.safe_list}</h2>
                         <span>{move || summary.get()}</span>
                     </header>
                     <Rows rows=safe list="safe" wiring open texts />
@@ -104,12 +111,12 @@ fn BothLists(
                 .into_any()
         }}
         {if review.rows.is_empty() {
-            view! { <BareList title=texts.check_list text=texts.list_empty /> }.into_any()
+            view! { <BareList title=texts.check_list text=texts.list_empty fate=Fate::Check /> }.into_any()
         } else {
             view! {
                 <section class="card disks-list" aria-label=texts.check_list>
                     <header>
-                        <h2>{texts.check_list}</h2>
+                        <h2 data-fate=Fate::Check.code()>{texts.check_list}</h2>
                         <span>{review_sum}</span>
                     </header>
                     <p class="muted">{texts.check_hint}</p>
