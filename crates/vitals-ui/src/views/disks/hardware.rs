@@ -1,57 +1,26 @@
-//! The volumes and the drives: the rings, the volume rows and the drive rows.
+//! The volumes and the drives: the volume rows and the drive rows.
 
-use vitals_ipc::{DiskHealth, PhysicalDisk, Volume};
+use vitals_ipc::{DiskHealth, DisksOverview, PhysicalDisk, Volume};
 
 use super::Tone;
 use crate::format;
 use crate::i18n::Locale;
 
-/// The radius of a ring in its 100 by 100 view box
-pub const RING_RADIUS: f64 = 42.0;
-/// The length of the whole circle of a ring: 2 pi r
-pub const RING_CIRCUMFERENCE: f64 = std::f64::consts::TAU * RING_RADIUS;
-
-/// The geometry of a ring: a circle of `RING_RADIUS` whose filled arc starts at 12 o'clock (`stroke-dasharray` is
-/// "arc circumference")
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Ring {
-    pub arc: f64,
-    pub circumference: f64,
-}
-
-/// The ring of a volume used by this share: 0 is an empty circle, 100 a full one
-pub fn ring_of(used_percent: u8) -> Ring {
-    Ring {
-        arc: f64::from(used_percent.min(100)) / 100.0 * RING_CIRCUMFERENCE,
-        circumference: RING_CIRCUMFERENCE,
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VolumeRow {
-    pub letter: String,
     pub name: String,
-    pub used: String,
     /// The used and the whole size in words
     pub used_of: String,
-    pub free: String,
     pub used_percent: u8,
-    pub ring: Ring,
-    /// The words in the centre of the ring: the state is never colour alone
+    /// The used share in words: the state is never the bar alone
     pub share: String,
-    /// What a screen reader says of the whole ring
-    pub label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DriveRow {
-    pub key: String,
     pub name: String,
     pub health_tone: Tone,
     pub health: &'static str,
-    pub temperature: String,
-    pub wear: String,
-    pub hours: String,
     /// The counters Windows reports, in one line, or the sentence that it reports none
     pub counters: String,
 }
@@ -76,27 +45,18 @@ pub(super) fn volume_row(volume: &Volume, locale: Locale) -> VolumeRow {
     let texts = &locale.texts().disks;
     let used = volume.total_bytes.saturating_sub(volume.free_bytes);
     let used_percent = percent(used, volume.total_bytes);
-    let name = if volume.label.is_empty() {
-        format!("{}:", volume.letter)
-    } else {
-        format!("{}: {}", volume.letter, volume.label)
-    };
     VolumeRow {
-        letter: volume.letter.clone(),
-        label: (texts.ring_label)(&name, used_percent),
-        share: (texts.ring_share)(used_percent),
-        ring: ring_of(used_percent),
-        name,
-        used: (texts.volume_used)(
-            &format::bytes(used, locale),
-            &format::bytes(volume.total_bytes, locale),
-        ),
+        name: if volume.label.is_empty() {
+            format!("{}:", volume.letter)
+        } else {
+            format!("{}: {}", volume.letter, volume.label)
+        },
         used_of: (texts.used_of)(
             &format::bytes(used, locale),
             &format::bytes(volume.total_bytes, locale),
         ),
-        free: (texts.volume_free)(&format::bytes(volume.free_bytes, locale)),
         used_percent,
+        share: (texts.ring_share)(used_percent),
     }
 }
 
@@ -119,9 +79,8 @@ fn counters_line(drive: &PhysicalDisk, locale: Locale) -> String {
     }
 }
 
-pub(super) fn drive_row(index: usize, drive: &PhysicalDisk, locale: Locale) -> DriveRow {
+fn drive_row(drive: &PhysicalDisk, locale: Locale) -> DriveRow {
     let texts = &locale.texts().disks;
-    let missing = locale.texts().common.missing;
     let (health_tone, health) = match drive.health {
         DiskHealth::Healthy => (Tone::Ok, texts.healthy),
         DiskHealth::Warning => (Tone::Warn, texts.warning),
@@ -129,7 +88,6 @@ pub(super) fn drive_row(index: usize, drive: &PhysicalDisk, locale: Locale) -> D
         DiskHealth::Unknown => (Tone::Accent, texts.unknown),
     };
     DriveRow {
-        key: format!("{}-{index}", drive.name),
         name: format!(
             "{} · {} · {}",
             drive.name,
@@ -138,33 +96,28 @@ pub(super) fn drive_row(index: usize, drive: &PhysicalDisk, locale: Locale) -> D
         ),
         health_tone,
         health,
-        temperature: drive
-            .temperature_c
-            .map_or_else(|| missing.to_owned(), |value| format!("{value} °C")),
-        wear: drive
-            .wear_percent
-            .map_or_else(|| missing.to_owned(), |value| format!("{value} %")),
-        hours: drive.power_on_hours.map_or_else(
-            || missing.to_owned(),
-            |value| (texts.hours_value)(&format::count(value, locale)),
-        ),
         counters: counters_line(drive, locale),
     }
+}
+
+/// The rows of the volumes and of the drives, in the order of the answer; what Windows did not answer is an empty list.
+pub fn hardware_rows(overview: &DisksOverview, locale: Locale) -> (Vec<VolumeRow>, Vec<DriveRow>) {
+    let volumes = overview
+        .volumes
+        .iter()
+        .map(|volume| volume_row(volume, locale))
+        .collect();
+    let drives = overview
+        .physical_disks
+        .iter()
+        .map(|drive| drive_row(drive, locale))
+        .collect();
+    (volumes, drives)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_ring_fills_its_share_of_the_circle_from_twelve_oclock() {
-        let close = |left: f64, right: f64| (left - right).abs() < 1e-3;
-        assert!(close(ring_of(0).arc, 0.0));
-        assert!(close(ring_of(50).arc, 131.947));
-        assert!(close(ring_of(100).arc, 263.894));
-        assert!(close(ring_of(50).circumference, 263.894));
-        assert!(close(ring_of(200).arc, 263.894));
-    }
 
     const GIB: u64 = 1024 * 1024 * 1024;
 
@@ -181,7 +134,7 @@ mod tests {
     }
 
     fn counters(drive: &PhysicalDisk, locale: Locale) -> String {
-        drive_row(0, drive, locale).counters
+        drive_row(drive, locale).counters
     }
 
     #[test]
@@ -196,7 +149,7 @@ mod tests {
             counters(&all, Locale::Ru),
             format!("41 °C, износ 3 %, в работе {hours} ч")
         );
-        assert_eq!(drive_row(0, &all, Locale::En).health, "healthy");
+        assert_eq!(drive_row(&all, Locale::En).health, "healthy");
     }
 
     #[test]
@@ -229,5 +182,45 @@ mod tests {
             said("0.0 MB of 500.0 GB used", 0)
         );
         assert_eq!(row(0, 0), said("0.0 MB of 0.0 MB used", 0));
+    }
+
+    fn answered(volumes: Vec<Volume>, physical_disks: Vec<PhysicalDisk>) -> DisksOverview {
+        DisksOverview {
+            volumes,
+            physical_disks,
+            scan: None,
+        }
+    }
+
+    #[test]
+    fn an_empty_answer_gives_two_empty_lists() {
+        let rows = hardware_rows(&answered(vec![], vec![]), Locale::En);
+        assert_eq!(rows, (vec![], vec![]));
+    }
+
+    #[test]
+    fn each_volume_and_each_drive_of_the_answer_has_its_row() {
+        let volume = |letter: &str, label: &str| Volume {
+            letter: letter.to_owned(),
+            label: label.to_owned(),
+            total_bytes: 1000 * GIB,
+            free_bytes: 300 * GIB,
+        };
+        let failing = PhysicalDisk {
+            health: DiskHealth::Unhealthy,
+            ..drive(None, None, None)
+        };
+        let overview = answered(
+            vec![volume("C", ""), volume("D", "Data")],
+            vec![failing.clone()],
+        );
+        let (volumes, drives) = hardware_rows(&overview, Locale::En);
+        let names: Vec<&str> = volumes.iter().map(|row| row.name.as_str()).collect();
+        assert_eq!(names, ["C:", "D: Data"]);
+        assert_eq!(volumes[0].used_percent, 70);
+        assert_eq!(volumes[0].share, "70 %");
+        assert_eq!(drives, [drive_row(&failing, Locale::En)]);
+        assert_eq!(drives[0].name, "Disk · SSD · 500.0 GB");
+        assert_eq!(drives[0].health_tone, Tone::Danger);
     }
 }

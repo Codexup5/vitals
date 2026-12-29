@@ -174,7 +174,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`
   - Commit: `feat(ui): show the folders as groups with a word for each`
-- [ ] **13 Delete what the old page left** (D10)
+- [x] **13 Delete what the old page left** (D10)
   - Files: `crates/vitals-ui/src/views/disks.rs` — Kpi, DisksView, disks_view, the links in scan_label and their tests; scan_label stays with the time of the scan;
     `crates/vitals-ui/src/ui/disks/hardware.rs` — reads the volumes and the drives from the new function of the view model in place of disks_view; an empty overview gives two empty lists, as now;
     `crates/vitals-ui/src/views/disks/` — treemap.rs (its is_inside and the test of a common prefix move to map.rs), one public function in hardware.rs from the overview to the volume rows and the drive rows, the rings, the old recommendation rows, sum_of when unused, safe_ids, selection, PreviewView, preview_view and their tests; the new tests cover the same rules;

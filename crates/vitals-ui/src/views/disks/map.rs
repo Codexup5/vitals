@@ -5,7 +5,6 @@ use vitals_ipc::{Candidate, Category, Group, Tile};
 
 use super::lists::is_shown;
 use super::squarify::{Rect, squarify};
-use super::treemap::is_inside;
 use crate::format;
 use crate::i18n::Locale;
 use crate::texts::DisksPage;
@@ -100,6 +99,13 @@ pub struct GroupAbout {
 struct Freeable {
     bytes: u64,
     is_upper_bound: bool,
+}
+
+/// The path is the folder or lies in it, whatever the case; a sibling with a common prefix does not
+fn is_inside(path: &str, folder: &str) -> bool {
+    let child = path.to_lowercase();
+    let parent = folder.to_lowercase();
+    child == parent || child.starts_with(&format!("{parent}\\"))
 }
 
 fn is_under(label: &str, folders: &[&str]) -> bool {
@@ -639,6 +645,18 @@ mod tests {
     fn a_folded_tile_does_not_lie_around_every_item() {
         let tiles = [folded(Category::PackageCaches, GIB)];
         let caches = about(FolderGroup::Caches, &tiles, &[a(), b()]);
+        assert_eq!(caches.fate, Fate::Check);
+    }
+
+    #[test]
+    fn a_safe_item_of_a_sibling_with_a_common_prefix_is_not_in_the_folder() {
+        let tools = tile(r"AppData\Local\pnpm-tools", Category::PackageCaches, GIB);
+        let store = item(
+            CandidateKind::PnpmStore,
+            r"C:\Users\me\AppData\Local\pnpm",
+            GIB,
+        );
+        let caches = about(FolderGroup::Caches, &[tools], &[store]);
         assert_eq!(caches.fate, Fate::Check);
     }
 

@@ -4,9 +4,8 @@
 use leptos::prelude::*;
 
 use super::super::widgets::Tag;
-use super::SYSTEM_DRIVE;
 use crate::i18n::Locale;
-use crate::views::disks::{DisksView, DriveRow, Shown, VolumeRow, disks_view};
+use crate::views::disks::{DriveRow, Shown, VolumeRow, hardware_rows};
 
 /// The height of the view box of a bar; its width is the hundred percent of the volume
 const BAR_HEIGHT: u8 = 14;
@@ -19,13 +18,13 @@ pub fn Hardware(
 ) -> impl IntoView {
     let rows = Memo::new(move |_| {
         let locale = locale.get();
-        let answer = shown.with(|shown| shown.overview.clone().map(Ok));
-        match disks_view(answer.as_ref(), None, SYSTEM_DRIVE, locale) {
-            DisksView::Ready {
-                volumes, drives, ..
-            } => (volumes, drives),
-            DisksView::Loading | DisksView::Error(_) | DisksView::Empty => (Vec::new(), Vec::new()),
-        }
+        shown.with(|shown| {
+            shown
+                .overview
+                .as_ref()
+                .map(|overview| hardware_rows(overview, locale))
+                .unwrap_or_default()
+        })
     });
     let texts = move || &locale.get().texts().disks;
     let retry = move || locale.get().texts().common.retry;

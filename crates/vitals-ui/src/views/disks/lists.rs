@@ -1,4 +1,4 @@
-//! The cleanup candidates as lists: the two cleanup lists, the sum of a group and the recommendation rows.
+//! The cleanup candidates as lists: the two cleanup lists and the words for their ticks.
 
 use vitals_ipc::{Candidate, CandidateKind, Group};
 
@@ -11,63 +11,6 @@ const WORTH_SHOWING: u64 = 1024 * 1024;
 /// A list has a row for it: it holds enough, or its size is unknown until admin rights are given.
 pub(super) fn is_shown(candidate: &Candidate) -> bool {
     candidate.bytes >= WORTH_SHOWING || candidate.needs_admin
-}
-
-pub fn sum_of(candidates: &[Candidate], group: Group) -> u64 {
-    candidates
-        .iter()
-        .filter(|candidate| candidate.group == group)
-        .map(|candidate| candidate.bytes)
-        .sum()
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecommendationRow {
-    pub id: String,
-    pub title: &'static str,
-    pub hint: &'static str,
-    pub path: Option<String>,
-    pub size: String,
-    pub notes: Vec<String>,
-    /// A disk image is compacted by hand: it gets no checkbox
-    pub is_selectable: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecommendationGroup {
-    pub group: Group,
-    pub title: &'static str,
-    pub hint: &'static str,
-    pub total: String,
-    pub rows: Vec<RecommendationRow>,
-}
-
-fn recommendation_row(candidate: &Candidate, locale: Locale) -> RecommendationRow {
-    let texts = &locale.texts().disks;
-    let (title, hint) = locale.texts().disk.candidate(candidate.kind);
-    let size = format::bytes(candidate.bytes, locale);
-    let notes = candidate
-        .last_modified
-        .and_then(format::local_time)
-        .map(|time| (texts.changed)(&format::date(time.date(), locale)))
-        .into_iter()
-        .collect();
-    RecommendationRow {
-        is_selectable: candidate.kind != CandidateKind::Vhdx,
-        id: candidate.id.clone(),
-        title,
-        hint,
-        path: candidate
-            .path
-            .as_ref()
-            .map(|path| path.display().to_string()),
-        size: if candidate.is_upper_bound {
-            (texts.up_to)(&size)
-        } else {
-            size
-        },
-        notes,
-    }
 }
 
 /// The rows of a group, biggest first
@@ -172,31 +115,6 @@ pub fn ticked_label(ticked: usize, of: usize, locale: Locale) -> String {
     }
 }
 
-/// Biggest first inside each group; a candidate with nothing in it is not worth a row.
-pub fn recommendation_groups(candidates: &[Candidate], locale: Locale) -> Vec<RecommendationGroup> {
-    let texts = &locale.texts().disks;
-    [Group::Safe, Group::Review]
-        .into_iter()
-        .map(|group| {
-            let chosen = shown_of(candidates, group);
-            let (title, hint) = match group {
-                Group::Safe => (texts.safe, texts.safe_hint),
-                Group::Review => (texts.review, texts.review_hint),
-            };
-            RecommendationGroup {
-                group,
-                title,
-                hint,
-                total: (texts.total)(&format::bytes(sum_of(candidates, group), locale)),
-                rows: chosen
-                    .into_iter()
-                    .map(|candidate| recommendation_row(candidate, locale))
-                    .collect(),
-            }
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,19 +200,5 @@ mod tests {
         assert_eq!(ticked_label(4, 4, Locale::En), "all ticked");
         assert_eq!(ticked_label(3, 4, Locale::Ru), "отмечено 3 из 4");
         assert_eq!(ticked_label(4, 4, Locale::Ru), "всё отмечено");
-    }
-
-    #[test]
-    fn recommendations_hide_noise_and_put_the_biggest_first() {
-        let candidates = [
-            candidate(r"C:\a", Group::Safe, 5 * 1024 * 1024),
-            candidate(r"C:\b", Group::Safe, 50 * 1024 * 1024),
-            candidate(r"C:\c", Group::Safe, 10),
-        ];
-        let groups = recommendation_groups(&candidates, Locale::En);
-        let safe = &groups[0];
-        assert_eq!(safe.rows.len(), 2);
-        assert_eq!(safe.rows[0].path.as_deref(), Some(r"C:\b"));
-        assert_eq!(groups[1].rows.len(), 0);
     }
 }

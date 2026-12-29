@@ -32,7 +32,6 @@ use crate::views::disks::ticks::Ticks;
 use crate::views::disks::verdict::{Deed, DisksVerdict, VerdictInput, verdict_of};
 use crate::views::disks::{Shown, scan_label};
 
-const SYSTEM_DRIVE: &str = "C";
 const SCAN_POLL: Duration = Duration::from_secs(1);
 
 type Answer<T> = LocalResource<Result<T, IpcError>>;

@@ -6,7 +6,7 @@
     reason = "the catalog quotes interface words, not code"
 )]
 
-use vitals_ipc::{CandidateKind, Category, FeedKind, TweakId};
+use vitals_ipc::{CandidateKind, FeedKind, TweakId};
 
 #[derive(Debug)]
 pub struct Texts {
@@ -364,76 +364,31 @@ pub struct ErrorsPage {
 
 #[derive(Debug)]
 pub struct DisksPage {
-    pub eyebrow: &'static str,
     pub title: &'static str,
-    pub free_now: fn(&str) -> String,
-    pub free_after: &'static str,
-    pub safe: &'static str,
-    pub review: &'static str,
-    pub not_scanned: &'static str,
-    pub not_scanned_hint: &'static str,
     pub scan_start: &'static str,
     pub scan_running: fn(&str, &str) -> String,
     pub scan_last: fn(&str) -> String,
-    pub scan_links: fn(&str) -> String,
     pub scan_never: &'static str,
     pub scan_failed: &'static str,
-    pub volumes_title: &'static str,
-    pub volume_used: fn(&str, &str) -> String,
-    pub volume_free: fn(&str) -> String,
     pub ring_share: fn(u8) -> String,
-    pub ring_label: fn(&str, u8) -> String,
-    pub empty: &'static str,
-    pub drives_title: &'static str,
-    pub drive_name: &'static str,
-    pub drive_health: &'static str,
-    pub drive_temperature: &'static str,
-    pub drive_wear: &'static str,
-    pub drive_hours: &'static str,
     pub healthy: &'static str,
     pub warning: &'static str,
     pub unhealthy: &'static str,
     pub unknown: &'static str,
-    pub hours_value: fn(&str) -> String,
-    pub treemap_title: &'static str,
-    pub treemap_modes: &'static str,
-    pub by_category: &'static str,
-    pub by_cleanup: &'static str,
-    pub legend: &'static str,
-    pub rest: &'static str,
-    pub tile_safe: &'static str,
-    pub tile_review: &'static str,
-    pub tile_none: &'static str,
-    pub recommendations_title: &'static str,
-    pub safe_hint: &'static str,
-    pub review_hint: &'static str,
     pub up_to: fn(&str) -> String,
-    pub changed: fn(&str) -> String,
     pub reveal: &'static str,
     pub reveal_failed: &'static str,
-    pub nothing: &'static str,
-    pub total: fn(&str) -> String,
-    pub select_safe: &'static str,
-    pub clear_selection: &'static str,
-    pub selected: fn(usize, &str) -> String,
-    pub clean: &'static str,
-    pub choose: fn(&str) -> String,
-    pub manual: &'static str,
     pub preview_title: &'static str,
-    pub preview_files: fn(&str, &str) -> String,
-    pub preview_commands: fn(usize, &str) -> String,
     pub preview_admin: &'static str,
     pub preview_manual: &'static str,
     pub preview_refused: fn(usize) -> String,
     pub confirm: &'static str,
     pub cancel: &'static str,
-    pub cleaning: &'static str,
     pub report: fn(&str, &str, &str) -> String,
     pub report_skipped: fn(&str, &str, &str) -> String,
     pub declined: &'static str,
     pub failed: fn(&str) -> String,
     pub preview_failed: &'static str,
-    pub run_failed: &'static str,
     pub scan_first: &'static str,
     pub scan_first_hint: &'static str,
     /// The size and whether "up to" stands before it
@@ -989,19 +944,10 @@ pub struct SettingsPage {
 
 #[derive(Debug)]
 pub struct Disk {
-    pub categories: [&'static str; 8],
     pub candidates: [(&'static str, &'static str); 12],
 }
 
 impl Disk {
-    pub fn category(&self, category: Category) -> &'static str {
-        let index = Category::ALL
-            .iter()
-            .position(|known| *known == category)
-            .unwrap_or(Category::ALL.len() - 1);
-        self.categories[index]
-    }
-
     /// The title and the hint of a candidate
     pub const fn candidate(&self, kind: CandidateKind) -> (&'static str, &'static str) {
         self.candidates[kind as usize]
@@ -1155,70 +1101,21 @@ pub static RU: Texts = Texts {
         dumps_unknown_code: "нет в журнале",
     },
     disks: DisksPage {
-        eyebrow: "SMART · тома · домашняя папка",
         title: "Диски и очистка",
-        free_now: |drive| format!("Свободно на {drive}"),
-        free_after: "Свободно после безопасной очистки",
-        safe: "Безопасно удалить",
-        review: "Сначала проверить",
-        not_scanned: "Не сканировалось",
-        not_scanned_hint: "Место вне домашней папки: Windows, программы, другие пользователи",
         scan_start: "Сканировать",
         scan_running: |files, size| format!("Сканирование: {files} файлов, {size}"),
         scan_last: |date| format!("Сканировано {date}"),
-        scan_links: |count| format!("Ссылок и junction не раскрыто: {count}"),
         scan_never: "Домашняя папка ещё не сканировалась. Сканирование занимает от минуты до нескольких и только читает файлы.",
         scan_failed: "Сканирование не запустилось. Повторите.",
-        volumes_title: "Тома",
-        volume_used: |used, total| format!("{used} из {total}"),
-        volume_free: |free| format!("свободно {free}"),
         ring_share: |percent| format!("{percent} %"),
-        ring_label: |name, percent| format!("{name} · занято {percent} %"),
-        empty: "Windows не вернула ни томов, ни физических дисков.",
-        drives_title: "Физические диски",
-        drive_name: "Диск",
-        drive_health: "Состояние",
-        drive_temperature: "Температура",
-        drive_wear: "Износ",
-        drive_hours: "Наработка",
         healthy: "исправен",
         warning: "предупреждение",
         unhealthy: "неисправен",
         unknown: "нет данных",
-        hours_value: |value| format!("{value} ч"),
-        treemap_title: "Домашняя папка",
-        treemap_modes: "Раскраска",
-        by_category: "Категории",
-        by_cleanup: "Очистка",
-        legend: "Легенда",
-        rest: "остальное",
-        tile_safe: "Есть что удалить безопасно",
-        tile_review: "Есть что проверить",
-        tile_none: "Нечего чистить",
-        recommendations_title: "Рекомендации",
-        safe_hint: "Белый список: удаляется навсегда после предпросмотра, без Корзины.",
-        review_hint: "Решаете поштучно. Ничего не отмечено заранее.",
         up_to: |size| format!("до {size}"),
-        changed: |date| format!("изменено {date}"),
         reveal: "Открыть в Проводнике",
         reveal_failed: "Не удалось открыть Проводник: путь удалён или недоступен.",
-        nothing: "Ничего не найдено.",
-        total: |size| format!("Всего: {size}"),
-        select_safe: "Выбрать безопасное",
-        clear_selection: "Снять выбор",
-        selected: |count, size| format!("Выбрано: {count} · {size}"),
-        clean: "Очистить…",
-        choose: |title| format!("Выбрать: {title}"),
-        manual: "Вручную",
         preview_title: "Удалить навсегда?",
-        preview_files: |files, size| {
-            format!("{files} файлов, {size}. Корзина не используется: вернуть их нельзя.")
-        },
-        preview_commands: |count, size| {
-            format!(
-                "Ещё {count} — до {size} — очистят их собственные программы: pnpm, npm, Docker."
-            )
-        },
         preview_admin: r"Для C:\Windows\Temp Windows спросит права администратора.",
         preview_manual: "Сжатие диска WSL или Docker панель не делает: остановите Docker и WSL и сожмите образ вручную.",
         preview_refused: |count| {
@@ -1226,7 +1123,6 @@ pub static RU: Texts = Texts {
         },
         confirm: "Удалить",
         cancel: "Отмена",
-        cleaning: "Очистка…",
         report: |deleted, skipped, freed| {
             format!("Удалено файлов: {deleted} · пропущено: {skipped} · освобождено: {freed}")
         },
@@ -1238,7 +1134,6 @@ pub static RU: Texts = Texts {
         declined: r"Права администратора не даны: C:\Windows\Temp не очищена.",
         failed: |title| format!("Не удалось: {title}"),
         preview_failed: "Не удалось подготовить очистку. Пересканируйте и повторите.",
-        run_failed: "Очистка не завершилась. Пересканируйте: панель покажет, что осталось.",
         scan_first: "Сначала сканирование",
         scan_first_hint: "Vitals посмотрит папки и покажет, что можно удалить. Само ничего не удаляется.",
         can_free: |size, is_upper_bound| {
@@ -1331,16 +1226,6 @@ pub static RU: Texts = Texts {
         unscanned_hint: "Здесь появятся списки и карта папок. Сканирование занимает несколько минут и только читает файлы.",
     },
     disk: Disk {
-        categories: [
-            "Документы и медиа",
-            "Инструменты разработки",
-            "Проекты кода",
-            "SDK",
-            "Модели ИИ",
-            "Кэши пакетов",
-            "Системное",
-            "Прочее",
-        ],
         candidates: [
             (
                 "Временные файлы старше 7 дней",
@@ -2224,70 +2109,21 @@ pub static EN: Texts = Texts {
         dumps_unknown_code: "not in the log",
     },
     disks: DisksPage {
-        eyebrow: "SMART · volumes · home folder",
         title: "Disks and cleanup",
-        free_now: |drive| format!("Free on {drive}"),
-        free_after: "Free after the safe cleanup",
-        safe: "Safe to remove",
-        review: "Review first",
-        not_scanned: "Not scanned",
-        not_scanned_hint: "Space outside the home folder: Windows, programs, other users",
         scan_start: "Scan",
         scan_running: |files, size| format!("Scanning: {files} files, {size}"),
         scan_last: |date| format!("Scanned {date}"),
-        scan_links: |count| format!("Links and junctions not followed: {count}"),
         scan_never: "The home folder has not been scanned yet. A scan takes a minute or a few and only reads files.",
         scan_failed: "The scan did not start. Retry.",
-        volumes_title: "Volumes",
-        volume_used: |used, total| format!("{used} of {total}"),
-        volume_free: |free| format!("{free} free"),
         ring_share: |percent| format!("{percent} %"),
-        ring_label: |name, percent| format!("{name} · {percent} % used"),
-        empty: "Windows returned no volumes and no physical drives.",
-        drives_title: "Physical drives",
-        drive_name: "Drive",
-        drive_health: "Health",
-        drive_temperature: "Temperature",
-        drive_wear: "Wear",
-        drive_hours: "Power-on time",
         healthy: "healthy",
         warning: "warning",
         unhealthy: "failing",
         unknown: "no data",
-        hours_value: |value| format!("{value} h"),
-        treemap_title: "Home folder",
-        treemap_modes: "Colouring",
-        by_category: "Categories",
-        by_cleanup: "Cleanup",
-        legend: "Legend",
-        rest: "the rest",
-        tile_safe: "Has something safe to remove",
-        tile_review: "Has something to review",
-        tile_none: "Nothing to clean",
-        recommendations_title: "Recommendations",
-        safe_hint: "The whitelist: removed for good after a preview, not to the Recycle Bin.",
-        review_hint: "You decide one by one. Nothing is checked in advance.",
         up_to: |size| format!("up to {size}"),
-        changed: |date| format!("changed {date}"),
         reveal: "Open in Explorer",
         reveal_failed: "Could not open Explorer: the path is gone or not accessible.",
-        nothing: "Nothing found.",
-        total: |size| format!("Total: {size}"),
-        select_safe: "Select the safe ones",
-        clear_selection: "Clear the selection",
-        selected: |count, size| format!("Selected: {count} · {size}"),
-        clean: "Clean…",
-        choose: |title| format!("Choose: {title}"),
-        manual: "By hand",
         preview_title: "Delete for good?",
-        preview_files: |files, size| {
-            format!(
-                "{files} files, {size}. The Recycle Bin is not used: they cannot be brought back."
-            )
-        },
-        preview_commands: |count, size| {
-            format!("{count} more, up to {size}, cleaned by their own programs: pnpm, npm, Docker.")
-        },
         preview_admin: r"Windows asks for admin rights for C:\Windows\Temp.",
         preview_manual: "The panel does not compact a WSL or Docker disk: stop Docker and WSL and compact the image by hand.",
         preview_refused: |count| {
@@ -2295,7 +2131,6 @@ pub static EN: Texts = Texts {
         },
         confirm: "Delete",
         cancel: "Cancel",
-        cleaning: "Cleaning…",
         report: |deleted, skipped, freed| {
             format!("Files deleted: {deleted} · skipped: {skipped} · freed: {freed}")
         },
@@ -2307,7 +2142,6 @@ pub static EN: Texts = Texts {
         declined: r"Admin rights were not given: C:\Windows\Temp was not cleaned.",
         failed: |title| format!("Failed: {title}"),
         preview_failed: "Could not prepare the cleanup. Scan again and retry.",
-        run_failed: "The cleanup did not finish. Scan again: the panel shows what is left.",
         scan_first: "Scan first",
         scan_first_hint: "Vitals looks through the folders and shows what can be deleted. Nothing is deleted by itself.",
         can_free: |size, is_upper_bound| {
@@ -2403,16 +2237,6 @@ pub static EN: Texts = Texts {
         unscanned_hint: "The lists and the folder map appear here. A scan takes a few minutes and only reads files.",
     },
     disk: Disk {
-        categories: [
-            "Documents and media",
-            "Dev tools",
-            "Code projects",
-            "SDKs",
-            "AI models",
-            "Package caches",
-            "System",
-            "Other",
-        ],
         candidates: [
             (
                 "Temporary files older than 7 days",
