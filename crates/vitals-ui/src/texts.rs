@@ -468,6 +468,17 @@ pub struct DisksPage {
     pub total_label: &'static str,
     pub no_bin: &'static str,
     pub nothing_to_delete: &'static str,
+    pub map_title: &'static str,
+    pub map_hint: &'static str,
+    pub fate_safe: &'static str,
+    pub fate_check: &'static str,
+    pub fate_keep: &'static str,
+    pub biggest_folders: &'static str,
+    /// In the order of `FolderGroup::ALL`
+    pub group_names: [&'static str; 9],
+    /// In the order of `FolderGroup::ALL`; the one of the caches is for when nothing there is safe to delete
+    pub group_sentences: [&'static str; 9],
+    pub caches_can_free: fn(&str) -> String,
 }
 
 #[derive(Debug)]
@@ -1241,6 +1252,39 @@ pub static RU: Texts = Texts {
         total_label: "Всего",
         no_bin: "Корзина не используется: вернуть файлы нельзя.",
         nothing_to_delete: "Удалять нечего.",
+        map_title: "Карта папок",
+        map_hint: "Ваша домашняя папка: чем больше плитка, тем больше места.",
+        fate_safe: "можно удалить",
+        fate_check: "проверьте сами",
+        fate_keep: "целиком не трогать",
+        biggest_folders: "Самые большие папки",
+        group_names: [
+            "Проекты",
+            "Документы",
+            "Видео и фото",
+            "Загрузки",
+            "Docker",
+            "Программы",
+            "Модели ИИ",
+            "Кэши и временное",
+            "Другое",
+        ],
+        group_sentences: [
+            "Ваш код. Vitals предложит только кэши сборок и старые зависимости внутри.",
+            "Ваши личные файлы. Vitals их не трогает.",
+            "Ваши личные файлы. Vitals их не трогает.",
+            "Скачанные файлы. Посмотрите, что ещё нужно.",
+            "Образы и контейнеры. Лишнее можно сжать, но вручную.",
+            "Их настройки и профили. Без них программы забудут вас.",
+            "Скачанные модели. Ненужные удалите в самой программе.",
+            "Копии для скорости. Безопасно удалить сейчас нечего.",
+            "Vitals не знает, что это. Посмотрите сами.",
+        ],
+        caches_can_free: |sum| {
+            format!(
+                "Копии для скорости и остатки закрытых программ. Сейчас Vitals может освободить {sum}: временные файлы — только старше 7 дней, кэши pnpm и npm — частично."
+            )
+        },
     },
     disk: Disk {
         categories: [
@@ -2259,6 +2303,39 @@ pub static EN: Texts = Texts {
         total_label: "Total",
         no_bin: "The Recycle Bin is not used: the files cannot be brought back.",
         nothing_to_delete: "There is nothing to delete.",
+        map_title: "Folder map",
+        map_hint: "Your home folder: the bigger the tile, the more space.",
+        fate_safe: "can be deleted",
+        fate_check: "check yourself",
+        fate_keep: "do not touch as a whole",
+        biggest_folders: "The biggest folders",
+        group_names: [
+            "Projects",
+            "Documents",
+            "Video and photo",
+            "Downloads",
+            "Docker",
+            "Programs",
+            "AI models",
+            "Caches and temporary",
+            "Other",
+        ],
+        group_sentences: [
+            "Your code. Vitals offers only the build caches and old dependencies inside.",
+            "Your own files. Vitals does not touch them.",
+            "Your own files. Vitals does not touch them.",
+            "Downloaded files. See what you still need.",
+            "Images and containers. The spare space can be compacted, but by hand.",
+            "Their settings and profiles. Without them the programs forget you.",
+            "Downloaded models. Remove the spare ones in their own program.",
+            "Copies for speed. Nothing here is safe to delete now.",
+            "Vitals does not know what this is. Take a look yourself.",
+        ],
+        caches_can_free: |sum| {
+            format!(
+                "Copies for speed and leftovers of closed programs. Vitals can free {sum} now: temporary files only when older than 7 days, the pnpm and npm caches in part."
+            )
+        },
     },
     disk: Disk {
         categories: [

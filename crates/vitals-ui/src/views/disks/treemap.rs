@@ -49,7 +49,7 @@ pub struct Treemap {
     pub legend: Vec<LegendEntry>,
 }
 
-fn is_inside(path: &str, folder: &str) -> bool {
+pub(super) fn is_inside(path: &str, folder: &str) -> bool {
     let child = path.to_lowercase();
     let parent = folder.to_lowercase();
     child == parent || child.starts_with(&format!("{parent}\\"))

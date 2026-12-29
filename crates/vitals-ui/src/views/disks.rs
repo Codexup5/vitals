@@ -10,6 +10,7 @@ use crate::ipc::IpcError;
 pub mod cleanup;
 pub mod hardware;
 pub mod lists;
+pub mod map;
 pub mod squarify;
 pub mod ticks;
 pub mod treemap;

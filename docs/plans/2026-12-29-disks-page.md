@@ -136,7 +136,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Risk: critical — the selection for an irreversible deletion
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p vitals-ui --locked format`
   - Commit: `feat(ui): tick the safe items and count what they free`
-- [ ] **9 The folder groups of the map as data, with tests** (D7, D12)
+- [x] **9 The folder groups of the map as data, with tests** (D7, D12)
   - Files: `crates/vitals-ui/src/views/disks/map.rs` — create: FolderGroup (nine, ALL), Fate { Safe, Check, Keep } with its code for the styles, MapTile (group, name, size, word, fate, label, position in percent), GroupAbout (name, word, fate, sentence, up to three folders with name, path and size), folder_map, about_of, first_choice. Cases: every rule of D7 with two labels, one of them in other letter case; Downloads2 is Other, not Downloads; folded tiles by category; the sum of the groups equals the sum of the tiles; Caches with b of D4 give "can be deleted" and "up to 5.0 GB", without a safe item "check yourself"; Projects with a safe cache inside stay "do not touch as a whole"; a group of 0.1 % is drawn with at least 1.9 % of the area; is_rest tiles never stand among the folders; no tile gives an empty map;
     `crates/vitals-ui/src/views/disks/treemap.rs` — is_inside becomes visible to the new file;
     `crates/vitals-ui/src/views/disks.rs` — the module line;
