@@ -11,6 +11,7 @@ pub mod cleanup;
 pub mod hardware;
 pub mod lists;
 pub mod map;
+pub mod scan;
 pub mod squarify;
 pub mod ticks;
 pub mod verdict;
@@ -44,7 +45,28 @@ pub struct Shown {
     pub error: Option<IpcError>,
 }
 
+/// What stands on the page, by what the core has answered. A refresh that fails adds its banner and changes none of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageState {
+    /// No answer yet: still blocks
+    Loading,
+    /// The first read failed: the banner alone
+    Failed,
+    /// Never scanned: the verdict asks for a scan, the lists and the map are not there
+    Unscanned,
+    Ready,
+}
+
 impl Shown {
+    pub fn state(&self) -> PageState {
+        match &self.overview {
+            Some(overview) if overview.scan.is_some() => PageState::Ready,
+            Some(_) => PageState::Unscanned,
+            None if self.error.is_some() => PageState::Failed,
+            None => PageState::Loading,
+        }
+    }
+
     /// An answer replaces the overview; a failed read keeps the last one under its error.
     pub fn take(&mut self, answer: Result<DisksOverview, IpcError>) {
         match answer {
@@ -78,6 +100,7 @@ mod tests {
 
     use super::*;
     use crate::ipc::IpcErrorKind;
+    use crate::views::disks::ticks::tests::{SCAN, items, scan};
 
     fn answered(free_bytes: u64) -> DisksOverview {
         DisksOverview {
@@ -109,6 +132,30 @@ mod tests {
         shown.take(Ok(answered(2)));
         assert_eq!(shown.overview, Some(answered(2)));
         assert_eq!(shown.error, None);
+    }
+
+    #[test]
+    fn the_page_is_loading_or_failed_until_the_first_overview() {
+        let mut shown = Shown::default();
+        assert_eq!(shown.state(), PageState::Loading);
+        shown.take(Err(failed()));
+        assert_eq!(shown.state(), PageState::Failed);
+    }
+
+    #[test]
+    fn an_overview_says_whether_there_was_a_scan_and_a_failed_refresh_changes_nothing() {
+        let mut shown = Shown::default();
+        shown.take(Ok(answered(1)));
+        assert_eq!(shown.state(), PageState::Unscanned);
+        shown.take(Err(failed()));
+        assert_eq!(shown.state(), PageState::Unscanned);
+        shown.take(Ok(DisksOverview {
+            scan: Some(scan(SCAN, items())),
+            ..answered(1)
+        }));
+        assert_eq!(shown.state(), PageState::Ready);
+        shown.take(Err(failed()));
+        assert_eq!(shown.state(), PageState::Ready);
     }
 
     #[test]

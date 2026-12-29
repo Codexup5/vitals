@@ -18,6 +18,22 @@ pub(super) fn is_size_unread(candidate: &Candidate) -> bool {
     candidate.needs_admin && candidate.bytes == 0
 }
 
+/// The size is a bound: the core says so, or there is no path. Docker prunes inside its disk image, and Windows may get
+/// the space back only after compacting.
+pub(super) fn is_bound(candidate: &Candidate) -> bool {
+    candidate.is_upper_bound || candidate.path.is_none()
+}
+
+/// The size in words, with "up to" before a bound
+pub(super) fn size_label(bytes: u64, is_upper_bound: bool, locale: Locale) -> String {
+    let size = format::bytes(bytes, locale);
+    if is_upper_bound {
+        (locale.texts().disks.up_to)(&size)
+    } else {
+        size
+    }
+}
+
 /// The rows of a group, biggest first
 fn shown_of(candidates: &[Candidate], group: Group) -> Vec<&Candidate> {
     let mut shown: Vec<&Candidate> = candidates
@@ -65,7 +81,6 @@ impl CleanupLists {
 fn cleanup_row(candidate: &Candidate, is_twice: bool, locale: Locale) -> CleanupRow {
     let texts = &locale.texts().disks;
     let (title, note) = locale.texts().disk.candidate(candidate.kind);
-    let size = format::bytes(candidate.bytes, locale);
     let path = candidate
         .path
         .as_ref()
@@ -75,10 +90,8 @@ fn cleanup_row(candidate: &Candidate, is_twice: bool, locale: Locale) -> Cleanup
         title,
         size: if is_size_unread(candidate) {
             texts.size_unknown.to_owned()
-        } else if candidate.is_upper_bound {
-            (texts.up_to)(&size)
         } else {
-            size
+            size_label(candidate.bytes, is_bound(candidate), locale)
         },
         note,
         second_line: path.clone().filter(|_| is_twice),
@@ -100,19 +113,16 @@ fn cleanup_rows(shown: &[&Candidate], locale: Locale) -> Vec<CleanupRow> {
 /// The safe items and the ones to check, biggest first; an item too small to be worth a row is in neither.
 pub fn cleanup_lists(candidates: &[Candidate], locale: Locale) -> CleanupLists {
     let review = shown_of(candidates, Group::Review);
-    let sum = format::bytes(review.iter().map(|candidate| candidate.bytes).sum(), locale);
-    let is_bound = review
-        .iter()
-        .any(|candidate| candidate.is_upper_bound || candidate.path.is_none());
+    let sum = size_label(
+        review.iter().map(|candidate| candidate.bytes).sum(),
+        review.iter().any(|candidate| is_bound(candidate)),
+        locale,
+    );
     CleanupLists {
         safe: cleanup_rows(&shown_of(candidates, Group::Safe), locale),
         review: ReviewList {
             rows: cleanup_rows(&review, locale),
-            sum: if is_bound {
-                (locale.texts().disks.up_to)(&sum)
-            } else {
-                sum
-            },
+            sum,
         },
     }
 }
@@ -167,6 +177,13 @@ mod tests {
                 can_tick: true,
             }
         );
+    }
+
+    #[test]
+    fn a_row_without_a_path_is_a_bound() {
+        let pathless = Candidate::new(Group::Safe, CandidateKind::DockerDangling, None, GIB);
+        let lists = cleanup_lists(&[pathless], Locale::En);
+        assert_eq!(lists.safe[0].size, "up to 1.0 GB");
     }
 
     #[test]

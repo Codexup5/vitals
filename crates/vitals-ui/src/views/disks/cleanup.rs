@@ -5,6 +5,7 @@ use vitals_ipc::{
     PreviewItem,
 };
 
+use super::lists::{is_bound, size_label};
 use crate::format;
 use crate::i18n::Locale;
 
@@ -86,7 +87,6 @@ pub struct Question {
 }
 
 pub fn question_of(preview: &CleanupPreview, candidates: &[Candidate], locale: Locale) -> Question {
-    let texts = &locale.texts().disks;
     let going: Vec<&PreviewItem> = preview
         .items
         .iter()
@@ -98,23 +98,14 @@ pub fn question_of(preview: &CleanupPreview, candidates: &[Candidate], locale: L
             .find(|candidate| candidate.id == item.candidate_id)
     };
     // a command frees only a part of what the scan saw
-    let is_bound = |item: &PreviewItem| {
-        item.how == CleanupHow::Command
-            || candidate_of(item).is_some_and(|candidate| candidate.is_upper_bound)
-    };
-    let size = |bytes: u64, is_upper_bound: bool| {
-        let size = format::bytes(bytes, locale);
-        if is_upper_bound {
-            (texts.up_to)(&size)
-        } else {
-            size
-        }
+    let is_item_bound = |item: &PreviewItem| {
+        item.how == CleanupHow::Command || candidate_of(item).is_some_and(is_bound)
     };
     let rows = going
         .iter()
         .map(|item| QuestionRow {
             title: locale.texts().disk.candidate(item.kind).0,
-            size: size(item.bytes, is_bound(item)),
+            size: size_label(item.bytes, is_item_bound(item), locale),
             path: candidate_of(item)
                 .filter(|_| going.iter().filter(|other| other.kind == item.kind).count() > 1)
                 .and_then(|candidate| candidate.path.as_ref())
@@ -125,9 +116,10 @@ pub fn question_of(preview: &CleanupPreview, candidates: &[Candidate], locale: L
         plan_id: preview.plan_id,
         ids: going.iter().map(|item| item.candidate_id.clone()).collect(),
         rows,
-        total: size(
+        total: size_label(
             going.iter().map(|item| item.bytes).sum(),
-            going.iter().any(|item| is_bound(item)),
+            going.iter().any(|item| is_item_bound(item)),
+            locale,
         ),
         notes: notes_of(preview, locale),
         is_empty: going

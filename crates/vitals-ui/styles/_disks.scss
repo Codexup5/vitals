@@ -1,5 +1,5 @@
-// The disks screen: the verdict with its panel, the two columns (the cleanup lists and their dialog, the folder map of
-// `_disks-map.scss`), the volumes and the drives
+// The disks screen: the verdict with its panel, the two columns (the cleanup lists of `_disks-lists.scss`, the folder
+// map of `_disks-map.scss`), the volumes and the drives
 
 @use 'mixins';
 
@@ -199,61 +199,6 @@
   }
 }
 
-// The two cleanup lists; the last one stretches to the foot of the map
-.disks-lists {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-
-  .disks-list:last-of-type {
-    flex: 1;
-  }
-}
-
-.disks-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px var(--space-4);
-    align-items: baseline;
-    justify-content: space-between;
-
-    span {
-      color: var(--color-text-muted);
-      font-size: var(--font-size-small);
-    }
-  }
-
-  h2[data-fate]::before {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    margin-right: var(--space-2);
-    border-radius: 3px;
-    background: var(--tone);
-    content: '';
-  }
-
-  // the size is what a row is read for
-  .row-title {
-    font-weight: inherit;
-  }
-
-  .mono {
-    font-weight: var(--font-weight-semibold);
-  }
-
-  li + li {
-    border-top: 1px solid var(--color-border);
-  }
-}
-
 // The cards of the lists and of the hardware: a heading over a bare list
 :is(.disks-list, .disks-hardware) {
   h2 {
@@ -267,116 +212,6 @@
     padding: 0;
     list-style: none;
   }
-}
-
-// A row: the tick with the title and the size, the chevron beside them
-.disks-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--size-row);
-}
-
-.disks-pick {
-  display: flex;
-  flex: 1;
-  gap: var(--space-2);
-  align-items: center;
-  min-width: 0;
-
-  &:has(input:disabled) {
-    cursor: default;
-  }
-}
-
-.disks-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-
-  small {
-    display: block;
-  }
-
-  // "by hand" is a remark, not a call to act
-  .tag {
-    background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
-    color: var(--color-text);
-  }
-}
-
-// An item to do by hand keeps its title in line with the ticked ones
-.disks-no-tick {
-  flex: none;
-  width: 18px;
-}
-
-.disks-open {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--touch-target);
-  padding: 0;
-  background: transparent;
-
-  .glyph {
-    width: 15px;
-    height: 15px;
-  }
-
-  &[aria-expanded='true'] .glyph {
-    rotate: 180deg;
-  }
-}
-
-.disks-more {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  align-items: flex-start;
-  padding: 0 0 var(--space-3) var(--space-5);
-
-  // the button lies on the surface of the card: only its edge tells it apart
-  button {
-    border: 1px solid var(--color-border-control);
-  }
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-// The rows of the dialog scroll on their own, so the total and the buttons stay in sight
-.disks-asked {
-  max-height: 40vh;
-  overflow-y: auto;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    gap: var(--space-4);
-    justify-content: space-between;
-    padding: var(--space-1) 0;
-
-    > span:first-child {
-      min-width: 0;
-    }
-  }
-
-  small {
-    display: block;
-  }
-}
-
-.disks-total {
-  display: flex;
-  gap: var(--space-4);
-  justify-content: space-between;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-  font-weight: var(--font-weight-bold);
 }
 
 // The volumes and the drives

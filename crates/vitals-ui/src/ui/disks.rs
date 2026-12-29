@@ -4,6 +4,7 @@
 
 mod cleanup;
 mod hardware;
+mod heading;
 mod lists;
 mod map;
 mod verdict;
@@ -12,6 +13,7 @@ use std::time::Duration;
 
 use cleanup::CleanupDialog;
 use hardware::Hardware;
+use heading::{Heading, Unread, Unscanned};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use lists::{Lists, RowWiring};
@@ -22,44 +24,43 @@ use vitals_ipc::{
     RevealPathArgs, ScanResult, ScanStatus, command,
 };
 
-use super::widgets::{Failure, Skeleton, SkeletonKind};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::preferences::PreferencesStore;
 use crate::views::disks::cleanup::{CleanupStage, Question, outcome_of, question_of};
-use crate::views::disks::lists::{CleanupLists, cleanup_lists};
+use crate::views::disks::lists::cleanup_lists;
+use crate::views::disks::scan::ScanWatch;
 use crate::views::disks::ticks::Ticks;
 use crate::views::disks::verdict::{Deed, DisksVerdict, VerdictInput, verdict_of};
-use crate::views::disks::{Shown, scan_label};
+use crate::views::disks::{PageState, Shown};
 
 const SCAN_POLL: Duration = Duration::from_secs(1);
 
 type Answer<T> = LocalResource<Result<T, IpcError>>;
 
-fn is_running(status: Answer<ScanStatus>) -> bool {
-    status
-        .get()
-        .and_then(Result::ok)
-        .is_some_and(|status| status.is_running)
-}
-
-/// The status of the scan, polled once a second while it runs; when it turns from running to idle, the overview is
-/// read again for the new result.
-fn watch_scan(overview: Answer<DisksOverview>) -> Answer<ScanStatus> {
+/// Follows the scan: the status is polled once a second while it runs; when it ends, the overview is read again for the
+/// new result, and the scan is over for the page once that has answered
+fn watch_scan(overview: Answer<DisksOverview>) -> (RwSignal<ScanWatch>, Answer<ScanStatus>) {
     let status = LocalResource::new(|| async {
         ipc::call::<ScanStatus, _>(command::SCAN_STATUS, &()).await
     });
-    let was_running = StoredValue::new(false);
+    let watch = RwSignal::new(ScanWatch::default());
     Effect::new(move |_| {
-        let running = is_running(status);
-        if was_running.get_value() && !running {
+        let Some(answer) = status.get() else {
+            return;
+        };
+        if watch.try_update(|watch| watch.told(answer.ok())) == Some(true) {
             overview.refetch();
         }
-        was_running.set_value(running);
+    });
+    Effect::new(move |_| {
+        if overview.get().is_some() {
+            watch.update(ScanWatch::read);
+        }
     });
     if let Ok(poll) = set_interval_with_handle(
         move || {
-            if was_running.get_value() {
+            if watch.with_untracked(|watch| watch.progress().is_some()) {
                 status.refetch();
             }
         },
@@ -67,17 +68,17 @@ fn watch_scan(overview: Answer<DisksOverview>) -> Answer<ScanStatus> {
     ) {
         on_cleanup(move || poll.clear());
     }
-    status
+    (watch, status)
 }
 
 /// Asks the core to scan the home; the status is read again so the poll sees the scan run
-fn start_scan(is_starting: RwSignal<bool>, failed: RwSignal<bool>, status: Answer<ScanStatus>) {
-    is_starting.set(true);
+fn start_scan(watch: RwSignal<ScanWatch>, failed: RwSignal<bool>, status: Answer<ScanStatus>) {
+    watch.update(ScanWatch::ask);
     spawn_local(async move {
         let answer: Result<bool, IpcError> = ipc::call(command::SCAN_START, &()).await;
         // The page may be gone by the time the core answers: then there is nothing to update
         if failed.try_set(answer.is_err()).is_none() {
-            is_starting.try_set(false);
+            watch.try_update(|watch| watch.asked(answer.is_ok()));
             status.refetch();
         }
     });
@@ -140,13 +141,14 @@ fn run_cleanup(
             ipc::UAC_DEADLINE_MS,
         )
         .await;
-        let Some(locale) = locale.try_get_untracked() else {
-            return;
-        };
-        // A failed run may have deleted a part, so its items are unticked too
+        // A failed run may have deleted a part, so its items are unticked too. The ticks outlive the page, so this holds
+        // when the page is gone as well
         if let Some(finished_at) = finished_at {
             ticks.try_update(|ticks| ticks.untick(finished_at, &question.ids));
         }
+        let Some(locale) = locale.try_get_untracked() else {
+            return;
+        };
         stage.try_set(match answer {
             Ok(report) => CleanupStage::Done(outcome_of(&report, locale)),
             Err(_) => CleanupStage::RunFailed,
@@ -174,14 +176,13 @@ fn last_shown(overview: Answer<DisksOverview>) -> Memo<Shown> {
 /// The verdict over all that changes it; none before the first overview
 fn watch_verdict(
     shown: Memo<Shown>,
-    status: Answer<ScanStatus>,
-    is_starting: RwSignal<bool>,
+    watch: RwSignal<ScanWatch>,
     ticks: RwSignal<Ticks>,
     stage: RwSignal<CleanupStage>,
     locale: Signal<Locale>,
 ) -> Memo<Option<DisksVerdict>> {
     Memo::new(move |_| {
-        let status = status.get().and_then(Result::ok);
+        let scan = watch.get();
         let locale = locale.get();
         shown.with(|shown| {
             let overview = shown.overview.as_ref()?;
@@ -189,10 +190,9 @@ fn watch_verdict(
                 stage.with(|stage| {
                     let input = VerdictInput {
                         overview,
-                        status: status.as_ref(),
+                        scan,
                         ticks,
                         stage,
-                        is_starting: is_starting.get(),
                     };
                     verdict_of(&input, locale)
                 })
@@ -209,18 +209,18 @@ pub fn DisksPage() -> impl IntoView {
         ipc::call::<DisksOverview, _>(command::DISKS_OVERVIEW, &()).await
     });
     let shown = last_shown(overview);
-    let status = watch_scan(overview);
-    let is_starting = RwSignal::new(false);
-    let scan_busy = Signal::derive(move || is_running(status) || is_starting.get());
+    let (watch, status) = watch_scan(overview);
+    let scan_busy = Signal::derive(move || watch.get().is_scanning());
     let scan_failed = RwSignal::new(false);
     let reveal_failed = RwSignal::new(false);
     let map_reveal_failed = RwSignal::new(false);
     // Kept here, not in the map: a refresh draws its tiles anew
     let group = RwSignal::new(None);
-    let ticks = RwSignal::new(Ticks::default());
+    // Provided above the router: what was ticked and unticked outlives a visit of the page
+    let ticks = expect_context::<RwSignal<Ticks>>();
     let stage = RwSignal::new(CleanupStage::Idle);
 
-    let has_overview = Memo::new(move |_| shown.with(|shown| shown.overview.is_some()));
+    let page = Memo::new(move |_| shown.with(Shown::state));
     let finished_at =
         Memo::new(move |_| shown.with(|shown| scan_of(shown).map(|scan| scan.finished_at)));
     let lists = Memo::new(move |_| {
@@ -229,14 +229,14 @@ pub fn DisksPage() -> impl IntoView {
     });
     let ticked =
         Memo::new(move |_| shown.with(|shown| ticks.with(|ticks| ticks.ids(scan_of(shown)))));
-    let verdict = watch_verdict(shown, status, is_starting, ticks, stage, locale);
+    let verdict = watch_verdict(shown, watch, ticks, stage, locale);
     // A scan, a preview, the dialog or a cleanup is on: the ticks and the scan wait
     let locked = Signal::derive(move || scan_busy.get() || stage.with(CleanupStage::is_busy));
 
     // A new scan ends what was said of the last run, and so does a tick
     let scan = move || {
         stage.set(CleanupStage::Idle);
-        start_scan(is_starting, scan_failed, status);
+        start_scan(watch, scan_failed, status);
     };
     let on_deed = Callback::new(move |deed: Deed| {
         let result = shown.with_untracked(|shown| scan_of(shown).cloned());
@@ -274,11 +274,11 @@ pub fn DisksPage() -> impl IntoView {
     view! {
         <main class="page disks">
             <Heading shown lists locked scan_busy on_scan=scan locale />
-            <Unread shown has_overview scan_failed on_retry=move || overview.refetch() locale />
-            <Show when=move || has_overview.get()>
+            <Unread shown page scan_failed on_retry=move || overview.refetch() locale />
+            <Show when=move || matches!(page.get(), PageState::Unscanned | PageState::Ready)>
                 <VerdictBlock verdict on_deed />
                 <Show
-                    when=move || finished_at.get().is_some()
+                    when=move || page.get() == PageState::Ready
                     fallback=move || view! { <Unscanned locale /> }
                 >
                     <div class="disks-columns">
@@ -296,96 +296,5 @@ pub fn DisksPage() -> impl IntoView {
             </Show>
             <CleanupDialog stage on_run locale />
         </main>
-    }
-}
-
-/// The title with the time of the scan; "Scan again" stands here only while a list has items: without them the button
-/// of the verdict scans
-#[component]
-fn Heading(
-    shown: Memo<Shown>,
-    lists: Memo<Option<CleanupLists>>,
-    locked: Signal<bool>,
-    scan_busy: Signal<bool>,
-    on_scan: impl Fn() + Copy + Send + Sync + 'static,
-    locale: Signal<Locale>,
-) -> impl IntoView {
-    let scanned = Memo::new(move |_| {
-        let locale = locale.get();
-        shown.with(|shown| scan_of(shown).map(|_| scan_label(shown.overview.as_ref(), locale)))
-    });
-    let has_items = Memo::new(move |_| {
-        lists.with(|lists| lists.as_ref().is_some_and(|lists| !lists.is_empty()))
-    });
-    view! {
-        <header class="disks-head">
-            <h1>{move || locale.get().texts().disks.title}</h1>
-            {move || scanned.get().map(|scanned| view! { <p class="muted">{scanned}</p> })}
-            <Show when=move || has_items.get()>
-                <button
-                    type="button"
-                    // not `disabled`, so the pressed button keeps the focus while the scan runs
-                    aria-disabled=move || locked.get().to_string()
-                    aria-busy=move || scan_busy.get().to_string()
-                    on:click=move |_| {
-                        if !locked.get_untracked() {
-                            on_scan();
-                        }
-                    }
-                >
-                    {move || locale.get().texts().disks.scan_again}
-                </button>
-            </Show>
-        </header>
-    }
-}
-
-/// What the page has no answer for: a scan that did not start, an overview that failed or is still on its way
-#[component]
-fn Unread(
-    shown: Memo<Shown>,
-    has_overview: Memo<bool>,
-    scan_failed: RwSignal<bool>,
-    on_retry: impl Fn() + Copy + Send + Sync + 'static,
-    locale: Signal<Locale>,
-) -> impl IntoView {
-    let failed = Memo::new(move |_| {
-        shown.with(|shown| shown.error.as_ref().map(|error| error.text(locale.get())))
-    });
-    view! {
-        {move || {
-            scan_failed
-                .get()
-                .then(|| view! { <p role="alert">{locale.get().texts().disks.scan_failed}</p> })
-        }}
-        {move || {
-            failed
-                .get()
-                .map(|message| {
-                    view! { <Failure message retry=locale.get().texts().common.retry on_retry /> }
-                })
-        }}
-        {move || {
-            (!has_overview.get() && failed.get().is_none())
-                .then(|| {
-                    view! {
-                        <div class="disks-wait">
-                            {(0..5)
-                                .map(|_| view! { <Skeleton kind=SkeletonKind::Block /> })
-                                .collect_view()}
-                        </div>
-                    }
-                })
-        }}
-    }
-}
-
-/// Where the lists and the map will stand, before the first scan
-#[component]
-fn Unscanned(locale: Signal<Locale>) -> impl IntoView {
-    view! {
-        <section class="card disks-soon">
-            <p class="muted">{move || locale.get().texts().disks.unscanned_hint}</p>
-        </section>
     }
 }

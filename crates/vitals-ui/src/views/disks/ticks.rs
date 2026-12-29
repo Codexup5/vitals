@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use vitals_ipc::{Candidate, CandidateKind, Group, ScanResult};
 
-use super::lists::is_shown;
+use super::lists::{is_bound, is_shown};
 
 /// The drive the verdict counts for
 pub(super) const SYSTEM_DRIVE: &str = "C";
@@ -113,7 +113,7 @@ pub struct Sum {
 pub fn sum_of_ticks(ticks: &Ticks, scan: Option<&ScanResult>) -> Sum {
     let mut sum = Sum::default();
     for candidate in scan.into_iter().flat_map(|scan| ticks.ticked(scan)) {
-        let is_bound = candidate.is_upper_bound || candidate.path.is_none();
+        let is_bound = is_bound(candidate);
         sum.count += 1;
         sum.bytes += candidate.bytes;
         sum.is_upper_bound |= is_bound;
