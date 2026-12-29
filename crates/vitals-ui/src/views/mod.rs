@@ -2,7 +2,6 @@
 
 pub mod advice;
 pub mod chart;
-pub mod cleanup;
 pub mod disks;
 pub mod dots;
 pub mod errors;

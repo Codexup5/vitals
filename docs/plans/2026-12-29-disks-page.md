@@ -97,7 +97,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p xtask --locked`, `cargo test -p vitals-ui --locked advice`
   - Commit: `refactor(ui): share the row and the verdict styles`
-- [ ] **5 Cut the Disks view model into files, no change of content** (D1)
+- [x] **5 Cut the Disks view model into files, no change of content** (D1)
   - Files: `crates/vitals-ui/src/views/disks.rs` — stays the parent: Tone, Kpi, DisksView, scan_label, disks_view and their tests, the child modules as pub mod, and re-exports so that no importer changes;
     `crates/vitals-ui/src/views/disks/` — create four files by cutting, each with its own tests moved along: squarify.rs (Rect, squarify, four tests), treemap.rs (the treemap, is_inside, cleanup_status, four tests), lists.rs (WORTH_SHOWING, sum_of, the recommendation rows, one test), hardware.rs (rings, volume and drive rows, percent, the ring test); and cleanup.rs, moved with git from the next path;
     `crates/vitals-ui/src/views/cleanup.rs` — moved into the folder above;

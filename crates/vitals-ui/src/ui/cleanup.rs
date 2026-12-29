@@ -12,7 +12,7 @@ use vitals_ipc::{
 use super::widgets::{ConfirmDialog, ConfirmTone};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
-use crate::views::cleanup::{PreviewView, preview_view, report_lines, safe_ids, selection};
+use crate::views::disks::cleanup::{PreviewView, preview_view, report_lines, safe_ids, selection};
 
 /// Where the cleanup is; it lives on the page, so a refresh of the screen keeps the confirmation and the report
 #[derive(Debug, Clone, PartialEq, Eq)]
