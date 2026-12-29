@@ -21,6 +21,18 @@ pub enum Mood {
     Neutral,
 }
 
+impl Mood {
+    /// The value of `data-mood`, by which the styles fill the block
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Mood::Alarm => "alarm",
+            Mood::Calm => "calm",
+            Mood::Neutral => "neutral",
+        }
+    }
+}
+
 /// The main button of the verdict
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Action {

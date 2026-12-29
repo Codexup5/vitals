@@ -14,7 +14,7 @@ use super::widgets::{Empty, Failure};
 use crate::modules::Module;
 use crate::overview_store::OverviewStore;
 use crate::preferences::PreferencesStore;
-use crate::views::advice::{Action, Mood, Todo};
+use crate::views::advice::{Action, Todo};
 use crate::views::disks::Tone;
 use crate::views::overview::{Fact, OverviewView, Page, Strip, screen_of};
 use crate::views::readings::{Reading, ReadingView};
@@ -172,14 +172,6 @@ fn FirstStart(sentence: &'static str) -> impl IntoView {
     }
 }
 
-const fn mood_code(mood: Mood) -> &'static str {
-    match mood {
-        Mood::Alarm => "alarm",
-        Mood::Calm => "calm",
-        Mood::Neutral => "neutral",
-    }
-}
-
 /// The verdict in words with its button, and what takes the system drive beside it
 #[component]
 fn VerdictBlock(screen: Memo<OverviewView>) -> impl IntoView {
@@ -192,7 +184,7 @@ fn VerdictBlock(screen: Memo<OverviewView>) -> impl IntoView {
         <section
             class="verdict"
             data-mood=move || {
-                verdict.with(|shown| shown.as_ref().map(|verdict| mood_code(verdict.mood)))
+                verdict.with(|shown| shown.as_ref().map(|verdict| verdict.mood.code()))
             }
         >
             <div class="verdict-told">

@@ -36,6 +36,7 @@ pub enum Icon {
     Chip,
     Card,
     Memory,
+    Chevron,
 }
 
 /// The strokes of the parts of the PC, kept apart so that `Icon::paths` stays readable
@@ -71,7 +72,7 @@ const MEMORY: &[&str] = &[
 
 impl Icon {
     /// Every icon, in the order of the enum
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Overview,
         Self::Errors,
         Self::Disks,
@@ -92,6 +93,7 @@ impl Icon {
         Self::Chip,
         Self::Card,
         Self::Memory,
+        Self::Chevron,
     ];
 
     /// The `d` attributes of the strokes that draw the icon
@@ -170,6 +172,7 @@ impl Icon {
             Self::Chip => CHIP,
             Self::Card => CARD,
             Self::Memory => MEMORY,
+            Self::Chevron => &["m6 9 6 6 6-6"],
         }
     }
 }

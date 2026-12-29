@@ -49,23 +49,33 @@ fn as_float(bytes: u64) -> f64 {
     bytes as f64
 }
 
-/// `207,6` in Russian, `207.6 GB` in English; below a gigabyte in megabytes, as Explorer shows it (binary units).
-pub fn bytes(bytes: u64, locale: Locale) -> String {
-    let texts = &locale.texts().common;
-    let value = as_float(bytes);
-    if value >= GIGABYTE {
-        format!("{} {}", decimal(value / GIGABYTE, locale), texts.gigabytes)
-    } else {
-        format!("{} {}", decimal(value / MEGABYTE, locale), texts.megabytes)
-    }
-}
-
 /// A number apart from its unit: a tile sets the digits in the dot font, which has Latin letters only, and the unit
 /// beside them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Figure {
     pub digits: String,
     pub unit: &'static str,
+}
+
+/// The digits and the unit of a size apart; below a gigabyte in megabytes, as Explorer shows it (binary units).
+pub fn size_figure(bytes: u64, locale: Locale) -> Figure {
+    let texts = &locale.texts().common;
+    let value = as_float(bytes);
+    let (value, unit) = if value >= GIGABYTE {
+        (value / GIGABYTE, texts.gigabytes)
+    } else {
+        (value / MEGABYTE, texts.megabytes)
+    };
+    Figure {
+        digits: decimal(value, locale),
+        unit,
+    }
+}
+
+/// `207,6` in Russian, `207.6 GB` in English: the two parts of [`size_figure`] in one line.
+pub fn bytes(bytes: u64, locale: Locale) -> String {
+    let Figure { digits, unit } = size_figure(bytes, locale);
+    format!("{digits} {unit}")
 }
 
 /// A reading as a whole number.
@@ -161,6 +171,17 @@ mod tests {
         assert_eq!(
             bytes(1_500 * 1024 * 1024 * 1024, Locale::Ru),
             format!("1\u{a0}500,0 {gigabytes}")
+        );
+    }
+
+    #[test]
+    fn a_size_figure_keeps_the_digits_apart_from_the_unit() {
+        let size = size_figure(108 * 1024 * 1024 * 1024, Locale::En);
+        assert_eq!((size.digits.as_str(), size.unit), ("108.0", "GB"));
+        let small = size_figure(3 * 1024 * 1024, Locale::Ru);
+        assert_eq!(
+            (small.digits.as_str(), small.unit),
+            ("3,0", Locale::Ru.texts().common.megabytes)
         );
     }
 

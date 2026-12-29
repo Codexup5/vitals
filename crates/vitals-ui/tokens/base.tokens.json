@@ -238,84 +238,6 @@
         }
       }
     },
-    "category-documents": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.4235, 0.7216, 1.0],
-        "hex": "#6cb8ff"
-      }
-    },
-    "category-dev-tools": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.7686, 0.6471, 1.0],
-        "hex": "#c4a5ff"
-      }
-    },
-    "category-code": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.5608, 0.8392, 0.5804],
-        "hex": "#8fd694"
-      }
-    },
-    "category-sdks": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.4353, 0.8627, 0.8157],
-        "hex": "#6fdcd0"
-      }
-    },
-    "category-ai": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.949, 0.6627, 0.8471],
-        "hex": "#f2a9d8"
-      }
-    },
-    "category-caches": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [1.0, 0.698, 0.4784],
-        "hex": "#ffb27a"
-      }
-    },
-    "category-system": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.5608, 0.6392, 0.7804],
-        "hex": "#8fa3c7"
-      }
-    },
-    "category-other": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.7725, 0.7725, 0.7725],
-        "hex": "#c5c5c5"
-      }
-    },
-    "on-category": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.0, 0.0, 0.0],
-        "hex": "#000000"
-      },
-      "$extensions": {
-        "kit": {
-          "role": "text",
-          "surfaces": [
-            "{color.category-documents}",
-            "{color.category-dev-tools}",
-            "{color.category-code}",
-            "{color.category-sdks}",
-            "{color.category-ai}",
-            "{color.category-caches}",
-            "{color.category-system}",
-            "{color.category-other}"
-          ]
-        }
-      }
-    },
     "ok": {
       "$value": {
         "colorSpace": "srgb",
@@ -671,6 +593,12 @@
         "unit": "px"
       }
     },
+    "button": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
     "inner": {
       "$value": {
         "value": 14,
@@ -770,6 +698,12 @@
     "dots": {
       "$value": {
         "value": 60,
+        "unit": "px"
+      }
+    },
+    "dots-panel": {
+      "$value": {
+        "value": 48,
         "unit": "px"
       }
     }
@@ -971,12 +905,6 @@
     "tile-min": {
       "$value": {
         "value": 200,
-        "unit": "px"
-      }
-    },
-    "ring": {
-      "$value": {
-        "value": 96,
         "unit": "px"
       }
     },

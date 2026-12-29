@@ -2,7 +2,6 @@
 
 mod appearance;
 pub mod chart;
-mod cleanup;
 mod disks;
 mod errors;
 pub mod icons;
@@ -26,12 +25,15 @@ use leptos_router::path;
 use crate::modules::Module;
 use crate::overview_store::OverviewStore;
 use crate::preferences::PreferencesStore;
+use crate::views::disks::ticks::Ticks;
 use widgets::Eyebrow;
 
 #[component]
 pub fn App() -> impl IntoView {
     PreferencesStore::provide();
     OverviewStore::provide();
+    // Above the router, so leaving the Disks page does not forget what was ticked and unticked for the last scan
+    provide_context(RwSignal::new(Ticks::default()));
     view! {
         <Router>
             <Routes fallback=|| view! { <layout::Layout><NotFound /></layout::Layout> }>
