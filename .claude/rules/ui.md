@@ -28,8 +28,10 @@ styles, and it is clear which files those are.
 | `crates/vitals-ui/src/views/readings.rs` | the four reading tiles of Overview                                                        |
 | `crates/vitals-ui/src/views/usage.rs` | what takes the system drive: the bar and its legend                                          |
 | `crates/vitals-ui/src/views/advice.rs` | the verdict of Overview and the list of what to do                                          |
+| `crates/vitals-ui/src/views/disks/` | the Disks page as data, beside its parent `disks.rs`: the ticks, the verdict, the lists, the folder groups, the volumes and drives, the cleanup |
 | `crates/vitals-ui/src/overview_store.rs` | the one overview answer, shared by the frame and the page                                 |
 | `crates/vitals-ui/src/ui`          | Leptos components: they draw a view model and wire events, nothing more                            |
+| `crates/vitals-ui/src/ui/disks/`   | the blocks of the Disks page, components only; its parent `disks.rs` calls the core                |
 | `crates/vitals-ui/src/ui/widgets.rs` | the shared pieces: the top banner, pill, skeleton, empty state, centered confirm dialog          |
 | `crates/vitals-ui/src/ui/chart.rs` | the area chart component                                                                           |
 | `crates/vitals-ui/src/ui/icons.rs` | every icon: inline line SVG, stroke 1.7; no icon font, no image files                              |
@@ -59,18 +61,20 @@ styles, and it is clear which files those are.
 
 The owner's picks of 2026-12-07 (`docs/design/window-spec.json`), overridden on 2026-12-28 by the design `pixel` of the
 round `overview` (`docs/design/rounds.json`): its foundation holds in the whole window, its layout on Overview and the
-frame. A change of a pick is the owner's decision.
+frame. On 2026-12-29 the design `fused` of the round `disks` took over the Disks page. A change of a pick is the owner's
+decision.
 
 - **Colour.** Deep neutral grounds; `tokens/base.tokens.json` is the dark theme, `light.tokens.json` the layer on
   `:root[data-theme='light']`. The accent is the static Windows blue (not the live system accent). Status is green
   for ok, coral for a warning and crimson for a danger, never yellow or amber; it always carries its word too, never
-  colour alone. The verdict of Overview is filled with the alarm coral or the calm green. Each reading has its own hue.
+  colour alone. The verdict of Overview and the one of Disks are filled with the alarm coral or the calm green. Each reading has its own hue.
 - **Theme.** `System | Dark | Light` in `preferences.rs`: `System` is the default and follows Windows live through
   `prefers-color-scheme`; a pick in Settings is stored. Language and theme live in Settings, not in the frame.
-- **Shape and density.** Soft tiles: radius 20, a shadow, no border; a control 22, a block inside a tile 14. Compact:
+- **Shape and density.** Soft tiles: radius 20, a shadow, no border; a control 22 (12 on Disks), a block inside a tile 14. Compact:
   rows 36 px, readings 24 px; the rows of the navigation are 40 px.
-- **Type and motion.** Onest with tabular figures for every number; the scale 12 / 14 / 24, and on Overview and the frame
-  also 13, 16 and the 30 px verdict; Handjet only for the big digits of the reading tiles; line icons of
+- **Type and motion.** Onest with tabular figures for every number; the scale 12 / 14 / 24, and on Overview, Disks and the
+  frame also 13, 16 and the 30 px verdict; Handjet only for the big digits of the reading tiles and the two readings of
+  the Disks verdict; line icons of
   `ui/icons.rs`; transitions 150 ms with no bounce, none under `prefers-reduced-motion`.
 - **Frame.** Side navigation 232 px with icon, label and the value of the section, Overview first, the
   current row inverted, a coral badge on a section that needs attention, the PC card (uptime, last check, "Check again")

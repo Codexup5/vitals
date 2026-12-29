@@ -73,7 +73,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Size: small
   - Check: `cargo test -p xtask --locked`
   - Commit: `docs(design): record the pick of the disks round`
-- [ ] **2 Bring the canon to the design** (D1, D2, D9)
+- [x] **2 Bring the canon to the design** (D1, D2, D9)
   - Files: `.claude/rules/ui.md` — the edits listed in D9, nothing else
   - Executor: session — a canon edit rests on the owner's yes to this plan, and that word is in the session
   - Check: `cargo test -p xtask --locked`, then read the diff against D9
