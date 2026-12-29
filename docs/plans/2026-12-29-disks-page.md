@@ -120,8 +120,9 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
     `crates/vitals-ui/src/views/disks/cleanup.rs` — beside the old items: Question (plan id, ids, rows, total, notes, empty flag) with question_of(preview, candidates, locale), Outcome { freed, lines } with outcome_of(report, locale), and CleanupStage { Idle, Preparing, Asking(Question), Running, Done(Outcome), PreviewFailed, RunFailed }; the cases of D6;
     `crates/vitals-ui/src/views/disks.rs` — the two module lines, and Shown { overview, error } with take(answer): an answer replaces the overview and clears the error, an error keeps the last overview; two cases;
     `crates/vitals-ui/src/format.rs` — size_figure(bytes, locale): the digits and the unit of bytes apart, bytes built on it, with its body and test now;
-    `crates/vitals-ui/src/texts.rs` — the texts of D12 for the verdict, the panel and the dialog, RU and EN
-  - Executor: implementer. Except for `size_figure` the bodies are stubs with the final signatures. The workspace denies `todo!` and `panic!`, so a stub uses its parameters and returns an empty value of its type. Tests take Russian words from `Locale::Ru.texts()`: no Cyrillic in these files
+    `crates/vitals-ui/src/texts.rs` — the texts of D12 for the verdict, the panel and the dialog, RU and EN.
+    Except for size_figure the bodies are stubs with the final signatures. The workspace denies the macros todo and panic, so a stub uses its parameters and returns an empty value of its type. Tests take Russian words from Locale::Ru.texts(): no Cyrillic in these files
+  - Executor: implementer
   - Risk: critical — these cases decide which files the page asks the core to delete
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p vitals-ui --locked format`
   - Commit: `test(ui): add the cases of the cleanup ticks and the verdict`
@@ -130,8 +131,8 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
     `crates/vitals-ui/src/views/disks/verdict.rs` — the bodies, the order of the states as in D5;
     `crates/vitals-ui/src/views/disks/cleanup.rs` — the bodies; outcome_of reuses report_lines;
     `crates/vitals-ui/src/views/disks/lists.rs` — is_shown(candidate) cut out of the filter that stands there;
-    `crates/vitals-ui/src/views/disks.rs` — the body of take
-  - Executor: implementer. The tests of step 7 do not change
+    `crates/vitals-ui/src/views/disks.rs` — the body of take. The tests of step 7 do not change
+  - Executor: implementer
   - Risk: critical — the selection for an irreversible deletion
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p vitals-ui --locked format`
   - Commit: `feat(ui): tick the safe items and count what they free`
@@ -158,8 +159,8 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
     `crates/vitals-ui/src/ui/icons.rs` — Icon::Chevron, path m6 9 6 6 6-6, and the count of ALL;
     `crates/vitals-ui/styles/_disks.scss` — verdict (the mixins of step 4), panel, lists, dialog rows with their own scroll, glyphs of 15 px;
     `crates/vitals-ui/tokens/base.tokens.json` — a font size of 48 px for the panel digits, with the line height of the dots;
-    `crates/vitals-ui/styles/_tokens.scss` — rebuilt by the xtask command for tokens
-  - Executor: implementer. New files in the ui folder hold only components (D1)
+    `crates/vitals-ui/styles/_tokens.scss` — rebuilt by the xtask command for tokens. New files in the ui folder hold only components (D1)
+  - Executor: implementer
   - Risk: critical — this step wires the button that ends in a deletion; the way over preview, dialog and plan id stays the only one
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p vitals-ui --locked icons`, `cargo test -p xtask --locked`
   - Commit: `feat(ui): open the disks page with what can be freed`
@@ -184,8 +185,8 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`
   - Commit: `refactor(ui): delete the old disks counters, rings and treemap`
 - [ ] **14 Walk the page in the running panel** (D4, D5, D6, D7, D8)
-  - Files: `crates/vitals-ui/styles/` — corrections the walk asks for; `crates/vitals-ui/src/ui/disks/` — the same; `crates/vitals-ui/src/ui/disks.rs` — the same; `docs/known-issues.md` — a row only when a trap was met
-  - Executor: session — the walk deletes files and answers an admin prompt, and the look is judged by eye against the drawing
+  - Files: `crates/vitals-ui/styles/` — corrections the walk asks for; `crates/vitals-ui/src/ui/disks/` — the same; `crates/vitals-ui/src/ui/disks.rs` — the same; `docs/known-issues.md` — a row only when a trap was met. The session walks it: the walk deletes files and answers an admin prompt, and the look is judged by eye against the drawing
+  - Executor: session
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p xtask --locked`, then the walk.
     The installed Vitals is neither stopped nor touched. The debug panel runs with the variable VITALS_E2E_ROOT on a fixture folder in the scratchpad, a WebView2 profile of its own (WEBVIEW2_USER_DATA_FOLDER) and a config overlay in the scratchpad that holds the CDP port 9222, so no file of the repository changes.
     Fixture, under one root on drive C: `appdata/Vitals/vitals.db`, a copy of the database with the setting alerts.sending set to false before the first start; `temp/` with files older than 7 days, one new file and one held open by a program; `windows-temp/` with old files; `home/Desktop/Code/app` with a package.json, .next/cache and .turbo; `home/Desktop/Code/old` with node_modules and every date older than 30 days; `local/Docker/wsl/disk/docker_data.vhdx`; `home/Documents`, `home/Pictures`, `home/Downloads`, `home/AppData/Local/npm-cache`, `home/AppData/Local/Temp` and `home/AppData/Roaming/Some program` with files. Every item is above 1 MiB. The folders `local/pnpm/store` and `local/npm-cache` are not made: their cleanup starts the real pnpm and npm on this PC.
