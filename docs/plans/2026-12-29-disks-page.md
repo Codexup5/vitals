@@ -126,7 +126,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Risk: critical — these cases decide which files the page asks the core to delete
   - Check: `cargo test -p vitals-ui --locked disks`, `cargo test -p vitals-ui --locked format`
   - Commit: `test(ui): add the cases of the cleanup ticks and the verdict`
-- [ ] **8 The ticks, the sums, the verdict and the dialog as data** (D4, D5, D6)
+- [x] **8 The ticks, the sums, the verdict and the dialog as data** (D4, D5, D6)
   - Files: `crates/vitals-ui/src/views/disks/ticks.rs` — the bodies; whether an item is shown comes from one function shared with the lists;
     `crates/vitals-ui/src/views/disks/verdict.rs` — the bodies, the order of the states as in D5;
     `crates/vitals-ui/src/views/disks/cleanup.rs` — the bodies; outcome_of reuses report_lines;

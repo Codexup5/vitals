@@ -3,7 +3,31 @@
 
 use std::collections::BTreeMap;
 
-use vitals_ipc::{Candidate, ScanResult};
+use vitals_ipc::{Candidate, CandidateKind, Group, ScanResult};
+
+use super::lists::is_shown;
+
+/// The drive the verdict counts for
+pub(super) const SYSTEM_DRIVE: &str = "C";
+
+/// The user can tick it: the lists show it and it is not a disk image, which is compacted by hand.
+fn can_tick(candidate: &Candidate) -> bool {
+    is_shown(candidate) && candidate.kind != CandidateKind::Vhdx
+}
+
+/// Ticked until the user says otherwise: a safe item with something in it.
+pub(super) fn is_safe_default(candidate: &Candidate) -> bool {
+    can_tick(candidate) && candidate.group == Group::Safe && candidate.bytes > 0
+}
+
+/// An item without a path is pruned inside the disk image of Docker, which lies on the system drive.
+fn is_on_system(candidate: &Candidate) -> bool {
+    candidate.path.as_ref().is_none_or(|path| {
+        path.to_string_lossy()
+            .split_once(':')
+            .is_some_and(|(drive, _)| drive.eq_ignore_ascii_case(SYSTEM_DRIVE))
+    })
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ticks {
@@ -16,35 +40,58 @@ pub struct Ticks {
 impl Ticks {
     /// An item that is shown and is not a disk image: the user's change, else safe with something in it.
     pub fn is_ticked(&self, finished_at: i64, candidate: &Candidate) -> bool {
-        let _ = (&self.scan, &self.changed, finished_at, candidate);
-        false
+        let change = self
+            .changed
+            .get(&candidate.id)
+            .filter(|_| self.scan == Some(finished_at));
+        can_tick(candidate)
+            && change
+                .copied()
+                .unwrap_or_else(|| is_safe_default(candidate))
     }
 
     /// The user's tick on one item of the scan that finished at `finished_at`.
     pub fn set(&mut self, finished_at: i64, id: &str, is_ticked: bool) {
-        let _ = (
-            &mut self.scan,
-            &mut self.changed,
-            finished_at,
-            id,
-            is_ticked,
-        );
+        self.belong_to(finished_at);
+        self.changed.insert(id.to_owned(), is_ticked);
     }
 
     /// Every safe item with something in it is ticked again; what else is ticked stays.
     pub fn tick_safe(&mut self, scan: &ScanResult) {
-        let _ = (&mut self.scan, &mut self.changed, scan);
+        self.belong_to(scan.finished_at);
+        for candidate in scan.candidates.iter().filter(|item| is_safe_default(item)) {
+            self.changed.remove(&candidate.id);
+        }
     }
 
     /// The items of a finished run: what it left behind must not tick itself again.
     pub fn untick(&mut self, finished_at: i64, ids: &[String]) {
-        let _ = (&mut self.scan, &mut self.changed, finished_at, ids);
+        self.belong_to(finished_at);
+        self.changed
+            .extend(ids.iter().map(|id| (id.clone(), false)));
     }
 
     /// The ids of the ticked items, in the order of the scan.
     pub fn ids(&self, scan: Option<&ScanResult>) -> Vec<String> {
-        let _ = (&self.scan, &self.changed, scan);
-        Vec::new()
+        scan.map_or_else(Vec::new, |scan| {
+            self.ticked(scan)
+                .map(|candidate| candidate.id.clone())
+                .collect()
+        })
+    }
+
+    fn ticked<'a>(&'a self, scan: &'a ScanResult) -> impl Iterator<Item = &'a Candidate> {
+        scan.candidates
+            .iter()
+            .filter(|candidate| self.is_ticked(scan.finished_at, candidate))
+    }
+
+    /// The changes made for another scan are dropped before one of this scan is kept.
+    fn belong_to(&mut self, finished_at: i64) {
+        if self.scan != Some(finished_at) {
+            self.scan = Some(finished_at);
+            self.changed.clear();
+        }
     }
 }
 
@@ -64,8 +111,19 @@ pub struct Sum {
 }
 
 pub fn sum_of_ticks(ticks: &Ticks, scan: Option<&ScanResult>) -> Sum {
-    let _ = (ticks, scan);
-    Sum::default()
+    let mut sum = Sum::default();
+    for candidate in scan.into_iter().flat_map(|scan| ticks.ticked(scan)) {
+        let is_bound = candidate.is_upper_bound || candidate.path.is_none();
+        sum.count += 1;
+        sum.bytes += candidate.bytes;
+        sum.is_upper_bound |= is_bound;
+        sum.has_own_files |= candidate.group != Group::Safe;
+        if is_on_system(candidate) {
+            sum.on_system += candidate.bytes;
+            sum.system_is_upper_bound |= is_bound;
+        }
+    }
+    sum
 }
 
 #[cfg(test)]

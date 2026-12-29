@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use vitals_ipc::{
     Candidate, CandidateKind, CleanupHow, CleanupOutcome, CleanupPreview, CleanupReport, Group,
+    PreviewItem,
 };
 
 use crate::format;
@@ -79,25 +80,34 @@ pub fn preview_view(preview: &CleanupPreview, locale: Locale) -> PreviewView {
             &format::bytes(command_bytes, locale),
         ));
     }
-    if preview
-        .items
-        .iter()
-        .any(|item| item.needs_admin && item.how == CleanupHow::Files)
-    {
-        lines.push(texts.preview_admin.to_owned());
-    }
-    if count(CleanupHow::Manual) > 0 {
-        lines.push(texts.preview_manual.to_owned());
-    }
-    let refused = count(CleanupHow::Refused);
-    if refused > 0 {
-        lines.push((texts.preview_refused)(refused));
-    }
+    lines.extend(notes_of(preview, locale));
     PreviewView {
         plan_id: preview.plan_id,
         lines,
         is_empty: files == 0 && commands == 0,
     }
+}
+
+/// What the panel asks for, or will not do.
+fn notes_of(preview: &CleanupPreview, locale: Locale) -> Vec<String> {
+    let texts = &locale.texts().disks;
+    let count = |how: CleanupHow| preview.items.iter().filter(|item| item.how == how).count();
+    let mut notes = Vec::new();
+    if preview
+        .items
+        .iter()
+        .any(|item| item.needs_admin && item.how == CleanupHow::Files)
+    {
+        notes.push(texts.preview_admin.to_owned());
+    }
+    if count(CleanupHow::Manual) > 0 {
+        notes.push(texts.preview_manual.to_owned());
+    }
+    let refused = count(CleanupHow::Refused);
+    if refused > 0 {
+        notes.push((texts.preview_refused)(refused));
+    }
+    notes
 }
 
 /// What the run did, and what went wrong item by item.
@@ -156,8 +166,54 @@ pub struct Question {
 }
 
 pub fn question_of(preview: &CleanupPreview, candidates: &[Candidate], locale: Locale) -> Question {
-    let _ = (preview, candidates, locale);
-    Question::default()
+    let texts = &locale.texts().disks;
+    let going: Vec<&PreviewItem> = preview
+        .items
+        .iter()
+        .filter(|item| matches!(item.how, CleanupHow::Files | CleanupHow::Command))
+        .collect();
+    let candidate_of = |item: &PreviewItem| {
+        candidates
+            .iter()
+            .find(|candidate| candidate.id == item.candidate_id)
+    };
+    // a command frees only a part of what the scan saw
+    let is_bound = |item: &PreviewItem| {
+        item.how == CleanupHow::Command
+            || candidate_of(item).is_some_and(|candidate| candidate.is_upper_bound)
+    };
+    let size = |bytes: u64, is_upper_bound: bool| {
+        let size = format::bytes(bytes, locale);
+        if is_upper_bound {
+            (texts.up_to)(&size)
+        } else {
+            size
+        }
+    };
+    let rows = going
+        .iter()
+        .map(|item| QuestionRow {
+            title: locale.texts().disk.candidate(item.kind).0,
+            size: size(item.bytes, is_bound(item)),
+            path: candidate_of(item)
+                .filter(|_| going.iter().filter(|other| other.kind == item.kind).count() > 1)
+                .and_then(|candidate| candidate.path.as_ref())
+                .map(|path| path.display().to_string()),
+        })
+        .collect();
+    Question {
+        plan_id: preview.plan_id,
+        ids: going.iter().map(|item| item.candidate_id.clone()).collect(),
+        rows,
+        total: size(
+            going.iter().map(|item| item.bytes).sum(),
+            going.iter().any(|item| is_bound(item)),
+        ),
+        notes: notes_of(preview, locale),
+        is_empty: going
+            .iter()
+            .all(|item| item.how == CleanupHow::Files && item.files == 0),
+    }
 }
 
 /// What a finished run did
@@ -168,8 +224,10 @@ pub struct Outcome {
 }
 
 pub fn outcome_of(report: &CleanupReport, locale: Locale) -> Outcome {
-    let _ = (report, locale);
-    Outcome::default()
+    Outcome {
+        freed: report.total.freed,
+        lines: report_lines(report, locale),
+    }
 }
 
 /// Where the cleanup of the page is
@@ -189,7 +247,7 @@ pub enum CleanupStage {
 mod tests {
     use std::path::PathBuf;
 
-    use vitals_ipc::{CleanupItemReport, CleanupTally, PreviewItem};
+    use vitals_ipc::{CleanupItemReport, CleanupTally};
 
     use super::*;
     use crate::views::disks::ticks::tests::{GIB, a, b, c, e, f, g, ids_of};

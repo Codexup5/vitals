@@ -62,7 +62,13 @@ pub struct Shown {
 impl Shown {
     /// An answer replaces the overview; a failed read keeps the last one under its error.
     pub fn take(&mut self, answer: Result<DisksOverview, IpcError>) {
-        let _ = (&mut self.overview, &mut self.error, answer);
+        match answer {
+            Ok(overview) => {
+                self.overview = Some(overview);
+                self.error = None;
+            }
+            Err(error) => self.error = Some(error),
+        }
     }
 }
 

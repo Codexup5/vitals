@@ -8,6 +8,11 @@ use crate::i18n::Locale;
 /// Below a megabyte a row is noise: an empty `.turbo` of every package of a monorepo
 const WORTH_SHOWING: u64 = 1024 * 1024;
 
+/// A list has a row for it: it holds enough, or its size is unknown until admin rights are given.
+pub(super) fn is_shown(candidate: &Candidate) -> bool {
+    candidate.bytes >= WORTH_SHOWING || candidate.needs_admin
+}
+
 pub fn sum_of(candidates: &[Candidate], group: Group) -> u64 {
     candidates
         .iter()
@@ -73,10 +78,7 @@ pub fn recommendation_groups(candidates: &[Candidate], locale: Locale) -> Vec<Re
         .map(|group| {
             let mut chosen: Vec<&Candidate> = candidates
                 .iter()
-                .filter(|candidate| {
-                    candidate.group == group
-                        && (candidate.bytes >= WORTH_SHOWING || candidate.needs_admin)
-                })
+                .filter(|candidate| candidate.group == group && is_shown(candidate))
                 .collect();
             chosen.sort_by_key(|candidate| std::cmp::Reverse(candidate.bytes));
             let (title, hint) = match group {
