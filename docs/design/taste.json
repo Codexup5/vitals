@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "notes": [
+    {
+      "kind": "like",
+      "about": "layout",
+      "text": "One verdict with one button at the top, a dark screen with big digits beside it",
+      "why": "The page answers the main question first",
+      "source": "round disks, design fused, 2026-12-29",
+      "at": "2026-12-29T10:30:00.000Z"
+    },
+    {
+      "kind": "dislike",
+      "about": "layout",
+      "text": "Everything equally important, the main action at the bottom, a long heavy list",
+      "why": "It is unclear what to do first",
+      "source": "round disks, design fused, 2026-12-29",
+      "at": "2026-12-29T10:30:00.000Z"
+    },
+    {
+      "kind": "like",
+      "about": "imagery",
+      "text": "A folder map of a few clear groups, each with a word for what to do with it, not of paths",
+      "why": "A map of paths was unclear",
+      "source": "round disks, design fused, 2026-12-29",
+      "at": "2026-12-29T10:30:00.000Z"
+    },
+    {
+      "kind": "like",
+      "about": "shape",
+      "text": "On a dense page buttons with a radius of 12 px and glyphs of 15 px; the menu keeps its glyphs of 18 px",
+      "why": "The owner set both on the page of the round, for this page only",
+      "source": "round disks, design fused, 2026-12-29",
+      "at": "2026-12-29T10:30:00.000Z"
+    }
+  ],
+  "references": []
+}

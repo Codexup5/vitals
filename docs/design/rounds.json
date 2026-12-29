@@ -14,9 +14,10 @@
       "id": "disks",
       "title": "Диски и очистка",
       "url": "https://claude.ai/artifact/B1u8cHeYf9Sxc46nUHM61x",
-      "status": "open",
+      "status": "applied",
       "design": "fused",
-      "issue": null
+      "issue": null,
+      "pr": 68
     }
   ]
 }
