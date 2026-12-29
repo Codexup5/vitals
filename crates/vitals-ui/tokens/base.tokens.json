@@ -778,6 +778,12 @@
         "value": 60,
         "unit": "px"
       }
+    },
+    "dots-panel": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      }
     }
   },
   "font-weight": {

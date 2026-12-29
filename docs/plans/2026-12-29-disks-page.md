@@ -151,7 +151,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked disks`
   - Commit: `test(ui): add the cleanup rows and the drive lines`
-- [ ] **11 The verdict, the lists and the dialog on the page** (D2, D3, D4, D5, D6, D8, D11)
+- [x] **11 The verdict, the lists and the dialog on the page** (D2, D3, D4, D5, D6, D8, D11)
   - Files: `crates/vitals-ui/src/ui/disks.rs` — the page: heading with the time of the scan and "Scan again" (only when a list has items), Shown over the overview resource, Ticks and CleanupStage as signals, memos per block so that a tick redraws only what it changes; the functions that call the core stay here: scan, reveal, preview (with the ticked ids alone) and run (with the plan id of the dialog, both under D8), each writing its answer with try_set; a run ends with untick of its ids and a refetch. The counters and the old recommendations leave the page; the old map and hardware sections stay until step 12;
     `crates/vitals-ui/src/ui/disks/verdict.rs` — create: the block and the dark panel; the squares are one SVG with a path per kind and an accessible label; sentence and sums in a live region, the scan counter outside it; alert line under the sentence;
     `crates/vitals-ui/src/ui/disks/lists.rs` — create: two lists; a label with a native checkbox, title and size, a separate chevron button with aria-expanded and aria-controls, the open part with note, path and "Open in Explorer"; the empty states;
