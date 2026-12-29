@@ -51,7 +51,8 @@ styles, and it is clear which files those are.
 - **No interface string in code** outside `texts.rs` and the tray of the core: the Cyrillic check of `kit.json`. A text
   with a value in it is a function in the catalog; a missing text in one language does not compile.
 - **State:** what must survive a reload lives in the address (the errors screen: range, kinds, page); answers of the
-  core live in a `LocalResource`; local UI (a treemap mode) in a signal. Preferences go through `PreferencesStore`.
+  core live in a `LocalResource`; local UI (the pressed group of the folder map) in a signal. Preferences go through
+  `PreferencesStore`.
 - **Errors:** every failure of a call is an `IpcError` with a kind; the screen shows what happened and a retry
   (`Failure`), never a raw message. A failed block keeps the rest of the screen alive.
 - **Clippy pedantic** with the deny list of the workspace, natively and for `wasm32-unknown-unknown`; an `#[allow]`
