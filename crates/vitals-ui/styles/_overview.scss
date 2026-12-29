@@ -43,33 +43,18 @@ $narrow: 1080px;
   .verdict {
     @include block;
 
-    --verdict-ink: var(--color-text);
-    --verdict-page: var(--color-bg);
-    --panel: var(--color-on-calm);
+    @include mixins.verdict-fill {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-6);
 
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
+      &:has(> .usage) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 330px);
 
-    &:has(> .usage) {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 330px);
-
-      @media (width < $narrow) {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-4);
-      }
-    }
-
-    // Filled with its colour, the block takes the ink of that fill, the focus ring too
-    @each $mood in alarm, calm {
-      &[data-mood='#{$mood}'] {
-        --color-focus: var(--color-on-#{$mood});
-        --verdict-ink: var(--color-on-#{$mood});
-        --verdict-page: var(--color-on-panel);
-        --panel: var(--color-on-#{$mood});
-
-        background: var(--color-#{$mood});
-        color: var(--color-on-#{$mood});
+        @media (width < $narrow) {
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--space-4);
+        }
       }
     }
   }
@@ -106,22 +91,8 @@ $narrow: 1080px;
     margin-top: auto;
   }
 
-  // The hover rule repeats the colours, so the neutral hover of a button does not reach this one
-  .verdict .verdict-action,
-  .verdict .verdict-action:hover:not(:disabled) {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 var(--space-card);
-    border-radius: var(--radius-control);
-    background: var(--verdict-ink);
-    color: var(--verdict-page);
-    font-weight: var(--font-weight-bold);
-    text-decoration: none;
-  }
-
-  .verdict .verdict-action:hover {
-    text-decoration: underline;
+  .verdict .verdict-action {
+    @include mixins.verdict-button;
   }
 
   .usage {

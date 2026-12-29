@@ -319,3 +319,58 @@ input:not([type='checkbox']):not([type='radio']) {
     }
   }
 }
+
+// The bar that starts a scan, and the list of rows, each a title with its action or its tick
+.scan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.row-main {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.row-title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.row-action {
+  align-self: flex-start;
+}
+
+.row-check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch-target);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+}

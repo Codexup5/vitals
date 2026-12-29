@@ -7,13 +7,6 @@
   --radius-control: var(--radius-button);
 }
 
-.scan {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-}
-
 // The volumes as rings: the arc is the used share from 12 o'clock, the centre says it in words
 .rings {
   display: grid;
@@ -135,37 +128,6 @@
   }
 }
 
-.rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.row-main {
-  display: flex;
-  gap: var(--space-3);
-  justify-content: space-between;
-}
-
-.row-title {
-  font-weight: var(--font-weight-semibold);
-}
-
-.row-action {
-  align-self: flex-start;
-}
-
 .cleanup {
   display: flex;
   flex-direction: column;
@@ -173,31 +135,8 @@
   align-items: flex-start;
 }
 
-.confirm,
 .report {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.confirm {
-  padding: var(--space-4);
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-}
-
-.row-check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--touch-target);
-  cursor: pointer;
-
-  input {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    accent-color: var(--color-accent);
-  }
 }

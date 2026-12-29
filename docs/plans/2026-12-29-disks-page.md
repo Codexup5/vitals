@@ -87,7 +87,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p xtask --locked`
   - Commit: `feat(ui): round the controls of the disks page by 12 px`
-- [ ] **4 Share the row and the verdict styles, drop a dead rule** (D1)
+- [x] **4 Share the row and the verdict styles, drop a dead rule** (D1)
   - Files: `crates/vitals-ui/styles/_disks.scss` — delete the dead .confirm rules first (no component has the class; .report keeps its own), then move out .scan, .rows, .row, .row-main, .row-title, .row-action, .row-check, which eight other pages use;
     `crates/vitals-ui/styles/_components.scss` — take those rules unchanged;
     `crates/vitals-ui/styles/_mixins.scss` — two mixins cut from the Overview styles: the fill of a verdict (ink, page, panel, the two moods) and its 44 px button;
