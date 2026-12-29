@@ -78,7 +78,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: session — a canon edit rests on the owner's yes to this plan, and that word is in the session
   - Check: `cargo test -p xtask --locked`, then read the diff against D9
   - Commit: `docs(rules): bring the window canon to the disks design`
-- [ ] **3 Radius 12 px on the Disks page** (D2)
+- [x] **3 Radius 12 px on the Disks page** (D2)
   - Files: `crates/vitals-ui/tokens/base.tokens.json` — radius.button, 12 px, beside control;
     `crates/vitals-ui/styles/_tokens.scss` — rebuilt by the xtask command for tokens, never by hand;
     `crates/vitals-ui/styles/_disks.scss` — the rule of D2 on the page;

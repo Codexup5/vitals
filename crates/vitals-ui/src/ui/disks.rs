@@ -117,7 +117,7 @@ pub fn DisksPage() -> impl IntoView {
     };
 
     view! {
-        <main class="page">
+        <main class="page disks">
             <header class="page-header">
                 <div class="page-heading">
                     <Eyebrow>{move || locale().texts().disks.eyebrow}</Eyebrow>

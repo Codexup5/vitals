@@ -2,6 +2,11 @@
 
 @use 'mixins';
 
+// The controls of this page and of its dialog, which is drawn inside it, are rounded less than the canon's
+.page.disks {
+  --radius-control: var(--radius-button);
+}
+
 .scan {
   display: flex;
   flex-wrap: wrap;

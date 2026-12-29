@@ -671,6 +671,12 @@
         "unit": "px"
       }
     },
+    "button": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
     "inner": {
       "$value": {
         "value": 14,
