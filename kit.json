@@ -176,7 +176,7 @@
     "url": "https://claude.ai/artifact/K45LFY5W9ujdQ2cTeaPjsU",
     "spec": "docs/design/board-spec.json"
   },
-  "kit": "2.2.4",
+  "kit": "2.2.5",
   "profile": {
     "workspaces": [
       {
