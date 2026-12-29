@@ -106,7 +106,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
   - Executor: implementer
   - Check: `cargo test -p vitals-ui --locked disks`
   - Commit: `refactor(ui): cut the disks view model into files`
-- [ ] **6 Move the cleanup component under the page** (D1)
+- [x] **6 Move the cleanup component under the page** (D1)
   - Files: `crates/vitals-ui/src/ui/cleanup.rs` — moved with git to the next path;
     `crates/vitals-ui/src/ui/disks/cleanup.rs` — the moved file, only its super paths change;
     `crates/vitals-ui/src/ui/mod.rs` — without cleanup;

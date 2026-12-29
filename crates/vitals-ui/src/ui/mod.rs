@@ -2,7 +2,6 @@
 
 mod appearance;
 pub mod chart;
-mod cleanup;
 mod disks;
 mod errors;
 pub mod icons;

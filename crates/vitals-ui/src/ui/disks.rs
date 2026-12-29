@@ -1,14 +1,16 @@
 //! The disks screen: the counters, the volumes, the drives, the treemap of the home and the cleanup preview. The
 //! scan runs in the core; while it runs the screen asks how far it got once a second.
 
+mod cleanup;
+
 use std::collections::BTreeSet;
 use std::time::Duration;
 
+use cleanup::{CleanupBar, Stage};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use vitals_ipc::{Candidate, Category, DisksOverview, RevealPathArgs, ScanStatus, command};
 
-use super::cleanup::{CleanupBar, Stage};
 use super::icons::Icon;
 use super::widgets::{Empty, Eyebrow, Failure, Skeleton, SkeletonKind, Tag};
 use crate::i18n::Locale;

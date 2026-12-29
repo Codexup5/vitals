@@ -9,7 +9,7 @@ use vitals_ipc::{
     Candidate, CleanupPreview, CleanupPreviewArgs, CleanupReport, CleanupRunArgs, command,
 };
 
-use super::widgets::{ConfirmDialog, ConfirmTone};
+use super::super::widgets::{ConfirmDialog, ConfirmTone};
 use crate::i18n::Locale;
 use crate::ipc::{self, IpcError};
 use crate::views::disks::cleanup::{PreviewView, preview_view, report_lines, safe_ids, selection};
