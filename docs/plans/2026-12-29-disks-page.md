@@ -67,7 +67,7 @@ Approving this plan also approves two things: the canon edit of step 2 (D9) and 
 
 ## Steps
 
-- [ ] **1 Record the pick of the round**
+- [x] **1 Record the pick of the round**
   - Files: `docs/design/rounds.json` — the entry disks gets "design": "fused", its status stays open; `docs/design/window-spec.json` — one more sentence in overridden: on 2026-12-29 the design fused of the round disks replaces the pick of the group sections.dk (Rings); the picks stay as history
   - Executor: implementer
   - Size: small
