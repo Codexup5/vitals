@@ -22,12 +22,14 @@ cargo xtask check               #   the design and permission checks: tokens, a 
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings
 cargo test --workspace --locked
+cargo audit                     # known vulnerabilities in Cargo.lock; an unmaintained crate only warns
 cargo xtask budgets             # after cargo tauri build: the exe, installer and .wasm against their size budgets
 powershell -NoProfile -File scripts/measure.ps1   # start time and idle cost of the release exe (measured, not gated)
 ```
 
-Tools: the `wasm32-unknown-unknown` target (`rustup target add`), Trunk 0.21 and the Tauri CLI 2 (`cargo install trunk
---version 0.21.14 --locked`, `cargo install tauri-cli --version ^2 --locked`). No Node.
+Tools: the `wasm32-unknown-unknown` target (`rustup target add`), Trunk 0.21, the Tauri CLI 2 and cargo-audit (`cargo
+install trunk --version 0.21.14 --locked`, `cargo install tauri-cli --version ^2 --locked`, `cargo install cargo-audit
+--version 0.23.0 --locked`). No Node.
 
 | Where                     | What is there                                                              |
 | ------------------------- | -------------------------------------------------------------------------- |
