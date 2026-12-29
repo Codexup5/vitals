@@ -9,6 +9,13 @@
       "design": "pixel",
       "issue": null,
       "pr": 64
+    },
+    {
+      "id": "disks",
+      "title": "Диски и очистка",
+      "url": "https://claude.ai/artifact/B1u8cHeYf9Sxc46nUHM61x",
+      "status": "open",
+      "issue": null
     }
   ]
 }
