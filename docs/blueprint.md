@@ -59,7 +59,8 @@ it with Claude Code through `ADAPT.md`.
   touched.
 - **A reversible optimizer.** Only what the catalog in the exe names, the old value journaled before the write, a revert
   for every change; built-in apps removed for the current user only.
-- **CI on the owner's PC.** The self-hosted runner `OlegPC-vitals`, no paid GitHub minutes.
+- **CI on the owner's PC, in Docker.** One Linux container builds for Windows and runs the tests in Wine
+  (`docs/ci-runners.md`); no paid GitHub minutes. `kit-verify` on real Windows stays the check before a pull request.
 
 ## Not doing
 

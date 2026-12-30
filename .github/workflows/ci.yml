@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+# the runner is a Linux container (infra/ci-runners): cargo-xwin builds for Windows there, and Wine runs the tests
+env:
+  WINDOWS_TARGET: x86_64-pc-windows-msvc
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -21,7 +25,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      # the PC runner keeps the Rust build between jobs: checkout cleans ignored files, target/ included
+      # the runner keeps the Rust build between jobs: checkout cleans ignored files, target/ included
       - run: echo "CARGO_TARGET_DIR=$RUNNER_TOOL_CACHE/vitals-target" >> "$GITHUB_ENV"
       - name: WebAssembly target and Trunk
         run: |
@@ -33,9 +37,9 @@ jobs:
       - name: Build the window
         working-directory: crates/vitals-ui
         run: trunk build
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo xwin clippy --workspace --all-targets --locked --target "$WINDOWS_TARGET" -- -D warnings
       - run: cargo clippy -p vitals-ui --target wasm32-unknown-unknown --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: cargo xwin test --workspace --locked --target "$WINDOWS_TARGET"
 
   # its own job: a new advisory is told apart from a failing test; unmaintained crates only warn
   audit:
@@ -77,12 +81,13 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      # the PC runner keeps the Rust build between jobs: checkout cleans ignored files, target/ included
+      # the runner keeps the Rust build between jobs: checkout cleans ignored files, target/ included
       - run: echo "CARGO_TARGET_DIR=$RUNNER_TOOL_CACHE/vitals-target" >> "$GITHUB_ENV"
       - name: WebAssembly target, Trunk and the Tauri CLI
         run: |
           rustup target add wasm32-unknown-unknown
           trunk --version || cargo install trunk --version 0.21.14 --locked
           cargo tauri --version || cargo install tauri-cli --version ^2 --locked
-      - run: cargo tauri build -- --locked
-      - run: cargo xtask budgets
+      - run: cargo tauri build --runner cargo-xwin --target "$WINDOWS_TARGET" -- --locked
+      # a build for a named target lands in a folder of its own inside the target folder
+      - run: CARGO_TARGET_DIR="$CARGO_TARGET_DIR/$WINDOWS_TARGET" cargo xtask budgets
