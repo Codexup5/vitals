@@ -7,6 +7,9 @@ services:
     platform: linux/amd64
     restart: unless-stopped
     stop_grace_period: 2m
+    # the base image gives the runner user sudo; no job needs it
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
     # cargo sizes its jobs from the CPU quota: the other runners of the PC share the Docker VM
     cpus: 6
     mem_limit: 8g

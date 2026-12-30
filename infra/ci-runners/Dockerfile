@@ -11,10 +11,10 @@ ARG CARGO_AUDIT_VERSION=0.23.0
 
 ENV RUNNER_TOOL_CACHE=/opt/hostedtoolcache \
     XWIN_CACHE_DIR=/opt/hostedtoolcache/xwin \
-    RUSTUP_HOME=/opt/rustup \
+    RUSTUP_HOME=/opt/rust/rustup \
     CARGO_HOME=/opt/cargo \
     WINEDEBUG=-all \
-    PATH=/opt/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    PATH=/opt/rust/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 USER root
 
@@ -29,6 +29,7 @@ apt() {
 }
 dpkg --add-architecture i386
 curl -fsSL https://dl.winehq.org/wine-builds/winehq.key -o /usr/share/keyrings/winehq.asc
+echo 'd965d646defe94b3dfba6d5b4406900ac6c81065428bf9d9303ad7a72ee8d1b8  /usr/share/keyrings/winehq.asc' | sha256sum -c -
 echo 'deb [signed-by=/usr/share/keyrings/winehq.asc] https://dl.winehq.org/wine-builds/ubuntu/ noble main' \
   > /etc/apt/sources.list.d/winehq.list
 apt update
@@ -37,14 +38,13 @@ apt install -y --no-install-recommends \
   "winehq-staging=$WINE_VERSION" "wine-staging=$WINE_VERSION" \
   "wine-staging-amd64=$WINE_VERSION" "wine-staging-i386:i386=$WINE_VERSION"
 install -d -m 700 -o runner -g runner /runner-config
-install -d -o runner -g runner /opt/hostedtoolcache /opt/rustup /opt/cargo /opt/cargo/registry /home/runner/_work
+install -d -o runner -g runner /opt/hostedtoolcache /opt/cargo /opt/cargo/registry /home/runner/_work
 SCRIPT
 
-USER runner
-
+# the tools belong to root: a job must not replace the cargo of the jobs after it
 RUN <<'SCRIPT'
 set -eu
-bin=/opt/cargo/bin
+bin=/opt/rust/bin
 tmp=$(mktemp -d)
 fetch() {
   curl -fsSL "$1" -o "$tmp/$3"
@@ -55,7 +55,7 @@ github=https://github.com
 fetch "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init" \
   dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13 rustup-init
 chmod +x "$tmp/rustup-init"
-"$tmp/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" \
+CARGO_HOME=/opt/rust "$tmp/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" \
   -c clippy -c rustfmt -t x86_64-pc-windows-msvc -t wasm32-unknown-unknown
 
 fetch "$github/trunk-rs/trunk/releases/download/v$TRUNK_VERSION/trunk-x86_64-unknown-linux-gnu.tar.gz" \
@@ -76,10 +76,17 @@ fetch "$github/rustsec/rustsec/releases/download/cargo-audit%2Fv$CARGO_AUDIT_VER
   b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59 audit.tgz
 tar xzf "$tmp/audit.tgz" -C "$bin" --strip-components=1 "$audit/cargo-audit"
 
+chown -R root:root /opt/rust
+chmod -R a+rX /opt/rust
 rm -rf "$tmp"
-wineboot -i
-wineserver -w
 SCRIPT
+
+# the SDK for arm64 doubles the first unpacking, and Vitals is x64 only
+ENV XWIN_ARCH=x86_64
+
+USER runner
+
+RUN wineboot -i && wineserver -w
 
 COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
 
