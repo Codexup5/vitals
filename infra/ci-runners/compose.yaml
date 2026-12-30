@@ -1,0 +1,31 @@
+name: vitals-ci-runners
+
+services:
+  vitals-linux:
+    build: .
+    image: vitals-ci-runner:local
+    platform: linux/amd64
+    restart: unless-stopped
+    stop_grace_period: 2m
+    # the base image gives the runner user sudo; no job needs it
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    # cargo sizes its jobs from the CPU quota: the other runners of the PC share the Docker VM
+    cpus: 6
+    mem_limit: 8g
+    volumes:
+      - work:/home/runner/_work
+      - config:/runner-config
+      # the Rust build and the Windows SDK live here between jobs
+      - tool-cache:/opt/hostedtoolcache
+      - cargo-registry:/opt/cargo/registry
+
+volumes:
+  work:
+    name: vitals-ci-work
+  config:
+    name: vitals-ci-config
+  tool-cache:
+    name: vitals-ci-tool-cache
+  cargo-registry:
+    name: vitals-ci-cargo-registry
