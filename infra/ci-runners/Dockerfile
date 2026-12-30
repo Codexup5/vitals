@@ -66,10 +66,8 @@ fetch "$github/tauri-apps/tauri/releases/download/tauri-cli-v$TAURI_CLI_VERSION/
   a7ce5f42f83c7c6d943b64497969a36d496ca7a10f5be1c4e231e4c29684a245 tauri.tgz
 tar xzf "$tmp/tauri.tgz" -C "$bin" cargo-tauri
 
-xwin=cargo-xwin-v$CARGO_XWIN_VERSION.x86_64-unknown-linux-musl.tar.gz
-fetch "$github/rust-cross/cargo-xwin/releases/download/v$CARGO_XWIN_VERSION/$xwin" \
-  0f09f9df77889309550cf868f38172b3adc103f6509078c1130c145fc3016a85 xwin.tgz
-tar xzf "$tmp/xwin.tgz" -C "$bin" cargo-xwin
+# from source: the published build is musl, and it unpacked the Windows SDK for 20 minutes
+CARGO_HOME="$tmp/cargo" cargo install cargo-xwin --version "$CARGO_XWIN_VERSION" --locked --root /opt/rust
 
 audit=cargo-audit-x86_64-unknown-linux-gnu-v$CARGO_AUDIT_VERSION
 fetch "$github/rustsec/rustsec/releases/download/cargo-audit%2Fv$CARGO_AUDIT_VERSION/$audit.tgz" \
