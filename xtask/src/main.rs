@@ -17,12 +17,19 @@ mod permissions;
 mod styles;
 mod tokens;
 
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    root_of(std::env::var_os("CARGO_MANIFEST_DIR"))
+}
+
+// The folder cargo runs for, not the compiled-in one: checkouts that share a target folder share this executable too
+fn root_of(manifest_dir: Option<OsString>) -> PathBuf {
+    manifest_dir
+        .map_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")), PathBuf::from)
         .parent()
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }
@@ -214,5 +221,23 @@ fn main() -> ExitCode {
             eprintln!("{error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_root_is_of_the_checkout_that_cargo_runs() {
+        let other = Path::new("other-checkout");
+        let manifest_dir = other.join("xtask").into_os_string();
+        assert_eq!(root_of(Some(manifest_dir)), other);
+    }
+
+    #[test]
+    fn without_cargo_the_root_is_the_compiled_one() {
+        let compiled = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        assert_eq!(root_of(None), compiled);
     }
 }
